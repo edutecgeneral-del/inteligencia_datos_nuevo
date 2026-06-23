@@ -1,0 +1,1699 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>GAM · Seguridad Ciudadana</title>
+<style>
+
+/* required styles */
+
+.leaflet-pane,
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-tile-container,
+.leaflet-pane > svg,
+.leaflet-pane > canvas,
+.leaflet-zoom-box,
+.leaflet-image-layer,
+.leaflet-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	}
+.leaflet-container {
+	overflow: hidden;
+	}
+.leaflet-tile,
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	-webkit-user-select: none;
+	   -moz-user-select: none;
+	        user-select: none;
+	  -webkit-user-drag: none;
+	}
+/* Prevents IE11 from highlighting tiles in blue */
+.leaflet-tile::selection {
+	background: transparent;
+}
+/* Safari renders non-retina tile on retina better with this, but Chrome is worse */
+.leaflet-safari .leaflet-tile {
+	image-rendering: -webkit-optimize-contrast;
+	}
+/* hack that prevents hw layers "stretching" when loading new tiles */
+.leaflet-safari .leaflet-tile-container {
+	width: 1600px;
+	height: 1600px;
+	-webkit-transform-origin: 0 0;
+	}
+.leaflet-marker-icon,
+.leaflet-marker-shadow {
+	display: block;
+	}
+/* .leaflet-container svg: reset svg max-width decleration shipped in Joomla! (joomla.org) 3.x */
+/* .leaflet-container img: map is broken in FF if you have max-width: 100% on tiles */
+.leaflet-container .leaflet-overlay-pane svg {
+	max-width: none !important;
+	max-height: none !important;
+	}
+.leaflet-container .leaflet-marker-pane img,
+.leaflet-container .leaflet-shadow-pane img,
+.leaflet-container .leaflet-tile-pane img,
+.leaflet-container img.leaflet-image-layer,
+.leaflet-container .leaflet-tile {
+	max-width: none !important;
+	max-height: none !important;
+	width: auto;
+	padding: 0;
+	}
+
+.leaflet-container img.leaflet-tile {
+	/* See: https://bugs.chromium.org/p/chromium/issues/detail?id=600120 */
+	mix-blend-mode: plus-lighter;
+}
+
+.leaflet-container.leaflet-touch-zoom {
+	-ms-touch-action: pan-x pan-y;
+	touch-action: pan-x pan-y;
+	}
+.leaflet-container.leaflet-touch-drag {
+	-ms-touch-action: pinch-zoom;
+	/* Fallback for FF which doesn't support pinch-zoom */
+	touch-action: none;
+	touch-action: pinch-zoom;
+}
+.leaflet-container.leaflet-touch-drag.leaflet-touch-zoom {
+	-ms-touch-action: none;
+	touch-action: none;
+}
+.leaflet-container {
+	-webkit-tap-highlight-color: transparent;
+}
+.leaflet-container a {
+	-webkit-tap-highlight-color: rgba(51, 181, 229, 0.4);
+}
+.leaflet-tile {
+	filter: inherit;
+	visibility: hidden;
+	}
+.leaflet-tile-loaded {
+	visibility: inherit;
+	}
+.leaflet-zoom-box {
+	width: 0;
+	height: 0;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	z-index: 800;
+	}
+/* workaround for https://bugzilla.mozilla.org/show_bug.cgi?id=888319 */
+.leaflet-overlay-pane svg {
+	-moz-user-select: none;
+	}
+
+.leaflet-pane         { z-index: 400; }
+
+.leaflet-tile-pane    { z-index: 200; }
+.leaflet-overlay-pane { z-index: 400; }
+.leaflet-shadow-pane  { z-index: 500; }
+.leaflet-marker-pane  { z-index: 600; }
+.leaflet-tooltip-pane   { z-index: 650; }
+.leaflet-popup-pane   { z-index: 700; }
+
+.leaflet-map-pane canvas { z-index: 100; }
+.leaflet-map-pane svg    { z-index: 200; }
+
+.leaflet-vml-shape {
+	width: 1px;
+	height: 1px;
+	}
+.lvml {
+	behavior: url(#default#VML);
+	display: inline-block;
+	position: absolute;
+	}
+
+
+/* control positioning */
+
+.leaflet-control {
+	position: relative;
+	z-index: 800;
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+.leaflet-top,
+.leaflet-bottom {
+	position: absolute;
+	z-index: 1000;
+	pointer-events: none;
+	}
+.leaflet-top {
+	top: 0;
+	}
+.leaflet-right {
+	right: 0;
+	}
+.leaflet-bottom {
+	bottom: 0;
+	}
+.leaflet-left {
+	left: 0;
+	}
+.leaflet-control {
+	float: left;
+	clear: both;
+	}
+.leaflet-right .leaflet-control {
+	float: right;
+	}
+.leaflet-top .leaflet-control {
+	margin-top: 10px;
+	}
+.leaflet-bottom .leaflet-control {
+	margin-bottom: 10px;
+	}
+.leaflet-left .leaflet-control {
+	margin-left: 10px;
+	}
+.leaflet-right .leaflet-control {
+	margin-right: 10px;
+	}
+
+
+/* zoom and fade animations */
+
+.leaflet-fade-anim .leaflet-popup {
+	opacity: 0;
+	-webkit-transition: opacity 0.2s linear;
+	   -moz-transition: opacity 0.2s linear;
+	        transition: opacity 0.2s linear;
+	}
+.leaflet-fade-anim .leaflet-map-pane .leaflet-popup {
+	opacity: 1;
+	}
+.leaflet-zoom-animated {
+	-webkit-transform-origin: 0 0;
+	    -ms-transform-origin: 0 0;
+	        transform-origin: 0 0;
+	}
+svg.leaflet-zoom-animated {
+	will-change: transform;
+}
+
+.leaflet-zoom-anim .leaflet-zoom-animated {
+	-webkit-transition: -webkit-transform 0.25s cubic-bezier(0,0,0.25,1);
+	   -moz-transition:    -moz-transform 0.25s cubic-bezier(0,0,0.25,1);
+	        transition:         transform 0.25s cubic-bezier(0,0,0.25,1);
+	}
+.leaflet-zoom-anim .leaflet-tile,
+.leaflet-pan-anim .leaflet-tile {
+	-webkit-transition: none;
+	   -moz-transition: none;
+	        transition: none;
+	}
+
+.leaflet-zoom-anim .leaflet-zoom-hide {
+	visibility: hidden;
+	}
+
+
+/* cursors */
+
+.leaflet-interactive {
+	cursor: pointer;
+	}
+.leaflet-grab {
+	cursor: -webkit-grab;
+	cursor:    -moz-grab;
+	cursor:         grab;
+	}
+.leaflet-crosshair,
+.leaflet-crosshair .leaflet-interactive {
+	cursor: crosshair;
+	}
+.leaflet-popup-pane,
+.leaflet-control {
+	cursor: auto;
+	}
+.leaflet-dragging .leaflet-grab,
+.leaflet-dragging .leaflet-grab .leaflet-interactive,
+.leaflet-dragging .leaflet-marker-draggable {
+	cursor: move;
+	cursor: -webkit-grabbing;
+	cursor:    -moz-grabbing;
+	cursor:         grabbing;
+	}
+
+/* marker & overlays interactivity */
+.leaflet-marker-icon,
+.leaflet-marker-shadow,
+.leaflet-image-layer,
+.leaflet-pane > svg path,
+.leaflet-tile-container {
+	pointer-events: none;
+	}
+
+.leaflet-marker-icon.leaflet-interactive,
+.leaflet-image-layer.leaflet-interactive,
+.leaflet-pane > svg path.leaflet-interactive,
+svg.leaflet-image-layer.leaflet-interactive path {
+	pointer-events: visiblePainted; /* IE 9-10 doesn't have auto */
+	pointer-events: auto;
+	}
+
+/* visual tweaks */
+
+.leaflet-container {
+	background: #ddd;
+	outline-offset: 1px;
+	}
+.leaflet-container a {
+	color: #0078A8;
+	}
+.leaflet-zoom-box {
+	border: 2px dotted #38f;
+	background: rgba(255,255,255,0.5);
+	}
+
+
+/* general typography */
+.leaflet-container {
+	font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;
+	font-size: 12px;
+	font-size: 0.75rem;
+	line-height: 1.5;
+	}
+
+
+/* general toolbar styles */
+
+.leaflet-bar {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.65);
+	border-radius: 4px;
+	}
+.leaflet-bar a {
+	background-color: #fff;
+	border-bottom: 1px solid #ccc;
+	width: 26px;
+	height: 26px;
+	line-height: 26px;
+	display: block;
+	text-align: center;
+	text-decoration: none;
+	color: black;
+	}
+.leaflet-bar a,
+.leaflet-control-layers-toggle {
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	display: block;
+	}
+.leaflet-bar a:hover,
+.leaflet-bar a:focus {
+	background-color: #f4f4f4;
+	}
+.leaflet-bar a:first-child {
+	border-top-left-radius: 4px;
+	border-top-right-radius: 4px;
+	}
+.leaflet-bar a:last-child {
+	border-bottom-left-radius: 4px;
+	border-bottom-right-radius: 4px;
+	border-bottom: none;
+	}
+.leaflet-bar a.leaflet-disabled {
+	cursor: default;
+	background-color: #f4f4f4;
+	color: #bbb;
+	}
+
+.leaflet-touch .leaflet-bar a {
+	width: 30px;
+	height: 30px;
+	line-height: 30px;
+	}
+.leaflet-touch .leaflet-bar a:first-child {
+	border-top-left-radius: 2px;
+	border-top-right-radius: 2px;
+	}
+.leaflet-touch .leaflet-bar a:last-child {
+	border-bottom-left-radius: 2px;
+	border-bottom-right-radius: 2px;
+	}
+
+/* zoom control */
+
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+	font: bold 18px 'Lucida Console', Monaco, monospace;
+	text-indent: 1px;
+	}
+
+.leaflet-touch .leaflet-control-zoom-in, .leaflet-touch .leaflet-control-zoom-out  {
+	font-size: 22px;
+	}
+
+
+/* layers control */
+
+.leaflet-control-layers {
+	box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+	background: #fff;
+	border-radius: 5px;
+	}
+.leaflet-control-layers-toggle {
+	background-image: url(images/layers.png);
+	width: 36px;
+	height: 36px;
+	}
+.leaflet-retina .leaflet-control-layers-toggle {
+	background-image: url(images/layers-2x.png);
+	background-size: 26px 26px;
+	}
+.leaflet-touch .leaflet-control-layers-toggle {
+	width: 44px;
+	height: 44px;
+	}
+.leaflet-control-layers .leaflet-control-layers-list,
+.leaflet-control-layers-expanded .leaflet-control-layers-toggle {
+	display: none;
+	}
+.leaflet-control-layers-expanded .leaflet-control-layers-list {
+	display: block;
+	position: relative;
+	}
+.leaflet-control-layers-expanded {
+	padding: 6px 10px 6px 6px;
+	color: #333;
+	background: #fff;
+	}
+.leaflet-control-layers-scrollbar {
+	overflow-y: scroll;
+	overflow-x: hidden;
+	padding-right: 5px;
+	}
+.leaflet-control-layers-selector {
+	margin-top: 2px;
+	position: relative;
+	top: 1px;
+	}
+.leaflet-control-layers label {
+	display: block;
+	font-size: 13px;
+	font-size: 1.08333em;
+	}
+.leaflet-control-layers-separator {
+	height: 0;
+	border-top: 1px solid #ddd;
+	margin: 5px -10px 5px -6px;
+	}
+
+/* Default icon URLs */
+.leaflet-default-icon-path { /* used only in path-guessing heuristic, see L.Icon.Default */
+	background-image: url(images/marker-icon.png);
+	}
+
+
+/* attribution and scale controls */
+
+.leaflet-container .leaflet-control-attribution {
+	background: #fff;
+	background: rgba(255, 255, 255, 0.8);
+	margin: 0;
+	}
+.leaflet-control-attribution,
+.leaflet-control-scale-line {
+	padding: 0 5px;
+	color: #333;
+	line-height: 1.4;
+	}
+.leaflet-control-attribution a {
+	text-decoration: none;
+	}
+.leaflet-control-attribution a:hover,
+.leaflet-control-attribution a:focus {
+	text-decoration: underline;
+	}
+.leaflet-attribution-flag {
+	display: inline !important;
+	vertical-align: baseline !important;
+	width: 1em;
+	height: 0.6669em;
+	}
+.leaflet-left .leaflet-control-scale {
+	margin-left: 5px;
+	}
+.leaflet-bottom .leaflet-control-scale {
+	margin-bottom: 5px;
+	}
+.leaflet-control-scale-line {
+	border: 2px solid #777;
+	border-top: none;
+	line-height: 1.1;
+	padding: 2px 5px 1px;
+	white-space: nowrap;
+	-moz-box-sizing: border-box;
+	     box-sizing: border-box;
+	background: rgba(255, 255, 255, 0.8);
+	text-shadow: 1px 1px #fff;
+	}
+.leaflet-control-scale-line:not(:first-child) {
+	border-top: 2px solid #777;
+	border-bottom: none;
+	margin-top: -2px;
+	}
+.leaflet-control-scale-line:not(:first-child):not(:last-child) {
+	border-bottom: 2px solid #777;
+	}
+
+.leaflet-touch .leaflet-control-attribution,
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	box-shadow: none;
+	}
+.leaflet-touch .leaflet-control-layers,
+.leaflet-touch .leaflet-bar {
+	border: 2px solid rgba(0,0,0,0.2);
+	background-clip: padding-box;
+	}
+
+
+/* popup */
+
+.leaflet-popup {
+	position: absolute;
+	text-align: center;
+	margin-bottom: 20px;
+	}
+.leaflet-popup-content-wrapper {
+	padding: 1px;
+	text-align: left;
+	border-radius: 12px;
+	}
+.leaflet-popup-content {
+	margin: 13px 24px 13px 20px;
+	line-height: 1.3;
+	font-size: 13px;
+	font-size: 1.08333em;
+	min-height: 1px;
+	}
+.leaflet-popup-content p {
+	margin: 17px 0;
+	margin: 1.3em 0;
+	}
+.leaflet-popup-tip-container {
+	width: 40px;
+	height: 20px;
+	position: absolute;
+	left: 50%;
+	margin-top: -1px;
+	margin-left: -20px;
+	overflow: hidden;
+	pointer-events: none;
+	}
+.leaflet-popup-tip {
+	width: 17px;
+	height: 17px;
+	padding: 1px;
+
+	margin: -10px auto 0;
+	pointer-events: auto;
+
+	-webkit-transform: rotate(45deg);
+	   -moz-transform: rotate(45deg);
+	    -ms-transform: rotate(45deg);
+	        transform: rotate(45deg);
+	}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+	background: white;
+	color: #333;
+	box-shadow: 0 3px 14px rgba(0,0,0,0.4);
+	}
+.leaflet-container a.leaflet-popup-close-button {
+	position: absolute;
+	top: 0;
+	right: 0;
+	border: none;
+	text-align: center;
+	width: 24px;
+	height: 24px;
+	font: 16px/24px Tahoma, Verdana, sans-serif;
+	color: #757575;
+	text-decoration: none;
+	background: transparent;
+	}
+.leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container a.leaflet-popup-close-button:focus {
+	color: #585858;
+	}
+.leaflet-popup-scrolled {
+	overflow: auto;
+	}
+
+.leaflet-oldie .leaflet-popup-content-wrapper {
+	-ms-zoom: 1;
+	}
+.leaflet-oldie .leaflet-popup-tip {
+	width: 24px;
+	margin: 0 auto;
+
+	-ms-filter: "progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678)";
+	filter: progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678);
+	}
+
+.leaflet-oldie .leaflet-control-zoom,
+.leaflet-oldie .leaflet-control-layers,
+.leaflet-oldie .leaflet-popup-content-wrapper,
+.leaflet-oldie .leaflet-popup-tip {
+	border: 1px solid #999;
+	}
+
+
+/* div icon */
+
+.leaflet-div-icon {
+	background: #fff;
+	border: 1px solid #666;
+	}
+
+
+/* Tooltip */
+/* Base styles for the element that has a tooltip */
+.leaflet-tooltip {
+	position: absolute;
+	padding: 6px;
+	background-color: #fff;
+	border: 1px solid #fff;
+	border-radius: 3px;
+	color: #222;
+	white-space: nowrap;
+	-webkit-user-select: none;
+	-moz-user-select: none;
+	-ms-user-select: none;
+	user-select: none;
+	pointer-events: none;
+	box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+	}
+.leaflet-tooltip.leaflet-interactive {
+	cursor: pointer;
+	pointer-events: auto;
+	}
+.leaflet-tooltip-top:before,
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	position: absolute;
+	pointer-events: none;
+	border: 6px solid transparent;
+	background: transparent;
+	content: "";
+	}
+
+/* Directions */
+
+.leaflet-tooltip-bottom {
+	margin-top: 6px;
+}
+.leaflet-tooltip-top {
+	margin-top: -6px;
+}
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-top:before {
+	left: 50%;
+	margin-left: -6px;
+	}
+.leaflet-tooltip-top:before {
+	bottom: 0;
+	margin-bottom: -12px;
+	border-top-color: #fff;
+	}
+.leaflet-tooltip-bottom:before {
+	top: 0;
+	margin-top: -12px;
+	margin-left: -6px;
+	border-bottom-color: #fff;
+	}
+.leaflet-tooltip-left {
+	margin-left: -6px;
+}
+.leaflet-tooltip-right {
+	margin-left: 6px;
+}
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+	top: 50%;
+	margin-top: -6px;
+	}
+.leaflet-tooltip-left:before {
+	right: 0;
+	margin-right: -12px;
+	border-left-color: #fff;
+	}
+.leaflet-tooltip-right:before {
+	left: 0;
+	margin-left: -12px;
+	border-right-color: #fff;
+	}
+
+/* Printing */
+
+@media print {
+	/* Prevent printers from removing background-images of controls. */
+	.leaflet-control {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+		}
+	}
+
+
+
+:root {
+  --fuerza-azul: #1B3A6B;
+  --fuerza-azul-soft: #E5ECF5;
+  --fuerza-azul-dark: #122644;
+  --fuerza-dorado: #C8A55B;
+  --fuerza-dorado-soft: #F8F0DC;
+}
+.content { padding: 24px 32px; max-width: none; }
+.det-breadcrumb {
+  font-size: 11px;
+  color: var(--gam-ink-soft);
+  margin-bottom: 8px;
+}
+.det-breadcrumb a {
+  color: var(--gam-ink-soft);
+  text-decoration: none;
+}
+.det-breadcrumb a:hover { color: var(--fuerza-azul); }
+.det-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: white;
+  border: 1px solid var(--gam-border);
+  border-radius: 4px;
+  font-size: 12px;
+  text-decoration: none;
+  color: var(--gam-ink);
+  margin-bottom: 14px;
+}
+.det-back-btn:hover { background: var(--gam-surface-soft); }
+.det-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+.det-title-block {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.det-title-icon {
+  width: 48px; height: 48px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+.det-title-icon.ciudadana {
+  background: var(--gam-guinda);
+  color: white;
+}
+.det-title-icon.medios {
+  background: var(--fuerza-azul);
+  color: white;
+  border: 2px solid var(--fuerza-dorado);
+}
+.det-title-icon.redes {
+  background: #0E7C66;
+  color: white;
+}
+.det-title-h1 {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--gam-ink);
+  margin: 0;
+}
+.det-title-sub {
+  font-size: 12px;
+  color: var(--gam-ink-soft);
+  margin-top: 2px;
+}
+
+/* KPIs */
+.det-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.det-kpi-card {
+  background: white;
+  border: 1px solid var(--gam-border);
+  border-radius: 4px;
+  padding: 14px 16px;
+}
+.det-kpi-card.guinda { border-left: 3px solid var(--gam-guinda); }
+.det-kpi-card.azul { border-left: 3px solid var(--fuerza-azul); }
+.det-kpi-card.verde { border-left: 3px solid #0E7C66; }
+.det-kpi-card.dorado { border-left: 3px solid var(--fuerza-dorado); }
+.det-kpi-card.rojo { border-left: 3px solid var(--sem-red); }
+.det-kpi-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gam-ink-soft);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.det-kpi-value {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--gam-ink);
+  line-height: 1;
+}
+.det-kpi-sub {
+  font-size: 11px;
+  color: var(--gam-ink-soft);
+  margin-top: 4px;
+}
+
+/* Tabs */
+.det-tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--gam-border);
+  margin-bottom: 18px;
+}
+.det-tab {
+  padding: 10px 0 12px;
+  background: none; border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gam-ink-soft);
+}
+.det-tab.active {
+  color: var(--gam-ink);
+  font-weight: 700;
+  border-bottom-color: var(--gam-ink);
+}
+.det-panel { display: none; }
+.det-panel.active { display: block; }
+
+/* Tablas */
+table.det-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  background: white;
+}
+table.det-table thead th {
+  background: var(--fuerza-azul);
+  color: white;
+  padding: 9px 12px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+table.det-table thead th.num { text-align: right; }
+table.det-table tbody td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--gam-border);
+}
+table.det-table tbody td.num { text-align: right; font-family: var(--font-mono); }
+table.det-table tbody tr:hover { background: var(--fuerza-azul-soft); }
+
+/* Variaciones */
+.var-pos { color: var(--sem-red); font-weight: 700; }
+.var-neg { color: var(--sem-green); font-weight: 700; }
+.var-zero { color: var(--gam-ink-soft); }
+
+/* Niveles de alerta */
+.nivel-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-family: var(--font-mono);
+}
+.nivel-pill.crisis { background: var(--sem-red); color: white; }
+.nivel-pill.riesgo { background: var(--sem-orange); color: white; }
+.nivel-pill.preventivo { background: var(--sem-yellow); color: white; }
+.nivel-pill.normal { background: var(--gam-surface-soft); color: var(--gam-ink-soft); }
+
+.estatus-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+}
+.estatus-pill.atendido { background: rgba(45,122,62,0.12); color: var(--sem-green); }
+.estatus-pill.en_proceso { background: rgba(193,120,23,0.12); color: var(--sem-yellow); }
+.estatus-pill.pendiente { background: rgba(177,37,43,0.12); color: var(--sem-red); }
+.estatus-pill.sin_atencion { background: var(--gam-surface-soft); color: var(--gam-ink-soft); }
+
+/* Filas eventos */
+.evento-row {
+  background: white;
+  border: 1px solid var(--gam-border);
+  border-radius: 4px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  display: grid;
+  grid-template-columns: 70px 1fr 140px 80px 80px;
+  gap: 12px;
+  align-items: start;
+  font-size: 12px;
+}
+.evento-row.bot-row {
+  background: #FEF6F6;
+  border-left: 3px solid var(--sem-red);
+}
+.evento-row.pauta-row {
+  background: #FFF8E6;
+  border-left: 3px solid var(--sem-yellow);
+}
+.evento-fecha { font-family: var(--font-mono); font-size: 10px; color: var(--gam-ink-soft); }
+.evento-texto { font-weight: 500; line-height: 1.4; }
+.evento-meta { font-size: 10px; color: var(--gam-ink-soft); margin-top: 4px; }
+.evento-fuente strong { color: var(--gam-ink); display: block; margin-bottom: 2px; font-size: 11px; }
+.evento-fuente .vfuente { font-family: var(--font-mono); font-size: 9px; color: var(--gam-ink-soft); }
+.evento-score-cell {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-align: right;
+  font-size: 16px;
+}
+.score-crisis { color: var(--sem-red); }
+.score-riesgo { color: var(--sem-orange); }
+.score-preventivo { color: var(--sem-yellow); }
+.score-normal { color: var(--gam-ink-soft); }
+
+.badge-bot { display: inline-block; background: var(--sem-red); color: white; font-size: 8px; font-weight: 700; padding: 1px 5px; border-radius: 2px; margin-left: 4px; }
+.badge-pauta { display: inline-block; background: #C8A55B; color: white; font-size: 8px; font-weight: 700; padding: 1px 5px; border-radius: 2px; margin-left: 4px; }
+.badge-curado { display: inline-block; background: var(--fuerza-azul); color: white; font-size: 8px; font-weight: 700; padding: 1px 5px; border-radius: 2px; margin-left: 4px; }
+
+/* Card de fuente */
+.fuente-card {
+  background: white;
+  border: 1px solid var(--gam-border);
+  border-radius: 4px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+}
+.fuente-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.fuente-nombre { font-weight: 600; font-size: 13px; }
+.fuente-subtipo { font-size: 10px; color: var(--gam-ink-soft); margin-left: 6px; }
+.fuente-v {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--fuerza-azul);
+}
+.fuente-componentes {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+}
+.fuente-comp-group {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.fuente-comp-group .label {
+  font-size: 9px;
+  color: var(--gam-ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+.fuente-comp-group .value {
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+.fuente-comp-group .value.alta { color: var(--sem-green); }
+.fuente-comp-group .value.media { color: var(--sem-yellow); }
+.fuente-comp-group .value.baja { color: var(--sem-red); }
+
+/* Sector cards (para Seguridad Ciudadana) */
+.sector-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+.sector-card {
+  background: white;
+  border: 2px solid var(--gam-border);
+  border-radius: 4px;
+  padding: 14px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s;
+  position: relative;
+}
+.sector-card:hover { border-color: var(--gam-guinda); }
+.sector-card.critico {
+  border-color: var(--sem-red);
+  background: rgba(177,37,43,0.04);
+}
+.sector-card.critico::before {
+  content: 'PRIORITARIO';
+  position: absolute;
+  top: -8px; right: 10px;
+  background: var(--sem-red);
+  color: white;
+  font-size: 9px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-weight: 700;
+}
+.sector-card.selected {
+  border-color: var(--gam-guinda);
+  background: rgba(110,15,30,0.04);
+}
+.sector-card-name {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--gam-guinda);
+  margin-bottom: 4px;
+}
+.sector-card-totals {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+}
+.sector-card-var {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+</style>
+<style id="gam-identidad-inline">
+
+  :root {
+    --gam-wine: #6E0F1E;
+    --gam-wine-dark: #4A0A14;
+    --gam-wine-light: #8B1429;
+    --gam-cream: #FAF7F3;
+    --gam-ink: #1A1614;
+    --gam-ink-soft: #453E3A;
+    --gam-border: #E5DFD8;
+    --gam-border-strong: #C8BFB4;
+    --gam-surface: #FFFFFF;
+    --gam-surface-soft: #F5F1EB;
+
+    --sem-green: #2D7A3E;
+    --sem-green-soft: #E8F3EA;
+    --sem-amber: #C17817;
+    --sem-amber-soft: #FAF0DF;
+    --sem-red: #B1252B;
+    --sem-red-soft: #F9E5E6;
+
+    --font-display: 'Fraunces', 'Georgia', serif;
+    --font-body: 'Inter', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+
+    --sidebar-w: 240px;
+    --sidebar-w-collapsed: 64px;
+    --header-h: 88px;
+    --tabs-h: 56px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--gam-cream); color: var(--gam-ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+
+  .app { display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: 100vh; transition: grid-template-columns 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+  .app.collapsed { grid-template-columns: var(--sidebar-w-collapsed) 1fr; }
+
+  .sidebar { background: var(--gam-wine-dark); color: var(--gam-cream); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow: hidden; }
+  .sidebar-brand { padding: 22px 20px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; gap: 12px; min-height: var(--header-h); }
+  .brand-mark { width: 32px; height: 32px; flex-shrink: 0; background: var(--gam-cream); border-radius: 6px; display: grid; place-items: center; color: var(--gam-wine); font-family: var(--font-display); font-weight: 900; font-size: 18px; }
+  .brand-text { font-family: var(--font-display); font-weight: 700; font-size: 15px; letter-spacing: 0.02em; line-height: 1.1; white-space: nowrap; opacity: 1; transition: opacity 0.2s; }
+  .brand-text small { display: block; font-family: var(--font-body); font-size: 10px; font-weight: 500; opacity: 0.65; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px; }
+  .collapsed .brand-text { opacity: 0; pointer-events: none; }
+
+  .sidebar-nav { flex: 1; padding: 16px 0; overflow-y: auto; }
+  .nav-section-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: rgba(250,247,243,0.45); padding: 18px 20px 8px; white-space: nowrap; opacity: 1; transition: opacity 0.2s; }
+  .collapsed .nav-section-label { opacity: 0; height: 0; padding: 0; overflow: hidden; }
+
+  .nav-item { display: flex; align-items: center; gap: 14px; padding: 11px 20px; color: rgba(250,247,243,0.82); cursor: pointer; border-left: 3px solid transparent; font-size: 14px; font-weight: 500; transition: background 0.15s, color 0.15s, border-color 0.15s; white-space: nowrap; }
+  .nav-item:hover { background: rgba(255,255,255,0.04); color: var(--gam-cream); }
+  .nav-item.active { background: rgba(255,255,255,0.06); color: var(--gam-cream); border-left-color: var(--gam-cream); }
+  .nav-item .icon { flex-shrink: 0; width: 20px; display: grid; place-items: center; }
+  .nav-item .label { transition: opacity 0.2s; }
+  .collapsed .nav-item .label { opacity: 0; pointer-events: none; }
+
+  .sidebar-footer { padding: 16px 20px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; gap: 12px; }
+  .collapse-toggle { background: rgba(255,255,255,0.06); border: none; color: var(--gam-cream); width: 32px; height: 32px; border-radius: 6px; cursor: pointer; display: grid; place-items: center; transition: background 0.15s; flex-shrink: 0; }
+  .collapse-toggle:hover { background: rgba(255,255,255,0.12); }
+
+  .main { min-width: 0; display: flex; flex-direction: column; }
+
+  .topbar { background: var(--gam-surface); border-bottom: 1px solid var(--gam-border); padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; min-height: var(--header-h); }
+  .crumb-title .crumbs { font-size: 12px; color: var(--gam-ink-soft); letter-spacing: 0.02em; margin-bottom: 4px; }
+  .crumb-title .crumbs span { opacity: 0.5; }
+  .crumb-title h1 { font-family: var(--font-display); font-weight: 700; font-size: 32px; letter-spacing: -0.02em; color: var(--gam-ink); line-height: 1; }
+  .topbar-actions { display: flex; align-items: center; gap: 10px; }
+  .btn { font-family: var(--font-body); font-size: 13px; font-weight: 500; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--gam-border-strong); background: var(--gam-surface); color: var(--gam-ink); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: background 0.15s, border-color 0.15s; }
+  .btn:hover { background: var(--gam-surface-soft); border-color: var(--gam-ink-soft); }
+  .user-chip { display: inline-flex; align-items: center; gap: 10px; padding: 5px 14px 5px 6px; border: 1px solid var(--gam-border-strong); border-radius: 999px; background: var(--gam-surface); cursor: pointer; }
+  .user-avatar { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, var(--gam-wine), var(--gam-wine-light)); color: var(--gam-cream); font-weight: 600; font-size: 12px; display: grid; place-items: center; }
+  .user-chip-text { font-size: 13px; font-weight: 500; }
+  .user-chip-text small { display: block; font-weight: 400; color: var(--gam-ink-soft); font-size: 11px; }
+
+  .tabs { background: var(--gam-surface); border-bottom: 1px solid var(--gam-border); padding: 0 32px; display: flex; align-items: center; gap: 4px; min-height: var(--tabs-h); overflow-x: auto; }
+  .tab { padding: 16px 18px; font-size: 13px; font-weight: 500; color: var(--gam-ink-soft); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; transition: color 0.15s, border-color 0.15s; display: flex; align-items: center; gap: 8px; }
+  .tab:hover { color: var(--gam-ink); }
+  .tab.active { color: var(--gam-wine); border-bottom-color: var(--gam-wine); font-weight: 600; }
+  .tab-divider { width: 1px; height: 20px; background: var(--gam-border); margin: 0 8px; }
+  .tabs-right { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+  .search-box { display: flex; align-items: center; gap: 8px; background: var(--gam-surface-soft); border: 1px solid var(--gam-border); border-radius: 8px; padding: 6px 12px; min-width: 220px; }
+  .search-box input { border: none; background: transparent; outline: none; font-size: 13px; flex: 1; font-family: inherit; color: var(--gam-ink); }
+  .search-box input::placeholder { color: var(--gam-ink-soft); }
+
+  .content { padding: 24px 32px 48px; flex: 1; }
+
+  .dateline { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px dashed var(--gam-border-strong); }
+  .dateline-text { font-family: var(--font-display); font-style: italic; font-weight: 400; font-size: 15px; color: var(--gam-ink-soft); }
+  .dateline-text strong { font-style: normal; font-weight: 700; color: var(--gam-ink); }
+  .live-indicator { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sem-green); font-family: var(--font-mono); }
+  .live-dot { width: 8px; height: 8px; background: var(--sem-green); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(45,122,62,0.4); } 50% { opacity: 0.8; box-shadow: 0 0 0 6px rgba(45,122,62,0); } }
+
+  .bento { display: grid; grid-template-columns: repeat(12, 1fr); grid-auto-rows: minmax(60px, auto); gap: 16px; }
+
+  .card { background: var(--gam-surface); border: 1px solid var(--gam-border); border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; transition: border-color 0.15s; }
+  .card:hover { border-color: var(--gam-border-strong); }
+  .card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .card-title { font-family: var(--font-display); font-weight: 600; font-size: 15px; letter-spacing: -0.01em; color: var(--gam-ink); }
+  .card-subtitle { font-size: 11px; color: var(--gam-ink-soft); letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; margin-top: 2px; }
+
+  .card-semaforo { grid-column: span 3; grid-row: span 2; }
+  .sem-list { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+  .sem-item { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; background: var(--gam-surface-soft); cursor: pointer; transition: background 0.15s; }
+  .sem-item:hover { background: var(--gam-cream); }
+  .sem-circle { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08); }
+  .sem-green { background: var(--sem-green); }
+  .sem-amber { background: var(--sem-amber); }
+  .sem-red { background: var(--sem-red); }
+  .sem-label { font-weight: 500; font-size: 14px; }
+  .sem-state { font-family: var(--font-mono); font-size: 11px; font-weight: 500; color: var(--gam-ink-soft); text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .card-poblacion { grid-column: span 3; }
+  .big-num { font-family: var(--font-display); font-weight: 700; font-size: 42px; line-height: 1; letter-spacing: -0.03em; color: var(--gam-ink); }
+  .big-num-unit { font-size: 13px; font-weight: 500; color: var(--gam-ink-soft); margin-top: 4px; }
+  .metric-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--gam-border); }
+  .metric-row .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gam-ink-soft); font-weight: 600; margin-bottom: 2px; }
+  .metric-row .value { font-family: var(--font-display); font-weight: 700; font-size: 18px; }
+
+  .card-agenda { grid-column: span 3; }
+  .agenda-list { display: flex; flex-direction: column; gap: 0; }
+  .agenda-row { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--gam-border); cursor: pointer; }
+  .agenda-row:last-child { border-bottom: none; }
+  .agenda-rank { font-family: var(--font-display); font-weight: 700; font-size: 18px; color: var(--gam-wine); }
+  .agenda-topic { font-size: 13px; font-weight: 500; min-width: 0; }
+  .agenda-topic small { display: block; font-weight: 400; color: var(--gam-ink-soft); font-size: 11px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .trend-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; font-family: var(--font-mono); }
+  .trend-up { background: var(--sem-green-soft); color: var(--sem-green); }
+  .trend-down { background: var(--sem-red-soft); color: var(--sem-red); }
+  .trend-flat { background: var(--gam-surface-soft); color: var(--gam-ink-soft); }
+
+  .card-crisis { grid-column: span 3; background: linear-gradient(135deg, var(--gam-wine-dark), var(--gam-wine)); color: var(--gam-cream); border: none; position: relative; overflow: hidden; }
+  .card-crisis::before { content: ''; position: absolute; top: -30%; right: -30%; width: 70%; height: 160%; background: radial-gradient(ellipse, rgba(255,255,255,0.08), transparent 70%); pointer-events: none; }
+  .card-crisis .card-title { color: var(--gam-cream); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .crisis-count { font-family: var(--font-display); font-weight: 900; font-size: 72px; line-height: 0.9; letter-spacing: -0.05em; }
+  .crisis-label { font-size: 12px; opacity: 0.75; margin-top: -4px; }
+  .crisis-breakdown { display: flex; gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.15); }
+  .crisis-breakdown-item { flex: 1; }
+  .crisis-breakdown-num { font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1; }
+  .crisis-breakdown-label { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; margin-top: 4px; }
+
+  .card-alertas { grid-column: span 5; grid-row: span 2; }
+  .alertas-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; max-height: 440px; }
+  .alerta { display: grid; grid-template-columns: 4px 1fr auto; gap: 14px; padding: 14px 16px 14px 0; background: var(--gam-surface-soft); border-radius: 8px; cursor: pointer; position: relative; overflow: hidden; transition: transform 0.15s, background 0.15s; }
+  .alerta:hover { background: var(--gam-cream); transform: translateX(2px); }
+  .alerta-bar { align-self: stretch; border-radius: 8px 0 0 8px; }
+  .alerta.sev-crisis .alerta-bar { background: var(--sem-red); }
+  .alerta.sev-riesgo .alerta-bar { background: var(--sem-amber); }
+  .alerta.sev-preventivo .alerta-bar { background: #8B7EA8; }
+  .alerta-body { padding: 2px 0 2px 12px; min-width: 0; }
+  .alerta-header { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; flex-wrap: wrap; }
+  .alerta-tag { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; }
+  .alerta.sev-crisis .alerta-tag { background: var(--sem-red-soft); color: var(--sem-red); }
+  .alerta.sev-riesgo .alerta-tag { background: var(--sem-amber-soft); color: var(--sem-amber); }
+  .alerta.sev-preventivo .alerta-tag { background: #ECE7F2; color: #6B5C87; }
+  .alerta-category { font-size: 11px; color: var(--gam-ink-soft); font-weight: 500; }
+  .alerta-title { font-size: 14px; font-weight: 600; line-height: 1.3; margin-bottom: 4px; }
+  .alerta-meta { font-size: 11px; color: var(--gam-ink-soft); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .alerta-meta .sep { opacity: 0.5; }
+  .alerta-trend { font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--gam-ink); align-self: center; padding: 4px 10px; background: var(--gam-surface); border-radius: 6px; border: 1px solid var(--gam-border); }
+
+  .card-mapa { grid-column: span 7; grid-row: span 2; padding: 0; overflow: hidden; position: relative; min-height: 500px; }
+  .mapa-header { position: absolute; top: 16px; left: 16px; right: 16px; z-index: 500; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 12px; }
+  .mapa-header .card-title { background: rgba(255,255,255,0.95); padding: 8px 12px; border-radius: 6px; backdrop-filter: blur(8px); box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+  .mapa-layers { display: flex; gap: 4px; background: rgba(255,255,255,0.95); padding: 4px; border-radius: 8px; backdrop-filter: blur(8px); pointer-events: auto; box-shadow: 0 2px 12px rgba(0,0,0,0.08); flex-wrap: wrap; }
+  .layer-chip { font-size: 11px; font-weight: 500; padding: 6px 12px; border-radius: 5px; cursor: pointer; color: var(--gam-ink-soft); transition: all 0.15s; border: none; background: transparent; font-family: inherit; white-space: nowrap; }
+  .layer-chip.active { background: var(--gam-wine); color: var(--gam-cream); }
+  #map { width: 100%; height: 100%; min-height: 500px; background: #EFEAE2; }
+
+  .mapa-legend { position: absolute; bottom: 16px; left: 16px; background: rgba(255,255,255,0.95); padding: 12px 14px; border-radius: 8px; backdrop-filter: blur(8px); display: flex; flex-direction: column; gap: 6px; font-size: 11px; z-index: 500; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+  .legend-title { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; color: var(--gam-ink-soft); }
+  .legend-row { display: flex; align-items: center; gap: 8px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  .card-categorias { grid-column: span 12; padding: 0; background: transparent; border: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+  .cat-card { background: var(--gam-surface); border: 1px solid var(--gam-border); border-radius: 10px; padding: 18px 20px; cursor: pointer; transition: border-color 0.15s, transform 0.15s; position: relative; overflow: hidden; }
+  .cat-card::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: var(--cat-color); }
+  .cat-card:hover { border-color: var(--gam-ink-soft); transform: translateY(-2px); }
+  .cat-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+  .cat-name { font-family: var(--font-display); font-weight: 600; font-size: 16px; letter-spacing: -0.01em; }
+  .cat-subcount { font-size: 11px; color: var(--gam-ink-soft); margin-top: 2px; }
+  .cat-semaforo { width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; }
+  .cat-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .cat-metric-label { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gam-ink-soft); font-weight: 600; margin-bottom: 2px; }
+  .cat-metric-value { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 1; display: flex; align-items: baseline; gap: 6px; }
+  .cat-footer { padding-top: 10px; border-top: 1px solid var(--gam-border); display: flex; justify-content: space-between; align-items: center; font-size: 11px; }
+  .cat-alerts { display: inline-flex; align-items: center; gap: 6px; color: var(--gam-ink-soft); }
+  .cat-alerts strong { color: var(--gam-ink); }
+  .cat-cta { color: var(--gam-wine); font-weight: 600; text-decoration: none; cursor: pointer; }
+
+  /* Popup Leaflet */
+  .leaflet-popup-content-wrapper { border-radius: 8px !important; box-shadow: 0 8px 24px rgba(0,0,0,0.18) !important; }
+  .leaflet-popup-content { margin: 14px 16px !important; font-family: var(--font-body) !important; }
+  .popup-caso .tag { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-bottom: 6px; }
+  .popup-caso .tag.crisis { background: var(--sem-red-soft); color: var(--sem-red); }
+  .popup-caso .tag.riesgo { background: var(--sem-amber-soft); color: var(--sem-amber); }
+  .popup-caso .tag.preventivo { background: #ECE7F2; color: #6B5C87; }
+  .popup-caso .tag.normal { background: var(--gam-surface-soft); color: var(--gam-ink-soft); }
+  .popup-caso h4 { font-family: var(--font-display); font-size: 15px; font-weight: 700; margin: 0 0 6px; line-height: 1.25; }
+  .popup-caso .cat { font-size: 11px; color: var(--gam-ink-soft); margin-bottom: 10px; }
+  .popup-caso .meta { font-size: 12px; color: var(--gam-ink); line-height: 1.5; }
+  .popup-caso .meta strong { color: var(--gam-ink); }
+  .popup-caso .meta-row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed var(--gam-border); }
+  .popup-caso .meta-row:last-child { border: none; }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--gam-border-strong); border-radius: 5px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--gam-ink-soft); }
+
+  @media (max-width: 1280px) {
+    .card-semaforo, .card-poblacion, .card-agenda, .card-crisis { grid-column: span 6; }
+    .card-alertas { grid-column: span 12; grid-row: span 1; }
+    .card-mapa { grid-column: span 12; grid-row: span 2; }
+    .card-categorias { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .card, .cat-card { animation: fadeUp 0.5s ease backwards; }
+  .card:nth-child(1) { animation-delay: 0.05s; }
+  .card:nth-child(2) { animation-delay: 0.10s; }
+  .card:nth-child(3) { animation-delay: 0.15s; }
+  .card:nth-child(4) { animation-delay: 0.20s; }
+  .card:nth-child(5) { animation-delay: 0.25s; }
+  .card:nth-child(6) { animation-delay: 0.30s; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Loading */
+  .loader { padding: 40px; text-align: center; color: var(--gam-ink-soft); font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+
+/* =====================================================================
+   IDENTIDAD GRÁFICA OFICIAL — ALCALDÍA GUSTAVO A. MADERO
+   ===================================================================== */
+
+:root {
+  --gam-guinda:        #9D1C2E;
+  --gam-guinda-dark:   #6E0F1E;
+  --gam-guinda-soft:   #FDF4F5;
+  --gam-guinda-line:   #E9CCD0;
+  --fuerza-azul:       #1B3A6B;
+  --fuerza-azul-dark:  #122644;
+  --fuerza-azul-soft:  #E5ECF5;
+  --fuerza-dorado:     #C8A55B;
+  --fuerza-dorado-dark:#8E6F2E;
+  --fuerza-dorado-soft:#F8F0DC;
+  --gam-crema:         #FAF8F4;
+  /* Sobreescribir wine del sistema con el guinda oficial */
+  --gam-wine:          #9D1C2E;
+  --gam-wine-dark:     #6E0F1E;
+  --gam-wine-light:    #B53247;
+}
+
+/* ====== SIDEBAR INSTITUCIONAL CON IDENTIDAD GAM ====== */
+.sidebar {
+  background: linear-gradient(180deg, var(--gam-guinda-dark) 0%, var(--gam-guinda) 100%) !important;
+  color: white !important;
+}
+/* Textura watermark sutil */
+.sidebar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('assets/textura-guinda.png');
+  background-position: center 30%;
+  background-repeat: no-repeat;
+  background-size: 180% auto;
+  opacity: 0.05;
+  pointer-events: none;
+  z-index: 0;
+}
+.sidebar > * { position: relative; z-index: 1; }
+
+.sidebar-brand {
+  border-bottom: 1px solid rgba(255,255,255,0.15) !important;
+}
+.brand-mark {
+  background: white !important;
+  color: transparent !important;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%239D1C2E' d='M50 78 L20 50 Q12 42 12 32 Q12 18 26 18 Q38 18 50 32 Q62 18 74 18 Q88 18 88 32 Q88 42 80 50 Z'/%3E%3C/svg%3E") !important;
+  background-size: 22px 22px !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+}
+.brand-text {
+  font-weight: 800 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.01em !important;
+  font-size: 14px !important;
+}
+.brand-text small {
+  font-weight: 400 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.08em !important;
+  opacity: 0.75 !important;
+}
+
+.nav-section-label {
+  color: rgba(255,255,255,0.55) !important;
+  letter-spacing: 0.14em !important;
+  font-weight: 700 !important;
+}
+.nav-item { color: rgba(255,255,255,0.88) !important; }
+.nav-item:hover { background: rgba(255,255,255,0.10) !important; color: white !important; }
+.nav-item.active, .nav-item.sidebar-link.active {
+  background: rgba(255,255,255,0.15) !important;
+  color: white !important;
+  border-left-color: var(--fuerza-dorado) !important;
+  font-weight: 700 !important;
+}
+
+/* "¡Late con Fuerza!" en footer */
+.sidebar-footer {
+  position: relative;
+  border-top: 1px solid rgba(255,255,255,0.15) !important;
+}
+.sidebar-footer::before {
+  content: '¡Late con Fuerza!';
+  position: absolute;
+  top: -28px;
+  left: 0;
+  right: 0;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 11px;
+  color: rgba(255,255,255,0.55);
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+.collapse-toggle {
+  background: rgba(255,255,255,0.10) !important;
+  color: white !important;
+}
+.collapse-toggle:hover { background: rgba(255,255,255,0.20) !important; }
+
+/* ====== HEADER FUERZA GAM EN SEGURIDAD ====== */
+.vg-logo-fg {
+  background: var(--fuerza-azul-dark) !important;
+  border: 2px solid var(--fuerza-dorado) !important;
+  width: 64px !important;
+  height: 64px !important;
+  border-radius: 6px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: white !important;
+  text-transform: uppercase;
+  padding: 6px 4px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  font-size: 0;
+}
+.vg-logo-fg::before {
+  content: '';
+  display: block;
+  width: 24px;
+  height: 22px;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23C8A55B' d='M50 88 L18 56 Q10 48 10 36 Q10 18 28 18 Q40 18 50 32 Q60 18 72 18 Q90 18 90 36 Q90 48 82 56 Z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  margin-bottom: 3px;
+}
+.vg-logo-fg::after {
+  content: 'FUERZA\AGAM';
+  white-space: pre;
+  font-family: Arial, sans-serif;
+  font-weight: 900;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--fuerza-dorado);
+  line-height: 1.05;
+  text-align: center;
+}
+/* Esconder el texto HTML interno del logo */
+.vg-logo-fg > * { display: none !important; }
+
+.vg-title {
+  font-family: Georgia, 'Times New Roman', serif !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.015em !important;
+}
+
+.vg-capa-btn.active {
+  background: var(--fuerza-azul) !important;
+  color: white !important;
+  border-color: var(--fuerza-azul) !important;
+  box-shadow: 0 2px 8px rgba(27,58,107,0.25);
+}
+.vg-capa-btn.active .vg-detalle-btn {
+  background: var(--fuerza-dorado) !important;
+  color: var(--fuerza-azul-dark) !important;
+  font-weight: 700;
+}
+.vg-capa-btn .capa-num { color: var(--fuerza-azul) !important; }
+.vg-capa-btn.active .capa-num { color: var(--fuerza-dorado) !important; }
+
+.vg-usuario-dot { background: var(--gam-guinda) !important; }
+.vg-en-vivo { color: var(--gam-guinda) !important; }
+.vg-en-vivo::before { background: var(--gam-guinda) !important; }
+.vg-estado-pill.critico { color: var(--gam-guinda-dark) !important; }
+.vg-estado-pill.critico::before { background: var(--gam-guinda-dark) !important; }
+
+.det-title-icon.ciudadana {
+  background: linear-gradient(135deg, var(--gam-guinda) 0%, var(--gam-guinda-dark) 100%) !important;
+  box-shadow: 0 2px 8px rgba(157,28,46,0.3) !important;
+}
+.det-title-icon.medios {
+  background: linear-gradient(135deg, var(--fuerza-azul) 0%, var(--fuerza-azul-dark) 100%) !important;
+  border-color: var(--fuerza-dorado) !important;
+  box-shadow: 0 2px 8px rgba(27,58,107,0.3) !important;
+}
+.det-title-icon.redes {
+  background: linear-gradient(135deg, #0E7C66 0%, #0A5C4D 100%) !important;
+}
+
+table.seg-table thead th,
+table.det-table thead th {
+  background: var(--fuerza-azul) !important;
+  color: white !important;
+}
+
+.vg-tab.active, .det-tab.active {
+  color: var(--fuerza-azul) !important;
+  border-bottom-color: var(--fuerza-azul) !important;
+}
+
+body { background: var(--gam-crema) !important; }
+
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-mark">G</div>
+    <div class="brand-text">Gustavo A. Madero<small>Monitoreo Estratégico</small></div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">General</div>
+    <a href="GAM-ResumenDelDia.html" class="nav-item" style="text-decoration:none; color:inherit;"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span><span class="label">Inicio</span></a>
+    <a href="GAM-Panorama.html" class="nav-item" style="text-decoration:none; color:inherit;"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></span><span class="label">Panorama</span></a>
+    <a href="GAM-Seguridad.html" class="nav-item active" style="text-decoration:none; color:inherit;"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span class="label">Seguridad</span></a>
+    <a href="GAM-ServiciosUrbanos.html" class="nav-item" style="text-decoration:none; color:inherit;"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span class="label">Servicios urbanos</span></a>
+    <a href="GAM-Movilidad.html" class="nav-item" style="text-decoration:none; color:inherit;"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 17H9V8h8.5L21 12"/><path d="M5.5 14V8H3"/></svg></span><span class="label">Movilidad</span></a>
+    <a href="GAM-BienestarSocial.html" class="nav-item" style="text-decoration:none; color:inherit;"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></span><span class="label">Bienestar social</span></a>
+    <a href="GAM-Gobierno.html" class="nav-item" style="text-decoration:none; color:inherit;"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M5 11V7a7 7 0 0 1 14 0v4"/></svg></span><span class="label">Gobierno</span></a>
+    <a href="GAM-ProteccionCivil.html" class="nav-item" style="text-decoration:none; color:inherit;"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span><span class="label">Protección civil</span></a>
+    <div class="nav-section-label">Análisis</div>
+    <a href="GAM-Mapa.html" class="nav-item" style="text-decoration:none; color:inherit;"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg></span><span class="label">Mapa territorial</span></a>
+    <a href="GAM-Diagnostico.html" class="nav-item" style="text-decoration:none; color:inherit;"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span><span class="label">Diagnóstico</span></a>
+    <div class="nav-section-label">Sistema</div>
+    <a href="GAM-Captura.html" class="nav-item" style="text-decoration:none; color:inherit;"><span class="icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span><span class="label">Captura</span></a>
+  </nav>
+  <div class="sidebar-footer">
+    <button class="collapse-toggle" id="collapseBtn" aria-label="Colapsar">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="collapseIcon"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+  </div>
+</aside>
+<main class="content">
+<div class="det-breadcrumb"><a href="GAM-Seguridad.html">Datos abiertos / Temas / Seguridad</a> / Seguridad Ciudadana</div>
+<a href="GAM-Seguridad.html" class="det-back-btn">← Volver a Vista general</a>
+
+<div class="det-header">
+  <div class="det-title-block">
+    <div class="det-title-icon ciudadana">SC</div>
+    <div>
+      <h1 class="det-title-h1">Seguridad Ciudadana</h1>
+      <div class="det-title-sub">Monitoreo 1 · Capa operativa con datos oficiales de SSC / Fuerza GAM</div>
+    </div>
+  </div>
+</div>
+
+
+<!-- KPIs -->
+<div class="det-kpi-row">
+  <div class="det-kpi-card guinda">
+    <div class="det-kpi-label">Total Q4 2025</div>
+    <div class="det-kpi-value" id="kpi-total-2025">—</div>
+    <div class="det-kpi-sub" id="kpi-var-vs-2024">—</div>
+  </div>
+  <div class="det-kpi-card verde">
+    <div class="det-kpi-label">Subcategorías a la baja</div>
+    <div class="det-kpi-value" id="kpi-baja">—</div>
+    <div class="det-kpi-sub">vs Q4 2024</div>
+  </div>
+  <div class="det-kpi-card rojo">
+    <div class="det-kpi-label">Subcategorías al alza</div>
+    <div class="det-kpi-value" id="kpi-alza">—</div>
+    <div class="det-kpi-sub">vs Q4 2024</div>
+  </div>
+  <div class="det-kpi-card guinda">
+    <div class="det-kpi-label">Sectores SSC</div>
+    <div class="det-kpi-value">8</div>
+    <div class="det-kpi-sub">1 crítico (Cuautepec)</div>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="det-tabs">
+  <button class="det-tab active" data-tab="general" onclick="switchTab('general')">Resumen general</button>
+  <button class="det-tab" data-tab="sectores" onclick="switchTab('sectores')">Por sector</button>
+  <button class="det-tab" data-tab="subcat" onclick="switchTab('subcat')">Por subcategoría</button>
+</div>
+
+<!-- Panel resumen general -->
+<div class="det-panel active" id="panel-general">
+  <div class="card" style="margin-bottom: 16px;">
+    <div class="card-header">
+      <div>
+        <div class="card-subtitle">Monitoreo 1 · Incidencia delictiva oficial (SSC GAM)</div>
+        <div class="card-title">14 subcategorías agregadas · Q4 2025 vs Q4 2024</div>
+      </div>
+    </div>
+    <table class="det-table">
+      <thead><tr>
+        <th>Subcategoría</th>
+        <th class="num">Q4 2024</th>
+        <th class="num">Q4 2025</th>
+        <th class="num">Variación</th>
+        <th>Impacto</th>
+      </tr></thead>
+      <tbody id="general-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Panel por sector -->
+<div class="det-panel" id="panel-sectores">
+  <div style="margin-bottom: 12px; font-size: 13px; color: var(--gam-ink-soft);">
+    Selecciona un sector para ver el detalle. <strong>Cuautepec</strong> es prioritario.
+  </div>
+  <div class="sector-grid" id="sectores-grid"></div>
+  <div id="sector-detalle" style="display: none; background: white; border: 1px solid var(--gam-border); border-radius: 4px; padding: 20px; margin-top: 16px;"></div>
+</div>
+
+<!-- Panel por subcategoría -->
+<div class="det-panel" id="panel-subcat">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-subtitle">Vista por subcategoría · todos los sectores</div>
+        <div class="card-title">Detalle de las 14 subcategorías Q4 2025</div>
+      </div>
+    </div>
+    <table class="det-table">
+      <thead><tr>
+        <th>Subcategoría</th>
+        <th class="num">Sensibilidad</th>
+        <th class="num">Q4 2025</th>
+        <th class="num">Eventos en medios</th>
+        <th class="num">Eventos en redes</th>
+        <th class="num">Score promedio</th>
+      </tr></thead>
+      <tbody id="subcat-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+
+</main>
+</div>
+<script>
+// GAM Seguridad v5 - Reorganizacion con directorio curado
+window.GAM_SEGURIDAD = {"meta":{"generado":"2026-06-04T18:26:23","version":"5.0","descripcion":"Seguridad v5 - Vista general + 3 capas (Seguridad Ciudadana / Medios / Redes Sociales)","directorio_curado":"Reuters DNR 2024, SCImago Media Rankings 2024-2025, Comscore 2023"},"subcategorias_seguridad":[{"id":1,"key":"homicidio_doloso","nombre":"Homicidio doloso","sensibilidad":5.0,"impacto":"alto"},{"id":2,"key":"feminicidio","nombre":"Feminicidio","sensibilidad":5.0,"impacto":"alto"},{"id":3,"key":"desapariciones","nombre":"Desapariciones","sensibilidad":4.5,"impacto":"alto"},{"id":4,"key":"secuestro","nombre":"Secuestro","sensibilidad":4.0,"impacto":"alto"},{"id":5,"key":"violacion","nombre":"Violación / abuso sexual","sensibilidad":4.0,"impacto":"alto"},{"id":6,"key":"extorsion","nombre":"Extorsión","sensibilidad":3.5,"impacto":"alto"},{"id":7,"key":"robo_vehiculo_cv","nombre":"Robo de vehículo c/v","sensibilidad":3.5,"impacto":"alto"},{"id":8,"key":"robo_negocio_cv","nombre":"Robo de negocio c/v","sensibilidad":3.5,"impacto":"alto"},{"id":9,"key":"robo_casa_cv","nombre":"Robo a casa habitación c/v","sensibilidad":3.5,"impacto":"alto"},{"id":10,"key":"robo_transeunte_cv","nombre":"Robo a transeúnte c/v","sensibilidad":3.5,"impacto":"alto"},{"id":11,"key":"robo_vehiculo_sv","nombre":"Robo de vehículo s/v","sensibilidad":3.0,"impacto":"bajo"},{"id":12,"key":"robo_negocio_sv","nombre":"Robo de negocio s/v","sensibilidad":3.0,"impacto":"bajo"},{"id":13,"key":"robo_casa_sv","nombre":"Robo a casa habitación s/v","sensibilidad":3.0,"impacto":"bajo"},{"id":14,"key":"otros_delitos","nombre":"Otros delitos","sensibilidad":2.0,"impacto":"bajo"}],"sectores_gam":[{"id":1,"nombre":"Cuautepec","cuadrantes":["N-1.2.4","N-1.2.5","N-1.2.11","N-1.2.13","N-1.2.18","N-1.2.19"],"es_critico":true,"descripcion":"Sector de mayor violencia en GAM. Operación de grupos delictivos.","total_2024":274,"total_2025":208,"variacion_pct":-24.09},{"id":2,"nombre":"Ticomán","cuadrantes":["N-1.8.3"],"es_critico":false,"descripcion":"Zona norte. Histórico de inseguridad en Cuautepec Barrio Alto y Forestal.","total_2024":128,"total_2025":120,"variacion_pct":-6.25},{"id":3,"nombre":"Aragón","cuadrantes":["N-1.1.1","N-1.1.7","N-1.1.8"],"es_critico":false,"descripcion":"Zona oriente. Tipo de delitos: robos a transeúnte y casa habitación.","total_2024":125,"total_2025":92,"variacion_pct":-26.4},{"id":4,"nombre":"Pradera","cuadrantes":["N-1.5.6","N-1.5.7"],"es_critico":false,"descripcion":"Zona centro-norte. Robos a negocio frecuentes.","total_2024":148,"total_2025":112,"variacion_pct":-24.32},{"id":5,"nombre":"Tepeyac","cuadrantes":["N-1.7.7"],"es_critico":false,"descripcion":"Zona Basílica. Alto flujo turístico, robos a transeúnte.","total_2024":168,"total_2025":122,"variacion_pct":-27.38},{"id":6,"nombre":"Quiroga","cuadrantes":["N-1.6.4","N-1.6.5","N-1.6.6","N-1.6.8","N-1.6.10"],"es_critico":false,"descripcion":"Sector con mayor extensión. Múltiples colonias mixtas.","total_2024":172,"total_2025":155,"variacion_pct":-9.88},{"id":7,"nombre":"Cuchilla","cuadrantes":["N-1.3.4"],"es_critico":false,"descripcion":"Cuchilla del Tesoro y aledañas. Densidad alta.","total_2024":219,"total_2025":183,"variacion_pct":-16.44},{"id":8,"nombre":"Lindavista","cuadrantes":["N-1.4.15"],"es_critico":false,"descripcion":"Zona comercial. Robo a transeúnte y a negocio.","total_2024":182,"total_2025":147,"variacion_pct":-19.23}],"reportes_operativos":{"Cuautepec":[{"sector_id":1,"subcategoria_id":1,"subcategoria_key":"homicidio_doloso","subcategoria_nombre":"Homicidio doloso","sensibilidad":5.0,"impacto":"alto","periodo_2024":3,"periodo_2025":1,"variacion_pct":-66.67},{"sector_id":1,"subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","sensibilidad":5.0,"impacto":"alto","periodo_2024":3,"periodo_2025":5,"variacion_pct":66.67},{"sector_id":1,"subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","sensibilidad":4.5,"impacto":"alto","periodo_2024":4,"periodo_2025":3,"variacion_pct":-25.0},{"sector_id":1,"subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","sensibilidad":4.0,"impacto":"alto","periodo_2024":15,"periodo_2025":12,"variacion_pct":-20.0},{"sector_id":1,"subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","sensibilidad":4.0,"impacto":"alto","periodo_2024":13,"periodo_2025":8,"variacion_pct":-38.46},{"sector_id":1,"subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","sensibilidad":3.5,"impacto":"alto","periodo_2024":17,"periodo_2025":17,"variacion_pct":0.0},{"sector_id":1,"subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":25,"periodo_2025":15,"variacion_pct":-40.0},{"sector_id":1,"subcategoria_id":8,"subcategoria_key":"robo_negocio_cv","subcategoria_nombre":"Robo de negocio c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":27,"periodo_2025":24,"variacion_pct":-11.11},{"sector_id":1,"subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":19,"periodo_2025":12,"variacion_pct":-36.84},{"sector_id":1,"subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":25,"periodo_2025":17,"variacion_pct":-32.0},{"sector_id":1,"subcategoria_id":11,"subcategoria_key":"robo_vehiculo_sv","subcategoria_nombre":"Robo de vehículo s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":43,"periodo_2025":28,"variacion_pct":-34.88},{"sector_id":1,"subcategoria_id":12,"subcategoria_key":"robo_negocio_sv","subcategoria_nombre":"Robo de negocio s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":43,"periodo_2025":36,"variacion_pct":-16.28},{"sector_id":1,"subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":31,"periodo_2025":24,"variacion_pct":-22.58},{"sector_id":1,"subcategoria_id":14,"subcategoria_key":"otros_delitos","subcategoria_nombre":"Otros delitos","sensibilidad":2.0,"impacto":"bajo","periodo_2024":6,"periodo_2025":6,"variacion_pct":0.0}],"Ticomán":[{"sector_id":2,"subcategoria_id":1,"subcategoria_key":"homicidio_doloso","subcategoria_nombre":"Homicidio doloso","sensibilidad":5.0,"impacto":"alto","periodo_2024":4,"periodo_2025":2,"variacion_pct":-50.0},{"sector_id":2,"subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","sensibilidad":5.0,"impacto":"alto","periodo_2024":0,"periodo_2025":0,"variacion_pct":0.0},{"sector_id":2,"subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","sensibilidad":4.5,"impacto":"alto","periodo_2024":0,"periodo_2025":0,"variacion_pct":0.0},{"sector_id":2,"subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","sensibilidad":4.0,"impacto":"alto","periodo_2024":13,"periodo_2025":10,"variacion_pct":-23.08},{"sector_id":2,"subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","sensibilidad":4.0,"impacto":"alto","periodo_2024":5,"periodo_2025":3,"variacion_pct":-40.0},{"sector_id":2,"subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","sensibilidad":3.5,"impacto":"alto","periodo_2024":12,"periodo_2025":22,"variacion_pct":83.33},{"sector_id":2,"subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":14,"periodo_2025":12,"variacion_pct":-14.29},{"sector_id":2,"subcategoria_id":8,"subcategoria_key":"robo_negocio_cv","subcategoria_nombre":"Robo de negocio c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":17,"periodo_2025":18,"variacion_pct":5.88},{"sector_id":2,"subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":11,"periodo_2025":18,"variacion_pct":63.64},{"sector_id":2,"subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":14,"periodo_2025":8,"variacion_pct":-42.86},{"sector_id":2,"subcategoria_id":11,"subcategoria_key":"robo_vehiculo_sv","subcategoria_nombre":"Robo de vehículo s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":7,"periodo_2025":4,"variacion_pct":-42.86},{"sector_id":2,"subcategoria_id":12,"subcategoria_key":"robo_negocio_sv","subcategoria_nombre":"Robo de negocio s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":19,"periodo_2025":15,"variacion_pct":-21.05},{"sector_id":2,"subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":10,"periodo_2025":7,"variacion_pct":-30.0},{"sector_id":2,"subcategoria_id":14,"subcategoria_key":"otros_delitos","subcategoria_nombre":"Otros delitos","sensibilidad":2.0,"impacto":"bajo","periodo_2024":2,"periodo_2025":1,"variacion_pct":-50.0}],"Aragón":[{"sector_id":3,"subcategoria_id":1,"subcategoria_key":"homicidio_doloso","subcategoria_nombre":"Homicidio doloso","sensibilidad":5.0,"impacto":"alto","periodo_2024":3,"periodo_2025":3,"variacion_pct":0.0},{"sector_id":3,"subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","sensibilidad":5.0,"impacto":"alto","periodo_2024":3,"periodo_2025":1,"variacion_pct":-66.67},{"sector_id":3,"subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","sensibilidad":4.5,"impacto":"alto","periodo_2024":1,"periodo_2025":0,"variacion_pct":-100.0},{"sector_id":3,"subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","sensibilidad":4.0,"impacto":"alto","periodo_2024":4,"periodo_2025":2,"variacion_pct":-50.0},{"sector_id":3,"subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","sensibilidad":4.0,"impacto":"alto","periodo_2024":0,"periodo_2025":0,"variacion_pct":0.0},{"sector_id":3,"subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","sensibilidad":3.5,"impacto":"alto","periodo_2024":9,"periodo_2025":9,"variacion_pct":0.0},{"sector_id":3,"subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":14,"periodo_2025":8,"variacion_pct":-42.86},{"sector_id":3,"subcategoria_id":8,"subcategoria_key":"robo_negocio_cv","subcategoria_nombre":"Robo de negocio c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":9,"periodo_2025":7,"variacion_pct":-22.22},{"sector_id":3,"subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":11,"periodo_2025":11,"variacion_pct":0.0},{"sector_id":3,"subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":0,"periodo_2025":0,"variacion_pct":0.0},{"sector_id":3,"subcategoria_id":11,"subcategoria_key":"robo_vehiculo_sv","subcategoria_nombre":"Robo de vehículo s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":24,"periodo_2025":16,"variacion_pct":-33.33},{"sector_id":3,"subcategoria_id":12,"subcategoria_key":"robo_negocio_sv","subcategoria_nombre":"Robo de negocio s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":14,"periodo_2025":12,"variacion_pct":-14.29},{"sector_id":3,"subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":32,"periodo_2025":23,"variacion_pct":-28.12},{"sector_id":3,"subcategoria_id":14,"subcategoria_key":"otros_delitos","subcategoria_nombre":"Otros delitos","sensibilidad":2.0,"impacto":"bajo","periodo_2024":1,"periodo_2025":0,"variacion_pct":-100.0}],"Pradera":[{"sector_id":4,"subcategoria_id":1,"subcategoria_key":"homicidio_doloso","subcategoria_nombre":"Homicidio doloso","sensibilidad":5.0,"impacto":"alto","periodo_2024":5,"periodo_2025":3,"variacion_pct":-40.0},{"sector_id":4,"subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","sensibilidad":5.0,"impacto":"alto","periodo_2024":2,"periodo_2025":1,"variacion_pct":-50.0},{"sector_id":4,"subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","sensibilidad":4.5,"impacto":"alto","periodo_2024":2,"periodo_2025":3,"variacion_pct":50.0},{"sector_id":4,"subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","sensibilidad":4.0,"impacto":"alto","periodo_2024":2,"periodo_2025":1,"variacion_pct":-50.0},{"sector_id":4,"subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","sensibilidad":4.0,"impacto":"alto","periodo_2024":11,"periodo_2025":8,"variacion_pct":-27.27},{"sector_id":4,"subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","sensibilidad":3.5,"impacto":"alto","periodo_2024":13,"periodo_2025":27,"variacion_pct":107.69},{"sector_id":4,"subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":14,"periodo_2025":9,"variacion_pct":-35.71},{"sector_id":4,"subcategoria_id":8,"subcategoria_key":"robo_negocio_cv","subcategoria_nombre":"Robo de negocio c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":6,"periodo_2025":4,"variacion_pct":-33.33},{"sector_id":4,"subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":18,"periodo_2025":10,"variacion_pct":-44.44},{"sector_id":4,"subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":11,"periodo_2025":8,"variacion_pct":-27.27},{"sector_id":4,"subcategoria_id":11,"subcategoria_key":"robo_vehiculo_sv","subcategoria_nombre":"Robo de vehículo s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":20,"periodo_2025":11,"variacion_pct":-45.0},{"sector_id":4,"subcategoria_id":12,"subcategoria_key":"robo_negocio_sv","subcategoria_nombre":"Robo de negocio s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":21,"periodo_2025":11,"variacion_pct":-47.62},{"sector_id":4,"subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":18,"periodo_2025":12,"variacion_pct":-33.33},{"sector_id":4,"subcategoria_id":14,"subcategoria_key":"otros_delitos","subcategoria_nombre":"Otros delitos","sensibilidad":2.0,"impacto":"bajo","periodo_2024":5,"periodo_2025":4,"variacion_pct":-20.0}],"Tepeyac":[{"sector_id":5,"subcategoria_id":1,"subcategoria_key":"homicidio_doloso","subcategoria_nombre":"Homicidio doloso","sensibilidad":5.0,"impacto":"alto","periodo_2024":3,"periodo_2025":2,"variacion_pct":-33.33},{"sector_id":5,"subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","sensibilidad":5.0,"impacto":"alto","periodo_2024":1,"periodo_2025":0,"variacion_pct":-100.0},{"sector_id":5,"subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","sensibilidad":4.5,"impacto":"alto","periodo_2024":1,"periodo_2025":0,"variacion_pct":-100.0},{"sector_id":5,"subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","sensibilidad":4.0,"impacto":"alto","periodo_2024":6,"periodo_2025":4,"variacion_pct":-33.33},{"sector_id":5,"subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","sensibilidad":4.0,"impacto":"alto","periodo_2024":9,"periodo_2025":7,"variacion_pct":-22.22},{"sector_id":5,"subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","sensibilidad":3.5,"impacto":"alto","periodo_2024":13,"periodo_2025":8,"variacion_pct":-38.46},{"sector_id":5,"subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":12,"periodo_2025":8,"variacion_pct":-33.33},{"sector_id":5,"subcategoria_id":8,"subcategoria_key":"robo_negocio_cv","subcategoria_nombre":"Robo de negocio c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":14,"periodo_2025":12,"variacion_pct":-14.29},{"sector_id":5,"subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":18,"periodo_2025":14,"variacion_pct":-22.22},{"sector_id":5,"subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":5,"periodo_2025":2,"variacion_pct":-60.0},{"sector_id":5,"subcategoria_id":11,"subcategoria_key":"robo_vehiculo_sv","subcategoria_nombre":"Robo de vehículo s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":30,"periodo_2025":20,"variacion_pct":-33.33},{"sector_id":5,"subcategoria_id":12,"subcategoria_key":"robo_negocio_sv","subcategoria_nombre":"Robo de negocio s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":28,"periodo_2025":23,"variacion_pct":-17.86},{"sector_id":5,"subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":25,"periodo_2025":17,"variacion_pct":-32.0},{"sector_id":5,"subcategoria_id":14,"subcategoria_key":"otros_delitos","subcategoria_nombre":"Otros delitos","sensibilidad":2.0,"impacto":"bajo","periodo_2024":3,"periodo_2025":5,"variacion_pct":66.67}],"Quiroga":[{"sector_id":6,"subcategoria_id":1,"subcategoria_key":"homicidio_doloso","subcategoria_nombre":"Homicidio doloso","sensibilidad":5.0,"impacto":"alto","periodo_2024":2,"periodo_2025":1,"variacion_pct":-50.0},{"sector_id":6,"subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","sensibilidad":5.0,"impacto":"alto","periodo_2024":4,"periodo_2025":2,"variacion_pct":-50.0},{"sector_id":6,"subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","sensibilidad":4.5,"impacto":"alto","periodo_2024":2,"periodo_2025":1,"variacion_pct":-50.0},{"sector_id":6,"subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","sensibilidad":4.0,"impacto":"alto","periodo_2024":13,"periodo_2025":8,"variacion_pct":-38.46},{"sector_id":6,"subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","sensibilidad":4.0,"impacto":"alto","periodo_2024":14,"periodo_2025":23,"variacion_pct":64.29},{"sector_id":6,"subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","sensibilidad":3.5,"impacto":"alto","periodo_2024":17,"periodo_2025":12,"variacion_pct":-29.41},{"sector_id":6,"subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":16,"periodo_2025":13,"variacion_pct":-18.75},{"sector_id":6,"subcategoria_id":8,"subcategoria_key":"robo_negocio_cv","subcategoria_nombre":"Robo de negocio c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":14,"periodo_2025":12,"variacion_pct":-14.29},{"sector_id":6,"subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":9,"periodo_2025":5,"variacion_pct":-44.44},{"sector_id":6,"subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":12,"periodo_2025":8,"variacion_pct":-33.33},{"sector_id":6,"subcategoria_id":11,"subcategoria_key":"robo_vehiculo_sv","subcategoria_nombre":"Robo de vehículo s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":21,"periodo_2025":13,"variacion_pct":-38.1},{"sector_id":6,"subcategoria_id":12,"subcategoria_key":"robo_negocio_sv","subcategoria_nombre":"Robo de negocio s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":27,"periodo_2025":16,"variacion_pct":-40.74},{"sector_id":6,"subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":19,"periodo_2025":40,"variacion_pct":110.53},{"sector_id":6,"subcategoria_id":14,"subcategoria_key":"otros_delitos","subcategoria_nombre":"Otros delitos","sensibilidad":2.0,"impacto":"bajo","periodo_2024":2,"periodo_2025":1,"variacion_pct":-50.0}],"Cuchilla":[{"sector_id":7,"subcategoria_id":1,"subcategoria_key":"homicidio_doloso","subcategoria_nombre":"Homicidio doloso","sensibilidad":5.0,"impacto":"alto","periodo_2024":2,"periodo_2025":1,"variacion_pct":-50.0},{"sector_id":7,"subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","sensibilidad":5.0,"impacto":"alto","periodo_2024":2,"periodo_2025":1,"variacion_pct":-50.0},{"sector_id":7,"subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","sensibilidad":4.5,"impacto":"alto","periodo_2024":3,"periodo_2025":2,"variacion_pct":-33.33},{"sector_id":7,"subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","sensibilidad":4.0,"impacto":"alto","periodo_2024":12,"periodo_2025":7,"variacion_pct":-41.67},{"sector_id":7,"subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","sensibilidad":4.0,"impacto":"alto","periodo_2024":18,"periodo_2025":14,"variacion_pct":-22.22},{"sector_id":7,"subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","sensibilidad":3.5,"impacto":"alto","periodo_2024":15,"periodo_2025":13,"variacion_pct":-13.33},{"sector_id":7,"subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":24,"periodo_2025":20,"variacion_pct":-16.67},{"sector_id":7,"subcategoria_id":8,"subcategoria_key":"robo_negocio_cv","subcategoria_nombre":"Robo de negocio c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":22,"periodo_2025":13,"variacion_pct":-40.91},{"sector_id":7,"subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":15,"periodo_2025":11,"variacion_pct":-26.67},{"sector_id":7,"subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":19,"periodo_2025":19,"variacion_pct":0.0},{"sector_id":7,"subcategoria_id":11,"subcategoria_key":"robo_vehiculo_sv","subcategoria_nombre":"Robo de vehículo s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":24,"periodo_2025":18,"variacion_pct":-25.0},{"sector_id":7,"subcategoria_id":12,"subcategoria_key":"robo_negocio_sv","subcategoria_nombre":"Robo de negocio s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":37,"periodo_2025":33,"variacion_pct":-10.81},{"sector_id":7,"subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":22,"periodo_2025":28,"variacion_pct":27.27},{"sector_id":7,"subcategoria_id":14,"subcategoria_key":"otros_delitos","subcategoria_nombre":"Otros delitos","sensibilidad":2.0,"impacto":"bajo","periodo_2024":4,"periodo_2025":3,"variacion_pct":-25.0}],"Lindavista":[{"sector_id":8,"subcategoria_id":1,"subcategoria_key":"homicidio_doloso","subcategoria_nombre":"Homicidio doloso","sensibilidad":5.0,"impacto":"alto","periodo_2024":2,"periodo_2025":3,"variacion_pct":50.0},{"sector_id":8,"subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","sensibilidad":5.0,"impacto":"alto","periodo_2024":2,"periodo_2025":1,"variacion_pct":-50.0},{"sector_id":8,"subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","sensibilidad":4.5,"impacto":"alto","periodo_2024":1,"periodo_2025":0,"variacion_pct":-100.0},{"sector_id":8,"subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","sensibilidad":4.0,"impacto":"alto","periodo_2024":14,"periodo_2025":12,"variacion_pct":-14.29},{"sector_id":8,"subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","sensibilidad":4.0,"impacto":"alto","periodo_2024":12,"periodo_2025":9,"variacion_pct":-25.0},{"sector_id":8,"subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","sensibilidad":3.5,"impacto":"alto","periodo_2024":16,"periodo_2025":10,"variacion_pct":-37.5},{"sector_id":8,"subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":7,"periodo_2025":13,"variacion_pct":85.71},{"sector_id":8,"subcategoria_id":8,"subcategoria_key":"robo_negocio_cv","subcategoria_nombre":"Robo de negocio c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":13,"periodo_2025":17,"variacion_pct":30.77},{"sector_id":8,"subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":21,"periodo_2025":14,"variacion_pct":-33.33},{"sector_id":8,"subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","sensibilidad":3.5,"impacto":"alto","periodo_2024":24,"periodo_2025":20,"variacion_pct":-16.67},{"sector_id":8,"subcategoria_id":11,"subcategoria_key":"robo_vehiculo_sv","subcategoria_nombre":"Robo de vehículo s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":26,"periodo_2025":20,"variacion_pct":-23.08},{"sector_id":8,"subcategoria_id":12,"subcategoria_key":"robo_negocio_sv","subcategoria_nombre":"Robo de negocio s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":19,"periodo_2025":11,"variacion_pct":-42.11},{"sector_id":8,"subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","sensibilidad":3.0,"impacto":"bajo","periodo_2024":23,"periodo_2025":16,"variacion_pct":-30.43},{"sector_id":8,"subcategoria_id":14,"subcategoria_key":"otros_delitos","subcategoria_nombre":"Otros delitos","sensibilidad":2.0,"impacto":"bajo","periodo_2024":2,"periodo_2025":1,"variacion_pct":-50.0}]},"medios_curados":[{"id":"P-01","nombre":"El Universal","tipo":"periodico_nacional","subtipo":"Periódico nacional","C_fuente":0.8,"I_fuente":0.85,"V_fuente":0.83,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":7933147,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.8,"v_fuente_ajustada":0.83,"i_fuente_base":0.85,"c_fuente_base":0.8,"v_fuente_base":0.83},{"id":"P-02","nombre":"Reforma","tipo":"periodico_nacional","subtipo":"Periódico nacional","C_fuente":0.7,"I_fuente":0.6,"V_fuente":0.65,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":2780063,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.65,"i_fuente_base":0.6,"c_fuente_base":0.7,"v_fuente_base":0.65},{"id":"P-03","nombre":"Milenio","tipo":"periodico_nacional","subtipo":"Periódico nacional","C_fuente":0.8,"I_fuente":0.85,"V_fuente":0.83,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":11883158,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.8,"v_fuente_ajustada":0.83,"i_fuente_base":0.85,"c_fuente_base":0.8,"v_fuente_base":0.83},{"id":"P-04","nombre":"La Jornada","tipo":"periodico_nacional","subtipo":"Periódico nacional","C_fuente":0.4,"I_fuente":0.55,"V_fuente":0.48,"linea_editorial":"afin","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":777302,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.48,"i_fuente_base":0.55,"c_fuente_base":0.4,"v_fuente_base":0.48},{"id":"P-05","nombre":"Excélsior","tipo":"periodico_nacional","subtipo":"Periódico nacional","C_fuente":0.7,"I_fuente":0.55,"V_fuente":0.63,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":767504,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.63,"i_fuente_base":0.55,"c_fuente_base":0.7,"v_fuente_base":0.63},{"id":"P-06","nombre":"El Economista","tipo":"periodico_especializado","subtipo":"Periódico especializado","C_fuente":0.7,"I_fuente":0.65,"V_fuente":0.68,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":1599255,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.68,"i_fuente_base":0.65,"c_fuente_base":0.7,"v_fuente_base":0.68},{"id":"P-07","nombre":"El Financiero","tipo":"periodico_especializado","subtipo":"Periódico especializado","C_fuente":0.7,"I_fuente":0.7,"V_fuente":0.7,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":4268379,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.7,"i_fuente_base":0.7,"c_fuente_base":0.7,"v_fuente_base":0.7},{"id":"T-01","nombre":"CNN en Español","tipo":"noticiero_tv_paga","subtipo":"Noticiero TV de paga","C_fuente":1.0,"I_fuente":0.65,"V_fuente":0.83,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":2310045,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":1.0,"v_fuente_ajustada":0.83,"i_fuente_base":0.65,"c_fuente_base":1.0,"v_fuente_base":0.83},{"id":"T-02","nombre":"N+ (Televisa)","tipo":"noticiero_tv_abierta","subtipo":"Noticiero TV abierta","C_fuente":0.6,"I_fuente":0.8,"V_fuente":0.7,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":8342574,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.6,"v_fuente_ajustada":0.7,"i_fuente_base":0.8,"c_fuente_base":0.6,"v_fuente_base":0.7},{"id":"T-03","nombre":"Imagen Noticias","tipo":"noticiero_tv_abierta","subtipo":"Noticiero TV abierta","C_fuente":0.8,"I_fuente":0.65,"V_fuente":0.73,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":2876830,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.8,"v_fuente_ajustada":0.73,"i_fuente_base":0.65,"c_fuente_base":0.8,"v_fuente_base":0.73},{"id":"T-04","nombre":"ADN 40","tipo":"noticiero_tv_abierta","subtipo":"Noticiero TV abierta","C_fuente":0.7,"I_fuente":0.55,"V_fuente":0.63,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":884272,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.63,"i_fuente_base":0.55,"c_fuente_base":0.7,"v_fuente_base":0.63},{"id":"T-05","nombre":"Foro TV","tipo":"noticiero_tv_paga","subtipo":"Noticiero TV de paga","C_fuente":0.7,"I_fuente":0.55,"V_fuente":0.63,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":445585,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.63,"i_fuente_base":0.55,"c_fuente_base":0.7,"v_fuente_base":0.63},{"id":"T-06","nombre":"Azteca Noticias","tipo":"noticiero_tv_abierta","subtipo":"Noticiero TV abierta","C_fuente":0.4,"I_fuente":0.7,"V_fuente":0.55,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":4743567,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.55,"i_fuente_base":0.7,"c_fuente_base":0.4,"v_fuente_base":0.55},{"id":"D-01","nombre":"Animal Político","tipo":"digital_nativo","subtipo":"Nativo digital","C_fuente":0.7,"I_fuente":0.6,"V_fuente":0.65,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":2670735,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.65,"i_fuente_base":0.6,"c_fuente_base":0.7,"v_fuente_base":0.65},{"id":"D-02","nombre":"Aristegui Noticias","tipo":"digital_nativo","subtipo":"Nativo digital","C_fuente":0.7,"I_fuente":0.7,"V_fuente":0.7,"linea_editorial":"critica","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":2972813,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.7,"i_fuente_base":0.7,"c_fuente_base":0.7,"v_fuente_base":0.7},{"id":"D-03","nombre":"Latinus","tipo":"digital_nativo","subtipo":"Nativo digital","C_fuente":0.4,"I_fuente":0.55,"V_fuente":0.48,"linea_editorial":"critica","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":1368301,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.48,"i_fuente_base":0.55,"c_fuente_base":0.4,"v_fuente_base":0.48},{"id":"D-04","nombre":"Sin Embargo","tipo":"digital_nativo","subtipo":"Nativo digital","C_fuente":0.4,"I_fuente":0.5,"V_fuente":0.45,"linea_editorial":"afin","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":1138186,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.45,"i_fuente_base":0.5,"c_fuente_base":0.4,"v_fuente_base":0.45},{"id":"D-05","nombre":"SDP Noticias","tipo":"digital_nativo","subtipo":"Nativo digital","C_fuente":0.4,"I_fuente":0.5,"V_fuente":0.45,"linea_editorial":"afin","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":1424525,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.45,"i_fuente_base":0.5,"c_fuente_base":0.4,"v_fuente_base":0.45},{"id":"R-01","nombre":"Radio Fórmula","tipo":"radio_nacional","subtipo":"Radio nacional","C_fuente":0.7,"I_fuente":0.65,"V_fuente":0.68,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":2888943,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.68,"i_fuente_base":0.65,"c_fuente_base":0.7,"v_fuente_base":0.68},{"id":"R-02","nombre":"W Radio","tipo":"radio_nacional","subtipo":"Radio nacional","C_fuente":0.7,"I_fuente":0.6,"V_fuente":0.65,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":1615765,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.65,"i_fuente_base":0.6,"c_fuente_base":0.7,"v_fuente_base":0.65},{"id":"R-03","nombre":"Imagen Radio","tipo":"radio_nacional","subtipo":"Radio nacional","C_fuente":0.7,"I_fuente":0.6,"V_fuente":0.65,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":1983778,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.65,"i_fuente_base":0.6,"c_fuente_base":0.7,"v_fuente_base":0.65},{"id":"R-04","nombre":"ACIR 88.9","tipo":"radio_nacional","subtipo":"Radio nacional","C_fuente":0.7,"I_fuente":0.55,"V_fuente":0.63,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":847807,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.63,"i_fuente_base":0.55,"c_fuente_base":0.7,"v_fuente_base":0.63}],"redes_sociales_fuentes":[{"id":"R-INF-01","nombre":"@CarlosLoret","tipo":"influencer","subtipo":"Influencer / columnista","linea_editorial":"critica","seguidores":8400000,"C1":0.7,"C2":0.4,"C3":0.4,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":1.0,"capa":"redes","c_fuente_base":0.5,"i_fuente_base":1.0,"v_fuente_base":0.75,"score_bot":0.06,"clasificacion_bot":"humano","c_fuente_ajustada":0.5,"v_fuente_ajustada":0.75},{"id":"R-INF-02","nombre":"@hdemauleon","tipo":"influencer","subtipo":"Influencer / columnista","linea_editorial":"critica","seguidores":1500000,"C1":1.0,"C2":1.0,"C3":0.7,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":1.0,"capa":"redes","c_fuente_base":0.9,"i_fuente_base":1.0,"v_fuente_base":0.95,"score_bot":0.34,"clasificacion_bot":"humano","c_fuente_ajustada":0.9,"v_fuente_ajustada":0.95},{"id":"R-INF-03","nombre":"@AzucenaU","tipo":"influencer","subtipo":"Influencer / columnista","linea_editorial":"neutral","seguidores":2100000,"C1":0.7,"C2":0.7,"C3":0.7,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":1.0,"capa":"redes","c_fuente_base":0.7,"i_fuente_base":1.0,"v_fuente_base":0.85,"score_bot":0.09,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.85},{"id":"R-INF-04","nombre":"@epigmenioibarra","tipo":"influencer","subtipo":"Influencer / columnista","linea_editorial":"afin","seguidores":980000,"C1":0.7,"C2":0.4,"C3":0.4,"I_engagement":1.0,"I_menciones":0.6,"I_agenda":0.6,"capa":"redes","c_fuente_base":0.5,"i_fuente_base":0.733,"v_fuente_base":0.617,"score_bot":0.04,"clasificacion_bot":"humano","c_fuente_ajustada":0.5,"v_fuente_ajustada":0.617},{"id":"R-LOC-01","nombre":"@vecinosLindavista","tipo":"grupo_local","subtipo":"Grupo local X","linea_editorial":"neutral","seguidores":12300,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":0.6,"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.867,"v_fuente_base":0.633,"score_bot":0.15,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.633},{"id":"R-LOC-02","nombre":"@TicomanAlerta","tipo":"cuenta_x_comun","subtipo":"Cuenta X común","linea_editorial":"critica","seguidores":4200,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":1.0,"I_menciones":0.6,"I_agenda":0.3,"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.633,"v_fuente_base":0.517,"score_bot":0.25,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.516},{"id":"R-LOC-03","nombre":"@ReporterosNorte","tipo":"cuenta_x_comun","subtipo":"Cuenta X común","linea_editorial":"neutral","seguidores":34500,"C1":0.7,"C2":0.7,"C3":0.7,"I_engagement":1.0,"I_menciones":0.6,"I_agenda":0.6,"capa":"redes","c_fuente_base":0.7,"i_fuente_base":0.733,"v_fuente_base":0.717,"score_bot":0.11,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.716},{"id":"R-LOC-04","nombre":"Vecinos Unidos GAM (FB)","tipo":"grupo_facebook","subtipo":"Grupo Facebook","linea_editorial":"critica","seguidores":8500,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":0.3,"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.767,"v_fuente_base":0.583,"score_bot":0.21,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.584},{"id":"R-LOC-05","nombre":"Noticias GAM (FB)","tipo":"grupo_facebook","subtipo":"Grupo Facebook","linea_editorial":"critica","seguidores":18200,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":0.6,"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.867,"v_fuente_base":0.633,"score_bot":0.18,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.633},{"id":"R-OFI-01","nombre":"@GAM_Alcaldia","tipo":"oficial","subtipo":"Cuenta oficial","linea_editorial":"afin","seguidores":89400,"C1":1.0,"C2":1.0,"C3":1.0,"I_engagement":0.6,"I_menciones":0.6,"I_agenda":0.6,"capa":"redes","c_fuente_base":1.0,"i_fuente_base":0.6,"v_fuente_base":0.8,"score_bot":0.13,"clasificacion_bot":"humano","c_fuente_ajustada":1.0,"v_fuente_ajustada":0.8},{"id":"R-OFI-02","nombre":"@SSC_CDMX","tipo":"oficial","subtipo":"Cuenta oficial","linea_editorial":"afin","seguidores":1850000,"C1":1.0,"C2":1.0,"C3":1.0,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":1.0,"capa":"redes","c_fuente_base":1.0,"i_fuente_base":1.0,"v_fuente_base":1.0,"score_bot":0.2,"clasificacion_bot":"humano","c_fuente_ajustada":1.0,"v_fuente_ajustada":1.0},{"id":"R-OFI-03","nombre":"@FiscaliaCDMX","tipo":"oficial","subtipo":"Cuenta oficial","linea_editorial":"afin","seguidores":320000,"C1":1.0,"C2":1.0,"C3":1.0,"I_engagement":0.6,"I_menciones":0.6,"I_agenda":0.6,"capa":"redes","c_fuente_base":1.0,"i_fuente_base":0.6,"v_fuente_base":0.8,"score_bot":0.09,"clasificacion_bot":"humano","c_fuente_ajustada":1.0,"v_fuente_ajustada":0.8},{"id":"R-BOT-01","nombre":"@CuentaX_Sospechosa1","tipo":"cuenta_x_comun","subtipo":"Cuenta sospechosa","linea_editorial":"critica","seguidores":850,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":0.3,"I_menciones":0.3,"I_agenda":0.3,"score_bot_indicadores":{"B1":1,"B2":1,"B3":1,"B4":1,"B5":0},"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.3,"v_fuente_base":0.35,"score_bot":0.8,"clasificacion_bot":"bot","c_fuente_ajustada":0.0,"v_fuente_ajustada":0.15},{"id":"R-BOT-02","nombre":"@Bot_Replicador","tipo":"cuenta_x_comun","subtipo":"Cuenta sospechosa","linea_editorial":"critica","seguidores":2100,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":0.3,"I_menciones":0.3,"I_agenda":0.3,"score_bot_indicadores":{"B1":1,"B2":1,"B3":1,"B4":0,"B5":1},"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.3,"v_fuente_base":0.35,"score_bot":0.8,"clasificacion_bot":"bot","c_fuente_ajustada":0.0,"v_fuente_ajustada":0.15},{"id":"R-PAU-01","nombre":"@CuentaPauta_GAM","tipo":"cuenta_x_comun","subtipo":"Cuenta con pauta","linea_editorial":"afin","seguidores":14000,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":0.6,"I_menciones":0.3,"I_agenda":0.3,"tiene_pauta_simulada":true,"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.4,"v_fuente_base":0.4,"score_bot":0.25,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.4}],"todas_fuentes":[{"id":"P-01","nombre":"El Universal","tipo":"periodico_nacional","subtipo":"Periódico nacional","C_fuente":0.8,"I_fuente":0.85,"V_fuente":0.83,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":7933147,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.8,"v_fuente_ajustada":0.83,"i_fuente_base":0.85,"c_fuente_base":0.8,"v_fuente_base":0.83},{"id":"P-02","nombre":"Reforma","tipo":"periodico_nacional","subtipo":"Periódico nacional","C_fuente":0.7,"I_fuente":0.6,"V_fuente":0.65,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":2780063,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.65,"i_fuente_base":0.6,"c_fuente_base":0.7,"v_fuente_base":0.65},{"id":"P-03","nombre":"Milenio","tipo":"periodico_nacional","subtipo":"Periódico nacional","C_fuente":0.8,"I_fuente":0.85,"V_fuente":0.83,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":11883158,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.8,"v_fuente_ajustada":0.83,"i_fuente_base":0.85,"c_fuente_base":0.8,"v_fuente_base":0.83},{"id":"P-04","nombre":"La Jornada","tipo":"periodico_nacional","subtipo":"Periódico nacional","C_fuente":0.4,"I_fuente":0.55,"V_fuente":0.48,"linea_editorial":"afin","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":777302,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.48,"i_fuente_base":0.55,"c_fuente_base":0.4,"v_fuente_base":0.48},{"id":"P-05","nombre":"Excélsior","tipo":"periodico_nacional","subtipo":"Periódico nacional","C_fuente":0.7,"I_fuente":0.55,"V_fuente":0.63,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":767504,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.63,"i_fuente_base":0.55,"c_fuente_base":0.7,"v_fuente_base":0.63},{"id":"P-06","nombre":"El Economista","tipo":"periodico_especializado","subtipo":"Periódico especializado","C_fuente":0.7,"I_fuente":0.65,"V_fuente":0.68,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":1599255,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.68,"i_fuente_base":0.65,"c_fuente_base":0.7,"v_fuente_base":0.68},{"id":"P-07","nombre":"El Financiero","tipo":"periodico_especializado","subtipo":"Periódico especializado","C_fuente":0.7,"I_fuente":0.7,"V_fuente":0.7,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":4268379,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.7,"i_fuente_base":0.7,"c_fuente_base":0.7,"v_fuente_base":0.7},{"id":"T-01","nombre":"CNN en Español","tipo":"noticiero_tv_paga","subtipo":"Noticiero TV de paga","C_fuente":1.0,"I_fuente":0.65,"V_fuente":0.83,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":2310045,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":1.0,"v_fuente_ajustada":0.83,"i_fuente_base":0.65,"c_fuente_base":1.0,"v_fuente_base":0.83},{"id":"T-02","nombre":"N+ (Televisa)","tipo":"noticiero_tv_abierta","subtipo":"Noticiero TV abierta","C_fuente":0.6,"I_fuente":0.8,"V_fuente":0.7,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":8342574,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.6,"v_fuente_ajustada":0.7,"i_fuente_base":0.8,"c_fuente_base":0.6,"v_fuente_base":0.7},{"id":"T-03","nombre":"Imagen Noticias","tipo":"noticiero_tv_abierta","subtipo":"Noticiero TV abierta","C_fuente":0.8,"I_fuente":0.65,"V_fuente":0.73,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":2876830,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.8,"v_fuente_ajustada":0.73,"i_fuente_base":0.65,"c_fuente_base":0.8,"v_fuente_base":0.73},{"id":"T-04","nombre":"ADN 40","tipo":"noticiero_tv_abierta","subtipo":"Noticiero TV abierta","C_fuente":0.7,"I_fuente":0.55,"V_fuente":0.63,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":884272,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.63,"i_fuente_base":0.55,"c_fuente_base":0.7,"v_fuente_base":0.63},{"id":"T-05","nombre":"Foro TV","tipo":"noticiero_tv_paga","subtipo":"Noticiero TV de paga","C_fuente":0.7,"I_fuente":0.55,"V_fuente":0.63,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":445585,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.63,"i_fuente_base":0.55,"c_fuente_base":0.7,"v_fuente_base":0.63},{"id":"T-06","nombre":"Azteca Noticias","tipo":"noticiero_tv_abierta","subtipo":"Noticiero TV abierta","C_fuente":0.4,"I_fuente":0.7,"V_fuente":0.55,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":4743567,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.55,"i_fuente_base":0.7,"c_fuente_base":0.4,"v_fuente_base":0.55},{"id":"D-01","nombre":"Animal Político","tipo":"digital_nativo","subtipo":"Nativo digital","C_fuente":0.7,"I_fuente":0.6,"V_fuente":0.65,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":2670735,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.65,"i_fuente_base":0.6,"c_fuente_base":0.7,"v_fuente_base":0.65},{"id":"D-02","nombre":"Aristegui Noticias","tipo":"digital_nativo","subtipo":"Nativo digital","C_fuente":0.7,"I_fuente":0.7,"V_fuente":0.7,"linea_editorial":"critica","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":2972813,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.7,"i_fuente_base":0.7,"c_fuente_base":0.7,"v_fuente_base":0.7},{"id":"D-03","nombre":"Latinus","tipo":"digital_nativo","subtipo":"Nativo digital","C_fuente":0.4,"I_fuente":0.55,"V_fuente":0.48,"linea_editorial":"critica","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":1368301,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.48,"i_fuente_base":0.55,"c_fuente_base":0.4,"v_fuente_base":0.48},{"id":"D-04","nombre":"Sin Embargo","tipo":"digital_nativo","subtipo":"Nativo digital","C_fuente":0.4,"I_fuente":0.5,"V_fuente":0.45,"linea_editorial":"afin","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":1138186,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.45,"i_fuente_base":0.5,"c_fuente_base":0.4,"v_fuente_base":0.45},{"id":"D-05","nombre":"SDP Noticias","tipo":"digital_nativo","subtipo":"Nativo digital","C_fuente":0.4,"I_fuente":0.5,"V_fuente":0.45,"linea_editorial":"afin","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":1424525,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.45,"i_fuente_base":0.5,"c_fuente_base":0.4,"v_fuente_base":0.45},{"id":"R-01","nombre":"Radio Fórmula","tipo":"radio_nacional","subtipo":"Radio nacional","C_fuente":0.7,"I_fuente":0.65,"V_fuente":0.68,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":2888943,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.68,"i_fuente_base":0.65,"c_fuente_base":0.7,"v_fuente_base":0.68},{"id":"R-02","nombre":"W Radio","tipo":"radio_nacional","subtipo":"Radio nacional","C_fuente":0.7,"I_fuente":0.6,"V_fuente":0.65,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":1615765,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.65,"i_fuente_base":0.6,"c_fuente_base":0.7,"v_fuente_base":0.65},{"id":"R-03","nombre":"Imagen Radio","tipo":"radio_nacional","subtipo":"Radio nacional","C_fuente":0.7,"I_fuente":0.6,"V_fuente":0.65,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":1983778,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.65,"i_fuente_base":0.6,"c_fuente_base":0.7,"v_fuente_base":0.65},{"id":"R-04","nombre":"ACIR 88.9","tipo":"radio_nacional","subtipo":"Radio nacional","C_fuente":0.7,"I_fuente":0.55,"V_fuente":0.63,"linea_editorial":"neutral","capa":"medios","fuente_directorio":"Reuters DNR 2024 / SCImago / Comscore","audiencia_estimada":847807,"score_bot":0.0,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.63,"i_fuente_base":0.55,"c_fuente_base":0.7,"v_fuente_base":0.63},{"id":"R-INF-01","nombre":"@CarlosLoret","tipo":"influencer","subtipo":"Influencer / columnista","linea_editorial":"critica","seguidores":8400000,"C1":0.7,"C2":0.4,"C3":0.4,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":1.0,"capa":"redes","c_fuente_base":0.5,"i_fuente_base":1.0,"v_fuente_base":0.75,"score_bot":0.06,"clasificacion_bot":"humano","c_fuente_ajustada":0.5,"v_fuente_ajustada":0.75},{"id":"R-INF-02","nombre":"@hdemauleon","tipo":"influencer","subtipo":"Influencer / columnista","linea_editorial":"critica","seguidores":1500000,"C1":1.0,"C2":1.0,"C3":0.7,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":1.0,"capa":"redes","c_fuente_base":0.9,"i_fuente_base":1.0,"v_fuente_base":0.95,"score_bot":0.34,"clasificacion_bot":"humano","c_fuente_ajustada":0.9,"v_fuente_ajustada":0.95},{"id":"R-INF-03","nombre":"@AzucenaU","tipo":"influencer","subtipo":"Influencer / columnista","linea_editorial":"neutral","seguidores":2100000,"C1":0.7,"C2":0.7,"C3":0.7,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":1.0,"capa":"redes","c_fuente_base":0.7,"i_fuente_base":1.0,"v_fuente_base":0.85,"score_bot":0.09,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.85},{"id":"R-INF-04","nombre":"@epigmenioibarra","tipo":"influencer","subtipo":"Influencer / columnista","linea_editorial":"afin","seguidores":980000,"C1":0.7,"C2":0.4,"C3":0.4,"I_engagement":1.0,"I_menciones":0.6,"I_agenda":0.6,"capa":"redes","c_fuente_base":0.5,"i_fuente_base":0.733,"v_fuente_base":0.617,"score_bot":0.04,"clasificacion_bot":"humano","c_fuente_ajustada":0.5,"v_fuente_ajustada":0.617},{"id":"R-LOC-01","nombre":"@vecinosLindavista","tipo":"grupo_local","subtipo":"Grupo local X","linea_editorial":"neutral","seguidores":12300,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":0.6,"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.867,"v_fuente_base":0.633,"score_bot":0.15,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.633},{"id":"R-LOC-02","nombre":"@TicomanAlerta","tipo":"cuenta_x_comun","subtipo":"Cuenta X común","linea_editorial":"critica","seguidores":4200,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":1.0,"I_menciones":0.6,"I_agenda":0.3,"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.633,"v_fuente_base":0.517,"score_bot":0.25,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.516},{"id":"R-LOC-03","nombre":"@ReporterosNorte","tipo":"cuenta_x_comun","subtipo":"Cuenta X común","linea_editorial":"neutral","seguidores":34500,"C1":0.7,"C2":0.7,"C3":0.7,"I_engagement":1.0,"I_menciones":0.6,"I_agenda":0.6,"capa":"redes","c_fuente_base":0.7,"i_fuente_base":0.733,"v_fuente_base":0.717,"score_bot":0.11,"clasificacion_bot":"humano","c_fuente_ajustada":0.7,"v_fuente_ajustada":0.716},{"id":"R-LOC-04","nombre":"Vecinos Unidos GAM (FB)","tipo":"grupo_facebook","subtipo":"Grupo Facebook","linea_editorial":"critica","seguidores":8500,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":0.3,"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.767,"v_fuente_base":0.583,"score_bot":0.21,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.584},{"id":"R-LOC-05","nombre":"Noticias GAM (FB)","tipo":"grupo_facebook","subtipo":"Grupo Facebook","linea_editorial":"critica","seguidores":18200,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":0.6,"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.867,"v_fuente_base":0.633,"score_bot":0.18,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.633},{"id":"R-OFI-01","nombre":"@GAM_Alcaldia","tipo":"oficial","subtipo":"Cuenta oficial","linea_editorial":"afin","seguidores":89400,"C1":1.0,"C2":1.0,"C3":1.0,"I_engagement":0.6,"I_menciones":0.6,"I_agenda":0.6,"capa":"redes","c_fuente_base":1.0,"i_fuente_base":0.6,"v_fuente_base":0.8,"score_bot":0.13,"clasificacion_bot":"humano","c_fuente_ajustada":1.0,"v_fuente_ajustada":0.8},{"id":"R-OFI-02","nombre":"@SSC_CDMX","tipo":"oficial","subtipo":"Cuenta oficial","linea_editorial":"afin","seguidores":1850000,"C1":1.0,"C2":1.0,"C3":1.0,"I_engagement":1.0,"I_menciones":1.0,"I_agenda":1.0,"capa":"redes","c_fuente_base":1.0,"i_fuente_base":1.0,"v_fuente_base":1.0,"score_bot":0.2,"clasificacion_bot":"humano","c_fuente_ajustada":1.0,"v_fuente_ajustada":1.0},{"id":"R-OFI-03","nombre":"@FiscaliaCDMX","tipo":"oficial","subtipo":"Cuenta oficial","linea_editorial":"afin","seguidores":320000,"C1":1.0,"C2":1.0,"C3":1.0,"I_engagement":0.6,"I_menciones":0.6,"I_agenda":0.6,"capa":"redes","c_fuente_base":1.0,"i_fuente_base":0.6,"v_fuente_base":0.8,"score_bot":0.09,"clasificacion_bot":"humano","c_fuente_ajustada":1.0,"v_fuente_ajustada":0.8},{"id":"R-BOT-01","nombre":"@CuentaX_Sospechosa1","tipo":"cuenta_x_comun","subtipo":"Cuenta sospechosa","linea_editorial":"critica","seguidores":850,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":0.3,"I_menciones":0.3,"I_agenda":0.3,"score_bot_indicadores":{"B1":1,"B2":1,"B3":1,"B4":1,"B5":0},"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.3,"v_fuente_base":0.35,"score_bot":0.8,"clasificacion_bot":"bot","c_fuente_ajustada":0.0,"v_fuente_ajustada":0.15},{"id":"R-BOT-02","nombre":"@Bot_Replicador","tipo":"cuenta_x_comun","subtipo":"Cuenta sospechosa","linea_editorial":"critica","seguidores":2100,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":0.3,"I_menciones":0.3,"I_agenda":0.3,"score_bot_indicadores":{"B1":1,"B2":1,"B3":1,"B4":0,"B5":1},"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.3,"v_fuente_base":0.35,"score_bot":0.8,"clasificacion_bot":"bot","c_fuente_ajustada":0.0,"v_fuente_ajustada":0.15},{"id":"R-PAU-01","nombre":"@CuentaPauta_GAM","tipo":"cuenta_x_comun","subtipo":"Cuenta con pauta","linea_editorial":"afin","seguidores":14000,"C1":0.4,"C2":0.4,"C3":0.4,"I_engagement":0.6,"I_menciones":0.3,"I_agenda":0.3,"tiene_pauta_simulada":true,"capa":"redes","c_fuente_base":0.4,"i_fuente_base":0.4,"v_fuente_base":0.4,"score_bot":0.25,"clasificacion_bot":"humano","c_fuente_ajustada":0.4,"v_fuente_ajustada":0.4}],"eventos":[{"id":1,"capa":"medios","fecha":"2026-06-02T21:26","subcategoria_id":1,"subcategoria_key":"homicidio_doloso","subcategoria_nombre":"Homicidio doloso","impacto":"alto","texto":"Hallan cuerpo en Nueva Atzacoalco; investigan ejecución","fuente_id":"R-03","fuente_nombre":"Imagen Radio","fuente_tipo":"radio_nacional","fuente_subtipo":"Radio nacional","colonia":"Nueva Atzacoalco","sector_id":3,"sentimiento":-0.51,"estatus":"atendido","reacciones":51525,"comentarios":7927,"compartidos":3963,"menciones":2378,"sensibilidad":5.0,"v_fuente":0.65,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.65,"sentimiento_factor":0.513,"engagement_bruto":104633,"score_total":5.004,"nivel_alerta":"riesgo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.7},{"id":2,"capa":"medios","fecha":"2026-05-31T01:26","subcategoria_id":12,"subcategoria_key":"robo_negocio_sv","subcategoria_nombre":"Robo de negocio s/v","impacto":"bajo","texto":"Roban negocio en Villa Gustavo A. Madero durante madrugada","fuente_id":"T-04","fuente_nombre":"ADN 40","fuente_tipo":"noticiero_tv_abierta","fuente_subtipo":"Noticiero TV abierta","colonia":"Villa Gustavo A. Madero","sector_id":5,"sentimiento":-0.49,"estatus":"sin_atencion","reacciones":2437,"comentarios":375,"compartidos":187,"menciones":112,"sensibilidad":3.0,"v_fuente":0.63,"e_norm":0.0989,"a_territorial":1.0,"impacto_perceptivo":0.0623,"sentimiento_factor":0.488,"engagement_bruto":4945,"score_total":0.274,"nivel_alerta":"normal","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":3,"capa":"medios","fecha":"2026-05-27T18:26","subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","impacto":"alto","texto":"Denuncian violación en San José Ticomán","fuente_id":"D-03","fuente_nombre":"Latinus","fuente_tipo":"digital_nativo","fuente_subtipo":"Nativo digital","colonia":"San José Ticomán","sector_id":2,"sentimiento":-0.75,"estatus":"en_proceso","reacciones":5420,"comentarios":833,"compartidos":416,"menciones":250,"sensibilidad":4.0,"v_fuente":0.48,"e_norm":0.22,"a_territorial":1.0,"impacto_perceptivo":0.1056,"sentimiento_factor":0.754,"engagement_bruto":10999,"score_total":0.956,"nivel_alerta":"normal","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.4},{"id":4,"capa":"medios","fecha":"2026-05-27T03:26","subcategoria_id":8,"subcategoria_key":"robo_negocio_cv","subcategoria_nombre":"Robo de negocio c/v","impacto":"alto","texto":"Asaltan tienda en Forestal","fuente_id":"D-01","fuente_nombre":"Animal Político","fuente_tipo":"digital_nativo","fuente_subtipo":"Nativo digital","colonia":"Forestal","sector_id":2,"sentimiento":-0.31,"estatus":"atendido","reacciones":23171,"comentarios":3564,"compartidos":1782,"menciones":1069,"sensibilidad":3.5,"v_fuente":0.65,"e_norm":0.941,"a_territorial":1.0,"impacto_perceptivo":0.6116,"sentimiento_factor":0.311,"engagement_bruto":47049,"score_total":1.996,"nivel_alerta":"preventivo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":5,"capa":"medios","fecha":"2026-06-01T12:26","subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","impacto":"alto","texto":"Asaltan casa habitación en San Felipe de Jesús; familia retenida","fuente_id":"T-06","fuente_nombre":"Azteca Noticias","fuente_tipo":"noticiero_tv_abierta","fuente_subtipo":"Noticiero TV abierta","colonia":"San Felipe de Jesús","sector_id":6,"sentimiento":-0.31,"estatus":"atendido","reacciones":3010,"comentarios":463,"compartidos":231,"menciones":138,"sensibilidad":3.5,"v_fuente":0.55,"e_norm":0.1221,"a_territorial":1.0,"impacto_perceptivo":0.0672,"sentimiento_factor":0.313,"engagement_bruto":6106,"score_total":0.221,"nivel_alerta":"normal","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.4},{"id":6,"capa":"medios","fecha":"2026-05-26T12:26","subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","impacto":"alto","texto":"Aumentan denuncias de extorsión en Acueducto","fuente_id":"R-01","fuente_nombre":"Radio Fórmula","fuente_tipo":"radio_nacional","fuente_subtipo":"Radio nacional","colonia":"Acueducto","sector_id":2,"sentimiento":-0.17,"estatus":"atendido","reacciones":19041,"comentarios":2929,"compartidos":1464,"menciones":878,"sensibilidad":3.5,"v_fuente":0.68,"e_norm":0.7732,"a_territorial":1.0,"impacto_perceptivo":0.5258,"sentimiento_factor":0.3,"engagement_bruto":38660,"score_total":1.656,"nivel_alerta":"preventivo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":7,"capa":"medios","fecha":"2026-06-03T05:26","subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","impacto":"alto","texto":"Asaltan casa habitación en GAM; familia retenida","fuente_id":"P-01","fuente_nombre":"El Universal","fuente_tipo":"periodico_nacional","fuente_subtipo":"Periódico nacional","colonia":null,"sector_id":null,"sentimiento":-0.25,"estatus":"sin_atencion","reacciones":20264,"comentarios":3117,"compartidos":1558,"menciones":935,"sensibilidad":3.5,"v_fuente":0.83,"e_norm":0.8229,"a_territorial":0.5,"impacto_perceptivo":0.3415,"sentimiento_factor":0.249,"engagement_bruto":41145,"score_total":0.895,"nivel_alerta":"normal","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.8},{"id":8,"capa":"medios","fecha":"2026-05-23T04:26","subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","impacto":"alto","texto":"Asaltan a conductor en Cuautepec Barrio Alto; le roban auto","fuente_id":"P-01","fuente_nombre":"El Universal","fuente_tipo":"periodico_nacional","fuente_subtipo":"Periódico nacional","colonia":"Cuautepec Barrio Alto","sector_id":1,"sentimiento":-0.45,"estatus":"sin_atencion","reacciones":98107,"comentarios":15093,"compartidos":7546,"menciones":4528,"sensibilidad":3.5,"v_fuente":0.83,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.83,"sentimiento_factor":0.453,"engagement_bruto":199228,"score_total":3.951,"nivel_alerta":"riesgo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.8},{"id":9,"capa":"medios","fecha":"2026-06-01T19:26","subcategoria_id":8,"subcategoria_key":"robo_negocio_cv","subcategoria_nombre":"Robo de negocio c/v","impacto":"alto","texto":"Asaltan tienda en Revolución IMSS","fuente_id":"D-03","fuente_nombre":"Latinus","fuente_tipo":"digital_nativo","fuente_subtipo":"Nativo digital","colonia":"Revolución IMSS","sector_id":4,"sentimiento":-0.66,"estatus":"sin_atencion","reacciones":8250,"comentarios":1269,"compartidos":634,"menciones":380,"sensibilidad":3.5,"v_fuente":0.48,"e_norm":0.3349,"a_territorial":1.0,"impacto_perceptivo":0.1608,"sentimiento_factor":0.66,"engagement_bruto":16747,"score_total":1.114,"nivel_alerta":"preventivo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.4},{"id":10,"capa":"medios","fecha":"2026-06-01T10:26","subcategoria_id":11,"subcategoria_key":"robo_vehiculo_sv","subcategoria_nombre":"Robo de vehículo s/v","impacto":"bajo","texto":"Roban auto en GAM","fuente_id":"P-06","fuente_nombre":"El Economista","fuente_tipo":"periodico_especializado","fuente_subtipo":"Periódico especializado","colonia":null,"sector_id":null,"sentimiento":-0.44,"estatus":"atendido","reacciones":2090,"comentarios":321,"compartidos":160,"menciones":96,"sensibilidad":3.0,"v_fuente":0.68,"e_norm":0.0847,"a_territorial":0.5,"impacto_perceptivo":0.0288,"sentimiento_factor":0.435,"engagement_bruto":4237,"score_total":0.113,"nivel_alerta":"normal","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":11,"capa":"medios","fecha":"2026-05-28T20:26","subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","impacto":"alto","texto":"Reportan desaparición en La Pastora","fuente_id":"P-07","fuente_nombre":"El Financiero","fuente_tipo":"periodico_especializado","fuente_subtipo":"Periódico especializado","colonia":"La Pastora","sector_id":1,"sentimiento":-0.65,"estatus":"en_proceso","reacciones":65768,"comentarios":10118,"compartidos":5059,"menciones":3035,"sensibilidad":4.5,"v_fuente":0.7,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.7,"sentimiento_factor":0.652,"engagement_bruto":133557,"score_total":6.161,"nivel_alerta":"crisis","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":12,"capa":"medios","fecha":"2026-05-23T00:26","subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","impacto":"alto","texto":"Asaltan a conductor en Acueducto; le roban auto","fuente_id":"T-02","fuente_nombre":"N+ (Televisa)","fuente_tipo":"noticiero_tv_abierta","fuente_subtipo":"Noticiero TV abierta","colonia":"Acueducto","sector_id":2,"sentimiento":-0.5,"estatus":"sin_atencion","reacciones":93304,"comentarios":14354,"compartidos":7177,"menciones":4306,"sensibilidad":3.5,"v_fuente":0.7,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.7,"sentimiento_factor":0.497,"engagement_bruto":189475,"score_total":3.652,"nivel_alerta":"riesgo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.6},{"id":13,"capa":"medios","fecha":"2026-05-22T05:26","subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","impacto":"alto","texto":"Denuncian violación en San Pedro Zacatenco","fuente_id":"P-01","fuente_nombre":"El Universal","fuente_tipo":"periodico_nacional","fuente_subtipo":"Periódico nacional","colonia":"San Pedro Zacatenco","sector_id":7,"sentimiento":-0.2,"estatus":"atendido","reacciones":51671,"comentarios":7949,"compartidos":3974,"menciones":2384,"sensibilidad":4.0,"v_fuente":0.83,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.83,"sentimiento_factor":0.3,"engagement_bruto":104924,"score_total":2.988,"nivel_alerta":"preventivo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.8},{"id":14,"capa":"medios","fecha":"2026-05-22T04:26","subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","impacto":"alto","texto":"Comerciantes de San Pedro Zacatenco denuncian extorsión","fuente_id":"T-02","fuente_nombre":"N+ (Televisa)","fuente_tipo":"noticiero_tv_abierta","fuente_subtipo":"Noticiero TV abierta","colonia":"San Pedro Zacatenco","sector_id":7,"sentimiento":-0.28,"estatus":"pendiente","reacciones":106414,"comentarios":16371,"compartidos":8185,"menciones":4911,"sensibilidad":3.5,"v_fuente":0.7,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.7,"sentimiento_factor":0.279,"engagement_bruto":216096,"score_total":2.053,"nivel_alerta":"preventivo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.6},{"id":15,"capa":"medios","fecha":"2026-06-02T04:26","subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","impacto":"bajo","texto":"Reportan robo a casa habitación en Ticomán","fuente_id":"T-06","fuente_nombre":"Azteca Noticias","fuente_tipo":"noticiero_tv_abierta","fuente_subtipo":"Noticiero TV abierta","colonia":"Ticomán","sector_id":2,"sentimiento":-0.33,"estatus":"en_proceso","reacciones":4565,"comentarios":702,"compartidos":351,"menciones":210,"sensibilidad":3.0,"v_fuente":0.55,"e_norm":0.1853,"a_territorial":1.0,"impacto_perceptivo":0.1019,"sentimiento_factor":0.332,"engagement_bruto":9266,"score_total":0.305,"nivel_alerta":"normal","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.4},{"id":16,"capa":"medios","fecha":"2026-05-23T05:26","subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","impacto":"alto","texto":"Familias buscan a desaparecidos en GAM","fuente_id":"P-07","fuente_nombre":"El Financiero","fuente_tipo":"periodico_especializado","fuente_subtipo":"Periódico especializado","colonia":null,"sector_id":null,"sentimiento":-0.5,"estatus":"sin_atencion","reacciones":124576,"comentarios":19165,"compartidos":9582,"menciones":5749,"sensibilidad":4.5,"v_fuente":0.7,"e_norm":1.0,"a_territorial":0.5,"impacto_perceptivo":0.35,"sentimiento_factor":0.504,"engagement_bruto":252977,"score_total":2.379,"nivel_alerta":"preventivo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.7},{"id":17,"capa":"medios","fecha":"2026-05-25T17:26","subcategoria_id":1,"subcategoria_key":"homicidio_doloso","subcategoria_nombre":"Homicidio doloso","impacto":"alto","texto":"Asesinato en Ticomán desata indignación","fuente_id":"R-03","fuente_nombre":"Imagen Radio","fuente_tipo":"radio_nacional","fuente_subtipo":"Radio nacional","colonia":"Ticomán","sector_id":2,"sentimiento":-0.24,"estatus":"atendido","reacciones":49005,"comentarios":7539,"compartidos":3769,"menciones":2261,"sensibilidad":5.0,"v_fuente":0.65,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.65,"sentimiento_factor":0.242,"engagement_bruto":99511,"score_total":2.361,"nivel_alerta":"preventivo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.7},{"id":18,"capa":"medios","fecha":"2026-05-27T20:26","subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","impacto":"alto","texto":"Mujer asesinada en San José Ticomán; FGJ investiga","fuente_id":"P-03","fuente_nombre":"Milenio","fuente_tipo":"periodico_nacional","fuente_subtipo":"Periódico nacional","colonia":"San José Ticomán","sector_id":2,"sentimiento":-0.13,"estatus":"sin_atencion","reacciones":229130,"comentarios":35250,"compartidos":17625,"menciones":10575,"sensibilidad":5.0,"v_fuente":0.83,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.83,"sentimiento_factor":0.3,"engagement_bruto":465305,"score_total":3.735,"nivel_alerta":"riesgo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.8},{"id":19,"capa":"medios","fecha":"2026-06-03T00:26","subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","impacto":"alto","texto":"Asaltan a transeúnte en GAM","fuente_id":"P-03","fuente_nombre":"Milenio","fuente_tipo":"periodico_nacional","fuente_subtipo":"Periódico nacional","colonia":null,"sector_id":null,"sentimiento":-0.12,"estatus":"sin_atencion","reacciones":143770,"comentarios":22118,"compartidos":11059,"menciones":6635,"sensibilidad":3.5,"v_fuente":0.83,"e_norm":1.0,"a_territorial":0.5,"impacto_perceptivo":0.415,"sentimiento_factor":0.3,"engagement_bruto":291959,"score_total":1.307,"nivel_alerta":"preventivo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.8},{"id":20,"capa":"medios","fecha":"2026-05-25T20:26","subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","impacto":"bajo","texto":"Reportan robo a casa habitación en GAM","fuente_id":"T-01","fuente_nombre":"CNN en Español","fuente_tipo":"noticiero_tv_paga","fuente_subtipo":"Noticiero TV de paga","colonia":null,"sector_id":null,"sentimiento":-0.62,"estatus":"sin_atencion","reacciones":3734,"comentarios":574,"compartidos":287,"menciones":172,"sensibilidad":3.0,"v_fuente":0.83,"e_norm":0.1516,"a_territorial":0.5,"impacto_perceptivo":0.0629,"sentimiento_factor":0.621,"engagement_bruto":7579,"score_total":0.352,"nivel_alerta":"normal","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":1.0},{"id":21,"capa":"medios","fecha":"2026-05-30T01:26","subcategoria_id":12,"subcategoria_key":"robo_negocio_sv","subcategoria_nombre":"Robo de negocio s/v","impacto":"bajo","texto":"Roban negocio en San José Ticomán durante madrugada","fuente_id":"T-06","fuente_nombre":"Azteca Noticias","fuente_tipo":"noticiero_tv_abierta","fuente_subtipo":"Noticiero TV abierta","colonia":"San José Ticomán","sector_id":2,"sentimiento":-0.24,"estatus":"atendido","reacciones":41315,"comentarios":6356,"compartidos":3178,"menciones":1906,"sensibilidad":3.0,"v_fuente":0.55,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.55,"sentimiento_factor":0.241,"engagement_bruto":83897,"score_total":1.194,"nivel_alerta":"preventivo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.4},{"id":22,"capa":"medios","fecha":"2026-05-29T22:26","subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","impacto":"alto","texto":"Asaltan casa habitación en Loreto Fabela; familia retenida","fuente_id":"P-01","fuente_nombre":"El Universal","fuente_tipo":"periodico_nacional","fuente_subtipo":"Periódico nacional","colonia":"Loreto Fabela","sector_id":3,"sentimiento":-0.68,"estatus":"en_proceso","reacciones":73700,"comentarios":11338,"compartidos":5669,"menciones":3401,"sensibilidad":3.5,"v_fuente":0.83,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.83,"sentimiento_factor":0.681,"engagement_bruto":149663,"score_total":5.938,"nivel_alerta":"riesgo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.8},{"id":23,"capa":"medios","fecha":"2026-05-28T05:26","subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","impacto":"alto","texto":"Asaltan a transeúnte en Revolución IMSS","fuente_id":"R-04","fuente_nombre":"ACIR 88.9","fuente_tipo":"radio_nacional","fuente_subtipo":"Radio nacional","colonia":"Revolución IMSS","sector_id":4,"sentimiento":-0.25,"estatus":"atendido","reacciones":3739,"comentarios":575,"compartidos":287,"menciones":172,"sensibilidad":3.5,"v_fuente":0.63,"e_norm":0.1517,"a_territorial":1.0,"impacto_perceptivo":0.0956,"sentimiento_factor":0.246,"engagement_bruto":7587,"score_total":0.247,"nivel_alerta":"normal","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":24,"capa":"medios","fecha":"2026-05-25T06:26","subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","impacto":"bajo","texto":"Reportan robo a casa habitación en Forestal","fuente_id":"P-06","fuente_nombre":"El Economista","fuente_tipo":"periodico_especializado","fuente_subtipo":"Periódico especializado","colonia":"Forestal","sector_id":2,"sentimiento":-0.38,"estatus":"sin_atencion","reacciones":1101,"comentarios":169,"compartidos":84,"menciones":50,"sensibilidad":3.0,"v_fuente":0.68,"e_norm":0.0446,"a_territorial":1.0,"impacto_perceptivo":0.0303,"sentimiento_factor":0.38,"engagement_bruto":2228,"score_total":0.104,"nivel_alerta":"normal","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":25,"capa":"medios","fecha":"2026-05-25T20:26","subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","impacto":"alto","texto":"Mujer asesinada en GAM; FGJ investiga","fuente_id":"P-05","fuente_nombre":"Excélsior","fuente_tipo":"periodico_nacional","fuente_subtipo":"Periódico nacional","colonia":null,"sector_id":null,"sentimiento":-0.53,"estatus":"atendido","reacciones":15789,"comentarios":2429,"compartidos":1214,"menciones":728,"sensibilidad":5.0,"v_fuente":0.63,"e_norm":0.6412,"a_territorial":0.5,"impacto_perceptivo":0.202,"sentimiento_factor":0.529,"engagement_bruto":32058,"score_total":1.602,"nivel_alerta":"preventivo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.7},{"id":26,"capa":"medios","fecha":"2026-05-24T20:26","subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","impacto":"alto","texto":"Familias buscan a desaparecidos en San Felipe de Jesús","fuente_id":"T-02","fuente_nombre":"N+ (Televisa)","fuente_tipo":"noticiero_tv_abierta","fuente_subtipo":"Noticiero TV abierta","colonia":"San Felipe de Jesús","sector_id":6,"sentimiento":-0.3,"estatus":"en_proceso","reacciones":77313,"comentarios":11894,"compartidos":5947,"menciones":3568,"sensibilidad":4.5,"v_fuente":0.7,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.7,"sentimiento_factor":0.301,"engagement_bruto":157002,"score_total":2.845,"nivel_alerta":"preventivo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.6},{"id":27,"capa":"medios","fecha":"2026-05-27T07:26","subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","impacto":"alto","texto":"Denuncian violación en Vallejo Poniente","fuente_id":"P-05","fuente_nombre":"Excélsior","fuente_tipo":"periodico_nacional","fuente_subtipo":"Periódico nacional","colonia":"Vallejo Poniente","sector_id":4,"sentimiento":-0.44,"estatus":"sin_atencion","reacciones":9944,"comentarios":1529,"compartidos":764,"menciones":458,"sensibilidad":4.0,"v_fuente":0.63,"e_norm":0.4037,"a_territorial":1.0,"impacto_perceptivo":0.2543,"sentimiento_factor":0.442,"engagement_bruto":20183,"score_total":1.35,"nivel_alerta":"preventivo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":28,"capa":"medios","fecha":"2026-06-01T08:26","subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","impacto":"alto","texto":"Reportan secuestro en San Felipe de Jesús","fuente_id":"T-03","fuente_nombre":"Imagen Noticias","fuente_tipo":"noticiero_tv_abierta","fuente_subtipo":"Noticiero TV abierta","colonia":"San Felipe de Jesús","sector_id":6,"sentimiento":-0.67,"estatus":"sin_atencion","reacciones":28023,"comentarios":4311,"compartidos":2155,"menciones":1293,"sensibilidad":4.0,"v_fuente":0.73,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.73,"sentimiento_factor":0.672,"engagement_bruto":56903,"score_total":5.883,"nivel_alerta":"riesgo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.8},{"id":29,"capa":"medios","fecha":"2026-05-26T02:26","subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","impacto":"alto","texto":"Asaltan casa habitación en GAM; familia retenida","fuente_id":"P-04","fuente_nombre":"La Jornada","fuente_tipo":"periodico_nacional","fuente_subtipo":"Periódico nacional","colonia":null,"sector_id":null,"sentimiento":-0.21,"estatus":"sin_atencion","reacciones":9912,"comentarios":1525,"compartidos":762,"menciones":457,"sensibilidad":3.5,"v_fuente":0.48,"e_norm":0.4025,"a_territorial":0.5,"impacto_perceptivo":0.0966,"sentimiento_factor":0.206,"engagement_bruto":20125,"score_total":0.209,"nivel_alerta":"normal","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.4},{"id":30,"capa":"medios","fecha":"2026-06-04T17:26","subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","impacto":"alto","texto":"Reportan secuestro en Revolución IMSS","fuente_id":"T-01","fuente_nombre":"CNN en Español","fuente_tipo":"noticiero_tv_paga","fuente_subtipo":"Noticiero TV de paga","colonia":"Revolución IMSS","sector_id":4,"sentimiento":-0.67,"estatus":"atendido","reacciones":21171,"comentarios":3257,"compartidos":1628,"menciones":977,"sensibilidad":4.0,"v_fuente":0.83,"e_norm":0.8598,"a_territorial":1.0,"impacto_perceptivo":0.7136,"sentimiento_factor":0.668,"engagement_bruto":42990,"score_total":5.718,"nivel_alerta":"riesgo","score_bot_fuente":0.0,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":1.0},{"id":31,"capa":"redes","fecha":"2026-05-28T03:26","subcategoria_id":12,"subcategoria_key":"robo_negocio_sv","subcategoria_nombre":"Robo de negocio s/v","impacto":"bajo","texto":"Roban negocio en GAM durante madrugada","fuente_id":"R-INF-04","fuente_nombre":"@epigmenioibarra","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":0.0,"estatus":"sin_atencion","reacciones":11271,"comentarios":1734,"compartidos":867,"menciones":520,"sensibilidad":3.0,"v_fuente":0.617,"e_norm":0.4578,"a_territorial":0.5,"impacto_perceptivo":0.1412,"sentimiento_factor":0.3,"engagement_bruto":22888,"score_total":0.381,"nivel_alerta":"normal","score_bot_fuente":0.04,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.5},{"id":32,"capa":"redes","fecha":"2026-06-03T00:26","subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","impacto":"alto","texto":"Reportan desaparición en Ticomán","fuente_id":"R-OFI-02","fuente_nombre":"@SSC_CDMX","fuente_tipo":"oficial","fuente_subtipo":"Cuenta oficial","colonia":"Ticomán","sector_id":2,"sentimiento":-0.12,"estatus":"sin_atencion","reacciones":35781,"comentarios":5504,"compartidos":2752,"menciones":1651,"sensibilidad":4.5,"v_fuente":1.0,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":1.0,"sentimiento_factor":0.3,"engagement_bruto":72657,"score_total":4.05,"nivel_alerta":"riesgo","score_bot_fuente":0.2,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":1.0},{"id":33,"capa":"redes","fecha":"2026-05-22T23:26","subcategoria_id":1,"subcategoria_key":"homicidio_doloso","subcategoria_nombre":"Homicidio doloso","impacto":"alto","texto":"Asesinato en Acueducto desata indignación","fuente_id":"R-INF-02","fuente_nombre":"@hdemauleon","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"Acueducto","sector_id":2,"sentimiento":-0.56,"estatus":"sin_atencion","reacciones":93218,"comentarios":14341,"compartidos":7170,"menciones":4302,"sensibilidad":5.0,"v_fuente":0.95,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.95,"sentimiento_factor":0.556,"engagement_bruto":189299,"score_total":7.921,"nivel_alerta":"crisis","score_bot_fuente":0.34,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.9},{"id":34,"capa":"redes","fecha":"2026-05-25T19:26","subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","impacto":"alto","texto":"Reportan secuestro en San José Ticomán","fuente_id":"R-INF-04","fuente_nombre":"@epigmenioibarra","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"San José Ticomán","sector_id":2,"sentimiento":0.03,"estatus":"atendido","reacciones":30214,"comentarios":4648,"compartidos":2324,"menciones":1394,"sensibilidad":4.0,"v_fuente":0.617,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.617,"sentimiento_factor":0.3,"engagement_bruto":61354,"score_total":2.221,"nivel_alerta":"preventivo","score_bot_fuente":0.04,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.5},{"id":35,"capa":"redes","fecha":"2026-06-02T18:26","subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","impacto":"alto","texto":"Familias buscan a desaparecidos en Gabriel Hernández","fuente_id":"R-LOC-02","fuente_nombre":"@TicomanAlerta","fuente_tipo":"cuenta_x_comun","fuente_subtipo":"Cuenta X común","colonia":"Gabriel Hernández","sector_id":1,"sentimiento":-0.59,"estatus":"en_proceso","reacciones":188,"comentarios":28,"compartidos":14,"menciones":8,"sensibilidad":4.5,"v_fuente":0.516,"e_norm":0.0075,"a_territorial":1.0,"impacto_perceptivo":0.0039,"sentimiento_factor":0.591,"engagement_bruto":374,"score_total":0.031,"nivel_alerta":"normal","score_bot_fuente":0.25,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.4},{"id":36,"capa":"redes","fecha":"2026-05-25T11:26","subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","impacto":"alto","texto":"Familias buscan a desaparecidos en GAM","fuente_id":"R-LOC-03","fuente_nombre":"@ReporterosNorte","fuente_tipo":"cuenta_x_comun","fuente_subtipo":"Cuenta X común","colonia":null,"sector_id":null,"sentimiento":-0.45,"estatus":"sin_atencion","reacciones":2719,"comentarios":418,"compartidos":209,"menciones":125,"sensibilidad":4.5,"v_fuente":0.716,"e_norm":0.1104,"a_territorial":0.5,"impacto_perceptivo":0.0395,"sentimiento_factor":0.455,"engagement_bruto":5518,"score_total":0.243,"nivel_alerta":"normal","score_bot_fuente":0.11,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.7},{"id":37,"capa":"redes","fecha":"2026-05-22T14:26","subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","impacto":"bajo","texto":"Reportan robo a casa habitación en La Pastora","fuente_id":"R-INF-03","fuente_nombre":"@AzucenaU","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"La Pastora","sector_id":1,"sentimiento":-0.16,"estatus":"sin_atencion","reacciones":5353,"comentarios":823,"compartidos":411,"menciones":247,"sensibilidad":3.0,"v_fuente":0.85,"e_norm":0.2173,"a_territorial":1.0,"impacto_perceptivo":0.1847,"sentimiento_factor":0.3,"engagement_bruto":10865,"score_total":0.499,"nivel_alerta":"normal","score_bot_fuente":0.09,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":38,"capa":"redes","fecha":"2026-05-27T20:26","subcategoria_id":8,"subcategoria_key":"robo_negocio_cv","subcategoria_nombre":"Robo de negocio c/v","impacto":"alto","texto":"Asaltan tienda en GAM","fuente_id":"R-OFI-01","fuente_nombre":"@GAM_Alcaldia","fuente_tipo":"oficial","fuente_subtipo":"Cuenta oficial","colonia":null,"sector_id":null,"sentimiento":-0.09,"estatus":"sin_atencion","reacciones":2050,"comentarios":315,"compartidos":157,"menciones":94,"sensibilidad":3.5,"v_fuente":0.8,"e_norm":0.0831,"a_territorial":0.5,"impacto_perceptivo":0.0332,"sentimiento_factor":0.3,"engagement_bruto":4156,"score_total":0.105,"nivel_alerta":"normal","score_bot_fuente":0.13,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":1.0},{"id":39,"capa":"redes","fecha":"2026-05-24T08:26","subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","impacto":"alto","texto":"Aumentan denuncias de extorsión en Aragón Inguarán","fuente_id":"R-INF-04","fuente_nombre":"@epigmenioibarra","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"Aragón Inguarán","sector_id":3,"sentimiento":0.22,"estatus":"atendido","reacciones":1444,"comentarios":222,"compartidos":111,"menciones":66,"sensibilidad":3.5,"v_fuente":0.617,"e_norm":0.0586,"a_territorial":1.0,"impacto_perceptivo":0.0361,"sentimiento_factor":0.022,"engagement_bruto":2929,"score_total":0.008,"nivel_alerta":"normal","score_bot_fuente":0.04,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.5},{"id":40,"capa":"redes","fecha":"2026-05-25T10:26","subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","impacto":"alto","texto":"Asaltan casa habitación en Lindavista; familia retenida","fuente_id":"R-OFI-02","fuente_nombre":"@SSC_CDMX","fuente_tipo":"oficial","fuente_subtipo":"Cuenta oficial","colonia":"Lindavista","sector_id":8,"sentimiento":0.3,"estatus":"atendido","reacciones":46166,"comentarios":7102,"compartidos":3551,"menciones":2130,"sensibilidad":3.5,"v_fuente":1.0,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":1.0,"sentimiento_factor":0.03,"engagement_bruto":93747,"score_total":0.315,"nivel_alerta":"normal","score_bot_fuente":0.2,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":1.0},{"id":41,"capa":"redes","fecha":"2026-05-22T03:26","subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","impacto":"alto","texto":"Asaltan a conductor en San José Ticomán; le roban auto","fuente_id":"R-INF-03","fuente_nombre":"@AzucenaU","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"San José Ticomán","sector_id":2,"sentimiento":-0.47,"estatus":"en_proceso","reacciones":32801,"comentarios":5046,"compartidos":2523,"menciones":1513,"sensibilidad":3.5,"v_fuente":0.85,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.85,"sentimiento_factor":0.467,"engagement_bruto":66606,"score_total":4.165,"nivel_alerta":"riesgo","score_bot_fuente":0.09,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":42,"capa":"redes","fecha":"2026-05-30T21:26","subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","impacto":"alto","texto":"Reportan secuestro en Acueducto","fuente_id":"R-INF-01","fuente_nombre":"@CarlosLoret","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"Acueducto","sector_id":2,"sentimiento":-0.5,"estatus":"sin_atencion","reacciones":223121,"comentarios":34326,"compartidos":17163,"menciones":10297,"sensibilidad":4.0,"v_fuente":0.75,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.75,"sentimiento_factor":0.499,"engagement_bruto":453102,"score_total":4.492,"nivel_alerta":"riesgo","score_bot_fuente":0.06,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.5},{"id":43,"capa":"redes","fecha":"2026-05-22T18:26","subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","impacto":"alto","texto":"Aumentan denuncias de extorsión en San Pedro Zacatenco","fuente_id":"R-INF-03","fuente_nombre":"@AzucenaU","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"San Pedro Zacatenco","sector_id":7,"sentimiento":-0.19,"estatus":"atendido","reacciones":29005,"comentarios":4462,"compartidos":2231,"menciones":1338,"sensibilidad":3.5,"v_fuente":0.85,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.85,"sentimiento_factor":0.3,"engagement_bruto":58898,"score_total":2.677,"nivel_alerta":"preventivo","score_bot_fuente":0.09,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":44,"capa":"redes","fecha":"2026-05-27T14:26","subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","impacto":"alto","texto":"Reportan secuestro en Aragón Inguarán","fuente_id":"R-LOC-05","fuente_nombre":"Noticias GAM (FB)","fuente_tipo":"grupo_facebook","fuente_subtipo":"Grupo Facebook","colonia":"Aragón Inguarán","sector_id":3,"sentimiento":-0.82,"estatus":"sin_atencion","reacciones":265,"comentarios":40,"compartidos":20,"menciones":12,"sensibilidad":4.0,"v_fuente":0.633,"e_norm":0.0107,"a_territorial":1.0,"impacto_perceptivo":0.0067,"sentimiento_factor":0.818,"engagement_bruto":533,"score_total":0.066,"nivel_alerta":"normal","score_bot_fuente":0.18,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.4},{"id":45,"capa":"redes","fecha":"2026-05-31T01:26","subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","impacto":"alto","texto":"Feminicidio en San Felipe de Jesús estremece a vecinos","fuente_id":"R-BOT-01","fuente_nombre":"@CuentaX_Sospechosa1","fuente_tipo":"cuenta_x_comun","fuente_subtipo":"Cuenta sospechosa","colonia":"San Felipe de Jesús","sector_id":6,"sentimiento":-0.49,"estatus":"sin_atencion","reacciones":213,"comentarios":32,"compartidos":16,"menciones":9,"sensibilidad":5.0,"v_fuente":0.15,"e_norm":0.0085,"a_territorial":1.0,"impacto_perceptivo":0.0013,"sentimiento_factor":0.489,"engagement_bruto":425,"score_total":0.009,"nivel_alerta":"normal","score_bot_fuente":0.8,"clasificacion_bot":"bot","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.0},{"id":46,"capa":"redes","fecha":"2026-05-24T09:26","subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","impacto":"alto","texto":"Aumentan denuncias de extorsión en GAM","fuente_id":"R-INF-01","fuente_nombre":"@CarlosLoret","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.63,"estatus":"en_proceso","reacciones":116620,"comentarios":17941,"compartidos":8970,"menciones":5382,"sensibilidad":3.5,"v_fuente":0.75,"e_norm":1.0,"a_territorial":0.5,"impacto_perceptivo":0.375,"sentimiento_factor":0.626,"engagement_bruto":236821,"score_total":2.465,"nivel_alerta":"preventivo","score_bot_fuente":0.06,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.5},{"id":47,"capa":"redes","fecha":"2026-05-26T19:26","subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","impacto":"alto","texto":"Comerciantes de Nueva Atzacoalco denuncian extorsión","fuente_id":"R-INF-03","fuente_nombre":"@AzucenaU","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"Nueva Atzacoalco","sector_id":3,"sentimiento":-0.15,"estatus":"atendido","reacciones":59155,"comentarios":9100,"compartidos":4550,"menciones":2730,"sensibilidad":3.5,"v_fuente":0.85,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.85,"sentimiento_factor":0.3,"engagement_bruto":120125,"score_total":2.677,"nivel_alerta":"preventivo","score_bot_fuente":0.09,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.7},{"id":48,"capa":"redes","fecha":"2026-05-22T18:26","subcategoria_id":11,"subcategoria_key":"robo_vehiculo_sv","subcategoria_nombre":"Robo de vehículo s/v","impacto":"bajo","texto":"Roban auto en GAM","fuente_id":"R-INF-03","fuente_nombre":"@AzucenaU","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.42,"estatus":"sin_atencion","reacciones":49926,"comentarios":7681,"compartidos":3840,"menciones":2304,"sensibilidad":3.0,"v_fuente":0.85,"e_norm":1.0,"a_territorial":0.5,"impacto_perceptivo":0.425,"sentimiento_factor":0.42,"engagement_bruto":101385,"score_total":1.606,"nivel_alerta":"preventivo","score_bot_fuente":0.09,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.7},{"id":49,"capa":"redes","fecha":"2026-05-28T07:26","subcategoria_id":8,"subcategoria_key":"robo_negocio_cv","subcategoria_nombre":"Robo de negocio c/v","impacto":"alto","texto":"Asaltan tienda en GAM","fuente_id":"R-LOC-02","fuente_nombre":"@TicomanAlerta","fuente_tipo":"cuenta_x_comun","fuente_subtipo":"Cuenta X común","colonia":null,"sector_id":null,"sentimiento":-0.66,"estatus":"pendiente","reacciones":76,"comentarios":11,"compartidos":5,"menciones":3,"sensibilidad":3.5,"v_fuente":0.516,"e_norm":0.0029,"a_territorial":0.5,"impacto_perceptivo":0.0008,"sentimiento_factor":0.66,"engagement_bruto":146,"score_total":0.005,"nivel_alerta":"normal","score_bot_fuente":0.25,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.4},{"id":50,"capa":"redes","fecha":"2026-06-01T05:26","subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","impacto":"alto","texto":"Comerciantes de San Felipe de Jesús denuncian extorsión","fuente_id":"R-INF-03","fuente_nombre":"@AzucenaU","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"San Felipe de Jesús","sector_id":6,"sentimiento":-0.38,"estatus":"en_proceso","reacciones":22646,"comentarios":3484,"compartidos":1742,"menciones":1045,"sensibilidad":3.5,"v_fuente":0.85,"e_norm":0.9198,"a_territorial":1.0,"impacto_perceptivo":0.7818,"sentimiento_factor":0.378,"engagement_bruto":45988,"score_total":3.106,"nivel_alerta":"riesgo","score_bot_fuente":0.09,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":51,"capa":"redes","fecha":"2026-05-25T14:26","subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","impacto":"bajo","texto":"Reportan robo a casa habitación en GAM","fuente_id":"R-INF-03","fuente_nombre":"@AzucenaU","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.23,"estatus":"atendido","reacciones":65897,"comentarios":10138,"compartidos":5069,"menciones":3041,"sensibilidad":3.0,"v_fuente":0.85,"e_norm":1.0,"a_territorial":0.5,"impacto_perceptivo":0.425,"sentimiento_factor":0.235,"engagement_bruto":133820,"score_total":0.899,"nivel_alerta":"normal","score_bot_fuente":0.09,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.7},{"id":52,"capa":"redes","fecha":"2026-05-28T18:26","subcategoria_id":14,"subcategoria_key":"otros_delitos","subcategoria_nombre":"Otros delitos","impacto":"bajo","texto":"Reportan incidente en Forestal","fuente_id":"R-INF-03","fuente_nombre":"@AzucenaU","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"Forestal","sector_id":2,"sentimiento":-0.69,"estatus":"sin_atencion","reacciones":28786,"comentarios":4428,"compartidos":2214,"menciones":1328,"sensibilidad":2.0,"v_fuente":0.85,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.85,"sentimiento_factor":0.685,"engagement_bruto":58452,"score_total":3.494,"nivel_alerta":"riesgo","score_bot_fuente":0.09,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":53,"capa":"redes","fecha":"2026-05-24T06:26","subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","impacto":"alto","texto":"Feminicidio en GAM estremece a vecinos","fuente_id":"R-INF-04","fuente_nombre":"@epigmenioibarra","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.16,"estatus":"sin_atencion","reacciones":98843,"comentarios":15206,"compartidos":7603,"menciones":4561,"sensibilidad":5.0,"v_fuente":0.617,"e_norm":1.0,"a_territorial":0.5,"impacto_perceptivo":0.3085,"sentimiento_factor":0.3,"engagement_bruto":200720,"score_total":1.388,"nivel_alerta":"preventivo","score_bot_fuente":0.04,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.5},{"id":54,"capa":"redes","fecha":"2026-05-22T01:26","subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","impacto":"alto","texto":"Denuncian violación en GAM","fuente_id":"R-INF-03","fuente_nombre":"@AzucenaU","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.26,"estatus":"atendido","reacciones":42663,"comentarios":6563,"compartidos":3281,"menciones":1969,"sensibilidad":4.0,"v_fuente":0.85,"e_norm":1.0,"a_territorial":0.5,"impacto_perceptivo":0.425,"sentimiento_factor":0.256,"engagement_bruto":86633,"score_total":1.308,"nivel_alerta":"preventivo","score_bot_fuente":0.09,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.7},{"id":55,"capa":"redes","fecha":"2026-06-02T22:26","subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","impacto":"alto","texto":"Asaltan casa habitación en Ticomán; familia retenida","fuente_id":"R-INF-02","fuente_nombre":"@hdemauleon","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"Ticomán","sector_id":2,"sentimiento":-0.67,"estatus":"sin_atencion","reacciones":22171,"comentarios":3411,"compartidos":1705,"menciones":1023,"sensibilidad":3.5,"v_fuente":0.95,"e_norm":0.9004,"a_territorial":1.0,"impacto_perceptivo":0.8554,"sentimiento_factor":0.668,"engagement_bruto":45021,"score_total":5.999,"nivel_alerta":"riesgo","score_bot_fuente":0.34,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.9},{"id":56,"capa":"redes","fecha":"2026-05-30T05:26","subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","impacto":"bajo","texto":"Reportan robo a casa habitación en GAM","fuente_id":"R-INF-01","fuente_nombre":"@CarlosLoret","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.76,"estatus":"en_proceso","reacciones":70792,"comentarios":10891,"compartidos":5445,"menciones":3267,"sensibilidad":3.0,"v_fuente":0.75,"e_norm":1.0,"a_territorial":0.5,"impacto_perceptivo":0.375,"sentimiento_factor":0.759,"engagement_bruto":143758,"score_total":2.563,"nivel_alerta":"preventivo","score_bot_fuente":0.06,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.5},{"id":57,"capa":"redes","fecha":"2026-06-01T03:26","subcategoria_id":9,"subcategoria_key":"robo_casa_cv","subcategoria_nombre":"Robo a casa habitación c/v","impacto":"alto","texto":"Asaltan casa habitación en San Pedro Zacatenco; familia retenida","fuente_id":"R-INF-02","fuente_nombre":"@hdemauleon","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"San Pedro Zacatenco","sector_id":7,"sentimiento":-0.55,"estatus":"sin_atencion","reacciones":12067,"comentarios":1856,"compartidos":928,"menciones":556,"sensibilidad":3.5,"v_fuente":0.95,"e_norm":0.49,"a_territorial":1.0,"impacto_perceptivo":0.4655,"sentimiento_factor":0.547,"engagement_bruto":24499,"score_total":2.674,"nivel_alerta":"preventivo","score_bot_fuente":0.34,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.9},{"id":58,"capa":"redes","fecha":"2026-05-30T21:26","subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","impacto":"alto","texto":"Comerciantes de GAM denuncian extorsión","fuente_id":"R-LOC-02","fuente_nombre":"@TicomanAlerta","fuente_tipo":"cuenta_x_comun","fuente_subtipo":"Cuenta X común","colonia":null,"sector_id":null,"sentimiento":-0.65,"estatus":"sin_atencion","reacciones":12,"comentarios":1,"compartidos":0,"menciones":0,"sensibilidad":3.5,"v_fuente":0.516,"e_norm":0.0003,"a_territorial":0.5,"impacto_perceptivo":0.0001,"sentimiento_factor":0.648,"engagement_bruto":15,"score_total":0.001,"nivel_alerta":"normal","score_bot_fuente":0.25,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.4},{"id":59,"capa":"redes","fecha":"2026-05-28T09:26","subcategoria_id":14,"subcategoria_key":"otros_delitos","subcategoria_nombre":"Otros delitos","impacto":"bajo","texto":"Reportan incidente en GAM","fuente_id":"R-INF-02","fuente_nombre":"@hdemauleon","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.5,"estatus":"sin_atencion","reacciones":48720,"comentarios":7495,"compartidos":3747,"menciones":2248,"sensibilidad":2.0,"v_fuente":0.95,"e_norm":1.0,"a_territorial":0.5,"impacto_perceptivo":0.475,"sentimiento_factor":0.501,"engagement_bruto":98932,"score_total":1.429,"nivel_alerta":"preventivo","score_bot_fuente":0.34,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.9},{"id":60,"capa":"redes","fecha":"2026-05-31T18:26","subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","impacto":"alto","texto":"Mujer asesinada en Magdalena de las Salinas; FGJ investiga","fuente_id":"R-INF-03","fuente_nombre":"@AzucenaU","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"Magdalena de las Salinas","sector_id":5,"sentimiento":-0.1,"estatus":"sin_atencion","reacciones":57490,"comentarios":8844,"compartidos":4422,"menciones":2653,"sensibilidad":5.0,"v_fuente":0.85,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.85,"sentimiento_factor":0.3,"engagement_bruto":116744,"score_total":3.825,"nivel_alerta":"riesgo","score_bot_fuente":0.09,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.7},{"id":61,"capa":"redes","fecha":"2026-05-31T11:26","subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","impacto":"alto","texto":"Asaltan a transeúnte en Loreto Fabela","fuente_id":"R-INF-01","fuente_nombre":"@CarlosLoret","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"Loreto Fabela","sector_id":3,"sentimiento":-0.41,"estatus":"atendido","reacciones":64052,"comentarios":9854,"compartidos":4927,"menciones":2956,"sensibilidad":3.5,"v_fuente":0.75,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.75,"sentimiento_factor":0.409,"engagement_bruto":130073,"score_total":3.218,"nivel_alerta":"riesgo","score_bot_fuente":0.06,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.5},{"id":62,"capa":"redes","fecha":"2026-06-01T22:26","subcategoria_id":3,"subcategoria_key":"desapariciones","subcategoria_nombre":"Desapariciones","impacto":"alto","texto":"Reportan desaparición en GAM","fuente_id":"R-LOC-05","fuente_nombre":"Noticias GAM (FB)","fuente_tipo":"grupo_facebook","fuente_subtipo":"Grupo Facebook","colonia":null,"sector_id":null,"sentimiento":-0.51,"estatus":"en_proceso","reacciones":1668,"comentarios":256,"compartidos":128,"menciones":77,"sensibilidad":4.5,"v_fuente":0.633,"e_norm":0.0677,"a_territorial":0.5,"impacto_perceptivo":0.0214,"sentimiento_factor":0.507,"engagement_bruto":3384,"score_total":0.147,"nivel_alerta":"normal","score_bot_fuente":0.18,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.4},{"id":63,"capa":"redes","fecha":"2026-05-31T08:26","subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","impacto":"alto","texto":"Denuncian violación en GAM","fuente_id":"R-INF-04","fuente_nombre":"@epigmenioibarra","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.34,"estatus":"atendido","reacciones":6119,"comentarios":941,"compartidos":470,"menciones":282,"sensibilidad":4.0,"v_fuente":0.617,"e_norm":0.2484,"a_territorial":0.5,"impacto_perceptivo":0.0766,"sentimiento_factor":0.337,"engagement_bruto":12420,"score_total":0.31,"nivel_alerta":"normal","score_bot_fuente":0.04,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.5},{"id":64,"capa":"redes","fecha":"2026-05-31T03:26","subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","impacto":"alto","texto":"Asaltan a conductor en Vasco de Quiroga; le roban auto","fuente_id":"R-BOT-01","fuente_nombre":"@CuentaX_Sospechosa1","fuente_tipo":"cuenta_x_comun","fuente_subtipo":"Cuenta sospechosa","colonia":"Vasco de Quiroga","sector_id":6,"sentimiento":-0.41,"estatus":"atendido","reacciones":97,"comentarios":14,"compartidos":7,"menciones":4,"sensibilidad":3.5,"v_fuente":0.15,"e_norm":0.0038,"a_territorial":1.0,"impacto_perceptivo":0.0006,"sentimiento_factor":0.41,"engagement_bruto":190,"score_total":0.002,"nivel_alerta":"normal","score_bot_fuente":0.8,"clasificacion_bot":"bot","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.0},{"id":65,"capa":"redes","fecha":"2026-05-23T21:26","subcategoria_id":14,"subcategoria_key":"otros_delitos","subcategoria_nombre":"Otros delitos","impacto":"bajo","texto":"Reportan incidente en GAM","fuente_id":"R-INF-01","fuente_nombre":"@CarlosLoret","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.39,"estatus":"sin_atencion","reacciones":264243,"comentarios":40652,"compartidos":20326,"menciones":12195,"sensibilidad":2.0,"v_fuente":0.75,"e_norm":1.0,"a_territorial":0.5,"impacto_perceptivo":0.375,"sentimiento_factor":0.391,"engagement_bruto":536609,"score_total":0.88,"nivel_alerta":"normal","score_bot_fuente":0.06,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.5},{"id":66,"capa":"redes","fecha":"2026-05-29T21:26","subcategoria_id":5,"subcategoria_key":"violacion","subcategoria_nombre":"Violación / abuso sexual","impacto":"alto","texto":"Denuncian violación en Revolución IMSS","fuente_id":"R-OFI-01","fuente_nombre":"@GAM_Alcaldia","fuente_tipo":"oficial","fuente_subtipo":"Cuenta oficial","colonia":"Revolución IMSS","sector_id":4,"sentimiento":-0.31,"estatus":"sin_atencion","reacciones":1722,"comentarios":265,"compartidos":132,"menciones":79,"sensibilidad":4.0,"v_fuente":0.8,"e_norm":0.0699,"a_territorial":1.0,"impacto_perceptivo":0.0559,"sentimiento_factor":0.313,"engagement_bruto":3493,"score_total":0.21,"nivel_alerta":"normal","score_bot_fuente":0.13,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":1.0},{"id":67,"capa":"redes","fecha":"2026-05-27T08:26","subcategoria_id":13,"subcategoria_key":"robo_casa_sv","subcategoria_nombre":"Robo a casa habitación s/v","impacto":"bajo","texto":"Reportan robo a casa habitación en Lindavista","fuente_id":"R-INF-01","fuente_nombre":"@CarlosLoret","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"Lindavista","sector_id":8,"sentimiento":-0.55,"estatus":"sin_atencion","reacciones":178732,"comentarios":27497,"compartidos":13748,"menciones":8249,"sensibilidad":3.0,"v_fuente":0.75,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.75,"sentimiento_factor":0.547,"engagement_bruto":362959,"score_total":3.694,"nivel_alerta":"riesgo","score_bot_fuente":0.06,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.5},{"id":68,"capa":"redes","fecha":"2026-06-04T09:26","subcategoria_id":6,"subcategoria_key":"extorsion","subcategoria_nombre":"Extorsión","impacto":"alto","texto":"Aumentan denuncias de extorsión en Cuautepec Barrio Alto","fuente_id":"R-LOC-03","fuente_nombre":"@ReporterosNorte","fuente_tipo":"cuenta_x_comun","fuente_subtipo":"Cuenta X común","colonia":"Cuautepec Barrio Alto","sector_id":1,"sentimiento":-0.66,"estatus":"atendido","reacciones":150,"comentarios":23,"compartidos":11,"menciones":6,"sensibilidad":3.5,"v_fuente":0.716,"e_norm":0.006,"a_territorial":1.0,"impacto_perceptivo":0.0043,"sentimiento_factor":0.659,"engagement_bruto":298,"score_total":0.03,"nivel_alerta":"normal","score_bot_fuente":0.11,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":69,"capa":"redes","fecha":"2026-05-23T19:26","subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","impacto":"alto","texto":"Asaltan a conductor en Revolución IMSS; le roban auto","fuente_id":"R-INF-03","fuente_nombre":"@AzucenaU","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"Revolución IMSS","sector_id":4,"sentimiento":-0.48,"estatus":"sin_atencion","reacciones":60585,"comentarios":9320,"compartidos":4660,"menciones":2796,"sensibilidad":3.5,"v_fuente":0.85,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.85,"sentimiento_factor":0.478,"engagement_bruto":123029,"score_total":4.262,"nivel_alerta":"riesgo","score_bot_fuente":0.09,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.7},{"id":70,"capa":"redes","fecha":"2026-05-24T07:26","subcategoria_id":11,"subcategoria_key":"robo_vehiculo_sv","subcategoria_nombre":"Robo de vehículo s/v","impacto":"bajo","texto":"Roban auto en GAM","fuente_id":"R-INF-04","fuente_nombre":"@epigmenioibarra","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.2,"estatus":"sin_atencion","reacciones":14476,"comentarios":2227,"compartidos":1113,"menciones":668,"sensibilidad":3.0,"v_fuente":0.617,"e_norm":0.5879,"a_territorial":0.5,"impacto_perceptivo":0.1814,"sentimiento_factor":0.204,"engagement_bruto":29394,"score_total":0.333,"nivel_alerta":"normal","score_bot_fuente":0.04,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.5},{"id":71,"capa":"redes","fecha":"2026-05-25T07:26","subcategoria_id":12,"subcategoria_key":"robo_negocio_sv","subcategoria_nombre":"Robo de negocio s/v","impacto":"bajo","texto":"Roban negocio en Revolución IMSS durante madrugada","fuente_id":"R-INF-01","fuente_nombre":"@CarlosLoret","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":"Revolución IMSS","sector_id":4,"sentimiento":-0.36,"estatus":"atendido","reacciones":111978,"comentarios":17227,"compartidos":8613,"menciones":5168,"sensibilidad":3.0,"v_fuente":0.75,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":0.75,"sentimiento_factor":0.364,"engagement_bruto":227396,"score_total":2.456,"nivel_alerta":"preventivo","score_bot_fuente":0.06,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.5},{"id":72,"capa":"redes","fecha":"2026-05-26T18:26","subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","impacto":"alto","texto":"Feminicidio en Nueva Atzacoalco estremece a vecinos","fuente_id":"R-OFI-02","fuente_nombre":"@SSC_CDMX","fuente_tipo":"oficial","fuente_subtipo":"Cuenta oficial","colonia":"Nueva Atzacoalco","sector_id":3,"sentimiento":0.05,"estatus":"atendido","reacciones":100305,"comentarios":15431,"compartidos":7715,"menciones":4629,"sensibilidad":5.0,"v_fuente":1.0,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":1.0,"sentimiento_factor":0.3,"engagement_bruto":203689,"score_total":4.5,"nivel_alerta":"riesgo","score_bot_fuente":0.2,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":1.0},{"id":73,"capa":"redes","fecha":"2026-06-01T11:26","subcategoria_id":7,"subcategoria_key":"robo_vehiculo_cv","subcategoria_nombre":"Robo de vehículo c/v","impacto":"alto","texto":"Asaltan a conductor en GAM; le roban auto","fuente_id":"R-INF-01","fuente_nombre":"@CarlosLoret","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.82,"estatus":"sin_atencion","reacciones":212634,"comentarios":32713,"compartidos":16356,"menciones":9813,"sensibilidad":3.5,"v_fuente":0.75,"e_norm":1.0,"a_territorial":0.5,"impacto_perceptivo":0.375,"sentimiento_factor":0.815,"engagement_bruto":431805,"score_total":3.21,"nivel_alerta":"riesgo","score_bot_fuente":0.06,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.5},{"id":74,"capa":"redes","fecha":"2026-05-27T10:26","subcategoria_id":8,"subcategoria_key":"robo_negocio_cv","subcategoria_nombre":"Robo de negocio c/v","impacto":"alto","texto":"Asaltan tienda en GAM","fuente_id":"R-INF-02","fuente_nombre":"@hdemauleon","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.31,"estatus":"sin_atencion","reacciones":6226,"comentarios":957,"compartidos":478,"menciones":287,"sensibilidad":3.5,"v_fuente":0.95,"e_norm":0.2527,"a_territorial":0.5,"impacto_perceptivo":0.12,"sentimiento_factor":0.308,"engagement_bruto":12635,"score_total":0.388,"nivel_alerta":"normal","score_bot_fuente":0.34,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.9},{"id":75,"capa":"redes","fecha":"2026-06-04T13:26","subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","impacto":"alto","texto":"Mujer asesinada en GAM; FGJ investiga","fuente_id":"R-INF-03","fuente_nombre":"@AzucenaU","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.37,"estatus":"en_proceso","reacciones":16334,"comentarios":2512,"compartidos":1256,"menciones":753,"sensibilidad":5.0,"v_fuente":0.85,"e_norm":0.6632,"a_territorial":0.5,"impacto_perceptivo":0.2819,"sentimiento_factor":0.367,"engagement_bruto":33162,"score_total":1.553,"nivel_alerta":"preventivo","score_bot_fuente":0.09,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.7},{"id":76,"capa":"redes","fecha":"2026-06-03T04:26","subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","impacto":"alto","texto":"Asaltan a transeúnte en GAM","fuente_id":"R-INF-04","fuente_nombre":"@epigmenioibarra","fuente_tipo":"influencer","fuente_subtipo":"Influencer / columnista","colonia":null,"sector_id":null,"sentimiento":-0.04,"estatus":"atendido","reacciones":30146,"comentarios":4637,"compartidos":2318,"menciones":1391,"sensibilidad":3.5,"v_fuente":0.617,"e_norm":1.0,"a_territorial":0.5,"impacto_perceptivo":0.3085,"sentimiento_factor":0.3,"engagement_bruto":61211,"score_total":0.972,"nivel_alerta":"normal","score_bot_fuente":0.04,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.5},{"id":77,"capa":"redes","fecha":"2026-06-04T17:26","subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","impacto":"alto","texto":"Asaltan a transeúnte en Forestal","fuente_id":"R-OFI-02","fuente_nombre":"@SSC_CDMX","fuente_tipo":"oficial","fuente_subtipo":"Cuenta oficial","colonia":"Forestal","sector_id":2,"sentimiento":0.05,"estatus":"en_proceso","reacciones":51127,"comentarios":7865,"compartidos":3932,"menciones":2359,"sensibilidad":3.5,"v_fuente":1.0,"e_norm":1.0,"a_territorial":1.0,"impacto_perceptivo":1.0,"sentimiento_factor":0.3,"engagement_bruto":103818,"score_total":3.15,"nivel_alerta":"riesgo","score_bot_fuente":0.2,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":1.0},{"id":78,"capa":"redes","fecha":"2026-06-02T16:26","subcategoria_id":2,"subcategoria_key":"feminicidio","subcategoria_nombre":"Feminicidio","impacto":"alto","texto":"Feminicidio en Ticomán estremece a vecinos","fuente_id":"R-LOC-04","fuente_nombre":"Vecinos Unidos GAM (FB)","fuente_tipo":"grupo_facebook","fuente_subtipo":"Grupo Facebook","colonia":"Ticomán","sector_id":2,"sentimiento":-0.74,"estatus":"pendiente","reacciones":246,"comentarios":37,"compartidos":18,"menciones":11,"sensibilidad":5.0,"v_fuente":0.584,"e_norm":0.0098,"a_territorial":1.0,"impacto_perceptivo":0.0057,"sentimiento_factor":0.741,"engagement_bruto":491,"score_total":0.064,"nivel_alerta":"normal","score_bot_fuente":0.21,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.4},{"id":79,"capa":"redes","fecha":"2026-05-29T15:26","subcategoria_id":4,"subcategoria_key":"secuestro","subcategoria_nombre":"Secuestro","impacto":"alto","texto":"Reportan secuestro en Forestal","fuente_id":"R-PAU-01","fuente_nombre":"@CuentaPauta_GAM","fuente_tipo":"cuenta_x_comun","fuente_subtipo":"Cuenta con pauta","colonia":"Forestal","sector_id":2,"sentimiento":-0.05,"estatus":"sin_atencion","reacciones":389,"comentarios":59,"compartidos":29,"menciones":17,"sensibilidad":4.0,"v_fuente":0.4,"e_norm":0.0156,"a_territorial":1.0,"impacto_perceptivo":0.0062,"sentimiento_factor":0.3,"engagement_bruto":779,"score_total":0.022,"nivel_alerta":"normal","score_bot_fuente":0.25,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":1,"P2_alcance_anomalo":1,"tiene_pauta":true},"c_fuente_aplicada":0.4},{"id":80,"capa":"redes","fecha":"2026-05-29T08:26","subcategoria_id":10,"subcategoria_key":"robo_transeunte_cv","subcategoria_nombre":"Robo a transeúnte c/v","impacto":"alto","texto":"Asaltan a transeúnte en Forestal","fuente_id":"R-LOC-04","fuente_nombre":"Vecinos Unidos GAM (FB)","fuente_tipo":"grupo_facebook","fuente_subtipo":"Grupo Facebook","colonia":"Forestal","sector_id":2,"sentimiento":-0.37,"estatus":"sin_atencion","reacciones":113,"comentarios":17,"compartidos":8,"menciones":5,"sensibilidad":3.5,"v_fuente":0.584,"e_norm":0.0045,"a_territorial":1.0,"impacto_perceptivo":0.0026,"sentimiento_factor":0.373,"engagement_bruto":224,"score_total":0.01,"nivel_alerta":"normal","score_bot_fuente":0.21,"clasificacion_bot":"humano","score_pauta":{"P1_etiqueta_publicidad":0,"P2_alcance_anomalo":0,"tiene_pauta":false},"c_fuente_aplicada":0.4}],"resumen_medios":{"capa":"medios","total":30,"ultimas_24h":1,"sentimientos":{"negativo":26,"neutro":4,"positivo":0},"estatus":{"atendido":11,"en_proceso":5,"pendiente":1,"sin_atencion":13},"niveles":{"crisis":1,"riesgo":7,"preventivo":12,"normal":10},"volumen_engagement":2817034,"alertas_activas":8},"resumen_redes":{"capa":"redes","total":50,"ultimas_24h":3,"sentimientos":{"negativo":34,"neutro":14,"positivo":2},"estatus":{"atendido":14,"en_proceso":8,"pendiente":2,"sin_atencion":26},"niveles":{"crisis":1,"riesgo":13,"preventivo":12,"normal":24},"volumen_engagement":4733469,"alertas_activas":14},"brecha_percepcion":[{"subcategoria_id":1,"subcategoria_nombre":"Homicidio doloso","casos_2024":24,"casos_2025":16,"n_eventos_capa_medios":2,"n_eventos_capa_redes":1,"score_promedio":5.1,"indice_desconexion":0.769,"clasificacion":"ruido_sin_sustento"},{"subcategoria_id":2,"subcategoria_nombre":"Feminicidio","casos_2024":17,"casos_2025":11,"n_eventos_capa_medios":2,"n_eventos_capa_redes":6,"score_promedio":2.08,"indice_desconexion":0.292,"clasificacion":"coherente"},{"subcategoria_id":3,"subcategoria_nombre":"Desapariciones","casos_2024":14,"casos_2025":9,"n_eventos_capa_medios":3,"n_eventos_capa_redes":4,"score_promedio":2.27,"indice_desconexion":0.333,"clasificacion":"ruido_sin_sustento"},{"subcategoria_id":4,"subcategoria_nombre":"Secuestro","casos_2024":79,"casos_2025":56,"n_eventos_capa_medios":2,"n_eventos_capa_redes":4,"score_promedio":3.07,"indice_desconexion":0.231,"clasificacion":"coherente"},{"subcategoria_id":5,"subcategoria_nombre":"Violación / abuso sexual","casos_2024":82,"casos_2025":72,"n_eventos_capa_medios":3,"n_eventos_capa_redes":3,"score_promedio":1.19,"indice_desconexion":-0.162,"clasificacion":"coherente"},{"subcategoria_id":6,"subcategoria_nombre":"Extorsión","casos_2024":112,"casos_2025":118,"n_eventos_capa_medios":2,"n_eventos_capa_redes":7,"score_promedio":1.63,"indice_desconexion":-0.318,"clasificacion":"silencio_bajo_presion"},{"subcategoria_id":7,"subcategoria_nombre":"Robo de vehículo c/v","casos_2024":126,"casos_2025":98,"n_eventos_capa_medios":2,"n_eventos_capa_redes":4,"score_promedio":3.21,"indice_desconexion":0.045,"clasificacion":"coherente"},{"subcategoria_id":8,"subcategoria_nombre":"Robo de negocio c/v","casos_2024":122,"casos_2025":107,"n_eventos_capa_medios":2,"n_eventos_capa_redes":3,"score_promedio":0.72,"indice_desconexion":-0.415,"clasificacion":"silencio_bajo_presion"},{"subcategoria_id":9,"subcategoria_nombre":"Robo a casa habitación c/v","casos_2024":122,"casos_2025":95,"n_eventos_capa_medios":4,"n_eventos_capa_redes":3,"score_promedio":2.32,"indice_desconexion":-0.088,"clasificacion":"coherente"},{"subcategoria_id":10,"subcategoria_nombre":"Robo a transeúnte c/v","casos_2024":110,"casos_2025":82,"n_eventos_capa_medios":2,"n_eventos_capa_redes":4,"score_promedio":1.48,"indice_desconexion":-0.163,"clasificacion":"coherente"},{"subcategoria_id":11,"subcategoria_nombre":"Robo de vehículo s/v","casos_2024":195,"casos_2025":130,"n_eventos_capa_medios":1,"n_eventos_capa_redes":2,"score_promedio":0.68,"indice_desconexion":-0.536,"clasificacion":"silencio_bajo_presion"},{"subcategoria_id":12,"subcategoria_nombre":"Robo de negocio s/v","casos_2024":208,"casos_2025":157,"n_eventos_capa_medios":2,"n_eventos_capa_redes":2,"score_promedio":1.08,"indice_desconexion":-0.606,"clasificacion":"silencio_bajo_presion"},{"subcategoria_id":13,"subcategoria_nombre":"Robo a casa habitación s/v","casos_2024":180,"casos_2025":167,"n_eventos_capa_medios":3,"n_eventos_capa_redes":4,"score_promedio":1.2,"indice_desconexion":-0.635,"clasificacion":"silencio_bajo_presion"},{"subcategoria_id":14,"subcategoria_nombre":"Otros delitos","casos_2024":25,"casos_2025":21,"n_eventos_capa_medios":0,"n_eventos_capa_redes":3,"score_promedio":1.93,"indice_desconexion":0.217,"clasificacion":"coherente"}],"vista_general":{"fecha_corte":"Jueves, 04 de junio","hora_corte":"06:26 pm","casos_totales":80,"casos_24h":4,"alertas_activas":22,"crisis":2,"riesgo":20,"volumen_menciones":7550503,"cambio_vs_inicio_gob_pct":34,"sentimiento_global":{"negativo":{"n":60,"pct":75},"neutro":{"n":18,"pct":22},"positivo":{"n":2,"pct":2}},"estatus_atencion":{"atendido":{"n":25,"pct":31},"en_proceso":{"n":13,"pct":16},"pendiente":{"n":3,"pct":4},"sin_atencion":{"n":39,"pct":49}},"estado_general":"riesgo","delitos_alto_impacto":[{"subcategoria_id":6,"nombre":"Extorsión","total_2025":118,"sensibilidad":3.5},{"subcategoria_id":8,"nombre":"Robo de negocio c/v","total_2025":107,"sensibilidad":3.5},{"subcategoria_id":7,"nombre":"Robo de vehículo c/v","total_2025":98,"sensibilidad":3.5},{"subcategoria_id":9,"nombre":"Robo a casa habitación c/v","total_2025":95,"sensibilidad":3.5},{"subcategoria_id":10,"nombre":"Robo a transeúnte c/v","total_2025":82,"sensibilidad":3.5},{"subcategoria_id":5,"nombre":"Violación / abuso sexual","total_2025":72,"sensibilidad":4.0},{"subcategoria_id":4,"nombre":"Secuestro","total_2025":56,"sensibilidad":4.0},{"subcategoria_id":1,"nombre":"Homicidio doloso","total_2025":16,"sensibilidad":5.0},{"subcategoria_id":2,"nombre":"Feminicidio","total_2025":11,"sensibilidad":5.0},{"subcategoria_id":3,"nombre":"Desapariciones","total_2025":9,"sensibilidad":4.5}],"delitos_bajo_impacto":[{"subcategoria_id":13,"nombre":"Robo a casa habitación s/v","total_2025":167,"sensibilidad":3.0},{"subcategoria_id":12,"nombre":"Robo de negocio s/v","total_2025":157,"sensibilidad":3.0},{"subcategoria_id":11,"nombre":"Robo de vehículo s/v","total_2025":130,"sensibilidad":3.0},{"subcategoria_id":14,"nombre":"Otros delitos","total_2025":21,"sensibilidad":2.0}],"top_colonias":[{"nombre":"Forestal","menciones":6},{"nombre":"Revolución IMSS","menciones":6},{"nombre":"San José Ticomán","menciones":5},{"nombre":"San Felipe de Jesús","menciones":5},{"nombre":"Ticomán","menciones":5}],"total_2024":1416,"total_2025":1139,"variacion_pct":-19.56}};
+
+</script>
+
+<script>
+const S = window.GAM_SEGURIDAD;
+const fmt = n => n != null ? n.toLocaleString('es-MX') : '—';
+const fmtPct = p => (p > 0 ? '+' : '') + p.toFixed(2) + '%';
+const varClass = p => p > 5 ? 'var-pos' : p < -5 ? 'var-neg' : 'var-zero';
+const varArrow = p => p > 5 ? '▲' : p < -5 ? '▼' : '■';
+
+// KPIs
+const VG = S.vista_general;
+document.getElementById('kpi-total-2025').textContent = fmt(VG.total_2025);
+document.getElementById('kpi-var-vs-2024').innerHTML = `<span class="${varClass(VG.variacion_pct)}">${varArrow(VG.variacion_pct)} ${fmtPct(VG.variacion_pct)}</span> vs Q4 2024`;
+
+let baja = 0, alza = 0;
+S.brecha_percepcion.forEach(b => {
+  if (b.casos_2024 > 0 && b.casos_2025 < b.casos_2024) baja++;
+  if (b.casos_2025 > b.casos_2024) alza++;
+});
+document.getElementById('kpi-baja').textContent = baja;
+document.getElementById('kpi-alza').textContent = alza;
+
+// Tabs
+function switchTab(name) {
+  document.querySelectorAll('.det-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.det-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+}
+
+// Tabla general
+let html = '';
+S.subcategorias_seguridad.forEach(sub => {
+  let total24 = 0, total25 = 0;
+  Object.values(S.reportes_operativos).forEach(reps => {
+    const r = reps.find(x => x.subcategoria_id === sub.id);
+    if (r) { total24 += r.periodo_2024; total25 += r.periodo_2025; }
+  });
+  const varPct = total24 > 0 ? (total25 - total24) / total24 * 100 : 0;
+  html += `<tr>
+    <td><strong>${sub.nombre}</strong> <span style="color: var(--gam-ink-soft); font-size: 10px;">sens ${sub.sensibilidad}</span></td>
+    <td class="num">${fmt(total24)}</td>
+    <td class="num"><strong>${fmt(total25)}</strong></td>
+    <td class="num"><span class="${varClass(varPct)}">${varArrow(varPct)} ${fmtPct(varPct)}</span></td>
+    <td>${sub.impacto === 'alto' ? '<span style="color: var(--sem-red); font-weight: 700; font-size: 10px;">ALTO</span>' : '<span style="color: var(--gam-ink-soft); font-size: 10px;">BAJO</span>'}</td>
+  </tr>`;
+});
+document.getElementById('general-tbody').innerHTML = html;
+
+// Sector cards
+let secHtml = '';
+S.sectores_gam.forEach(s => {
+  secHtml += `<div class="sector-card ${s.es_critico ? 'critico' : ''}" onclick="selSector(${s.id})" data-id="${s.id}">
+    <div class="sector-card-name">${s.nombre}</div>
+    <div class="sector-card-totals">${s.total_2024} → ${s.total_2025}</div>
+    <div class="sector-card-var ${varClass(s.variacion_pct)}">${varArrow(s.variacion_pct)} ${fmtPct(s.variacion_pct)}</div>
+    <div style="font-size: 10px; color: var(--gam-ink-soft); margin-top: 8px;">${s.cuadrantes.length} cuadrantes</div>
+  </div>`;
+});
+document.getElementById('sectores-grid').innerHTML = secHtml;
+
+function selSector(id) {
+  document.querySelectorAll('.sector-card').forEach(c => c.classList.toggle('selected', parseInt(c.dataset.id) === id));
+  const sector = S.sectores_gam.find(s => s.id === id);
+  const reportes = S.reportes_operativos[sector.nombre];
+  
+  let h = `<h2 style="font-family: var(--font-display); color: var(--gam-guinda); margin: 0 0 4px; font-size: 22px;">${sector.nombre}</h2>
+    <div style="font-size: 12px; color: var(--gam-ink-soft); margin-bottom: 16px;">${sector.descripcion}</div>
+    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px;">
+      <div style="padding: 10px; background: var(--gam-surface-soft); border-radius: 4px; text-align: center;">
+        <div style="font-size: 10px; text-transform: uppercase; color: var(--gam-ink-soft);">Cuadrantes</div>
+        <div style="font-family: var(--font-mono); font-size: 20px; font-weight: 700; margin-top: 4px;">${sector.cuadrantes.length}</div>
+        <div style="font-size: 9px; color: var(--gam-ink-soft);">${sector.cuadrantes.join(' · ')}</div>
+      </div>
+      <div style="padding: 10px; background: white; border: 1px solid var(--gam-border); border-radius: 4px; text-align: center;">
+        <div style="font-size: 10px; text-transform: uppercase; color: var(--gam-ink-soft);">Variación total</div>
+        <div style="font-family: var(--font-mono); font-size: 20px; font-weight: 700; margin-top: 4px;" class="${varClass(sector.variacion_pct)}">${varArrow(sector.variacion_pct)} ${fmtPct(sector.variacion_pct)}</div>
+        <div style="font-size: 9px; color: var(--gam-ink-soft);">${sector.total_2024} → ${sector.total_2025}</div>
+      </div>
+      <div style="padding: 10px; background: white; border: 1px solid var(--gam-border); border-radius: 4px; text-align: center;">
+        <div style="font-size: 10px; text-transform: uppercase; color: var(--gam-ink-soft);">A la baja / al alza</div>
+        <div style="font-family: var(--font-mono); font-size: 20px; font-weight: 700; margin-top: 4px;">
+          <span style="color: var(--sem-green);">${reportes.filter(r => r.variacion_pct < -5).length}</span>
+          / <span style="color: var(--sem-red);">${reportes.filter(r => r.variacion_pct > 5).length}</span>
+        </div>
+      </div>
+    </div>`;
+  
+  h += '<table class="det-table"><thead><tr><th>Subcategoría</th><th class="num">Q4 2024</th><th class="num">Q4 2025</th><th class="num">Var %</th></tr></thead><tbody>';
+  const sortedReps = [...reportes].sort((a, b) => b.variacion_pct - a.variacion_pct);
+  sortedReps.forEach(r => {
+    h += `<tr>
+      <td><strong>${r.subcategoria_nombre}</strong></td>
+      <td class="num">${fmt(r.periodo_2024)}</td>
+      <td class="num"><strong>${fmt(r.periodo_2025)}</strong></td>
+      <td class="num"><span class="${varClass(r.variacion_pct)}">${varArrow(r.variacion_pct)} ${fmtPct(r.variacion_pct)}</span></td>
+    </tr>`;
+  });
+  h += '</tbody></table>';
+  
+  document.getElementById('sector-detalle').innerHTML = h;
+  document.getElementById('sector-detalle').style.display = 'block';
+}
+
+// Tabla por subcategoría
+let subHtml = '';
+S.subcategorias_seguridad.forEach(sub => {
+  const b = S.brecha_percepcion.find(x => x.subcategoria_id === sub.id);
+  subHtml += `<tr>
+    <td><strong>${sub.nombre}</strong></td>
+    <td class="num">${sub.sensibilidad}</td>
+    <td class="num"><strong>${fmt(b.casos_2025)}</strong></td>
+    <td class="num">${b.n_eventos_capa_medios}</td>
+    <td class="num">${b.n_eventos_capa_redes}</td>
+    <td class="num">${b.score_promedio}</td>
+  </tr>`;
+});
+document.getElementById('subcat-tbody').innerHTML = subHtml;
+</script>
+
+</body>
+</html>
