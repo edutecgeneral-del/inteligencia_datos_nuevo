@@ -1,0 +1,23 @@
+# Entornos virtuales de Python
+env/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Secretos y configuración local
+.env
+.env.local
+*.env
+
+# Basura de sistemas operativos
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+
+# Respaldos manuales (ya tenemos Git)
+_respaldo-*/
+
+# Dependencias de Node (para cuando llegue el frontend/backend)
+node_modules/
+dist/
