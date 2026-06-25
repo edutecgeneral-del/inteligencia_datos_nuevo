@@ -1,0 +1,55 @@
+// server.js — Punto de entrada del backend.
+// Express + Supabase (patrón gam-ci): helmet, cors, morgan, rutas, manejo de errores.
+
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import morgan from "morgan";
+import "dotenv/config";
+
+import { pool, SCHEMA } from "./db.js";
+import coloniasRouter from "./routes/colonias.js";
+
+const app = express();
+const PORT = process.env.PORT || 3001;
+
+// --- Middleware base ---
+app.use(helmet());
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN || "http://localhost:5173",
+  })
+);
+app.use(express.json());
+app.use(morgan("dev"));
+
+// --- Healthcheck: confirma que el servidor y la BD responden ---
+app.get("/api/health", async (req, res) => {
+  try {
+    const r = await pool.query(`SELECT COUNT(*)::int AS n FROM ${SCHEMA}.colonias;`);
+    res.json({ ok: true, schema: SCHEMA, colonias: r.rows[0].n });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// --- Rutas de la API ---
+app.use("/api", coloniasRouter);
+
+// --- 404 ---
+app.use((req, res) => {
+  res.status(404).json({ error: "No encontrado", path: req.path });
+});
+
+// --- Manejo de errores centralizado ---
+app.use((err, req, res, next) => {
+  console.error("✗", err.message);
+  res.status(500).json({ error: "Error interno", detalle: err.message });
+});
+
+app.listen(PORT, () => {
+  console.log(`✓ Backend GAM Inteligencia en http://localhost:${PORT}`);
+  console.log(`  Schema: ${SCHEMA}`);
+  console.log(`  Health: http://localhost:${PORT}/api/health`);
+  console.log(`  Colonias: http://localhost:${PORT}/api/colonias`);
+});
