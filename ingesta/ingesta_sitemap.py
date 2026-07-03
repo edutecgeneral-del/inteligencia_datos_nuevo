@@ -40,6 +40,7 @@ except ImportError:
     sys.exit("Falta psycopg2. Instala:  pip install psycopg2-binary")
 
 from municipio_filtro import construir_matcher, es_del_municipio
+from geo_calle import cargar_config_municipio, geocodificar_calle
 
 socket.setdefaulttimeout(20)
 UA = "Mozilla/5.0 (GAM-Inteligencia/1.0; monitoreo civico) sitemap-monitor"
@@ -47,36 +48,6 @@ NOMINATIM = "https://nominatim.openstreetmap.org/search"
 
 def log(m): print(m, flush=True)
 
-# --------------------------------------------------------------------------
-# Config por municipio (todo desde la base → escalable)
-# --------------------------------------------------------------------------
-def cargar_config_municipio(conn, municipio_id):
-    cfg = {"municipio_id": municipio_id, "anclas": [], "colonias": [],
-           "bbox": None, "nominatim_ancla": None, "nombre": ""}
-    with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-        cur.execute("""
-            SELECT m.nombre, mm.anclas_busqueda, mm.props->>'nominatim_ancla' AS ancla
-            FROM core.municipio_monitoreo mm JOIN core.municipios m ON m.id=mm.municipio_id
-            WHERE mm.municipio_id=%s
-        """, (municipio_id,))
-        r = cur.fetchone()
-        if not r:
-            sys.exit(f"El municipio {municipio_id} no está en core.municipio_monitoreo.")
-        cfg["nombre"] = r["nombre"]
-        cfg["anclas"] = list(r["anclas_busqueda"] or [])
-        cfg["nominatim_ancla"] = r["ancla"] or (cfg["anclas"][0] + ", México" if cfg["anclas"] else r["nombre"])
-        # Colonias (para reforzar el pre-filtro; solo nombres largos, evita genéricos)
-        cur.execute("SELECT nombre FROM core.colonias WHERE municipio_id=%s", (municipio_id,))
-        cfg["colonias"] = [row["nombre"] for row in cur.fetchall() if row["nombre"] and len(row["nombre"]) >= 6]
-        # Bounding box automático desde las colonias
-        cur.execute("""
-            SELECT ST_XMin(e) x0, ST_YMin(e) y0, ST_XMax(e) x1, ST_YMax(e) y1
-            FROM (SELECT ST_Extent(geom) e FROM core.colonias WHERE municipio_id=%s) s
-        """, (municipio_id,))
-        b = cur.fetchone()
-        if b and b["x0"] is not None:
-            cfg["bbox"] = (float(b["x0"]), float(b["y0"]), float(b["x1"]), float(b["y1"]))
-    return cfg
 
 def fuentes_sitemap(conn, filtro=None):
     with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
@@ -167,39 +138,6 @@ def extraer_cuerpo(html):
             break
     return txt.strip()
 
-# --------------------------------------------------------------------------
-# Geo a CALLE vía Nominatim (anclado al municipio, validado por bbox)
-# --------------------------------------------------------------------------
-_ultima_nominatim = [0.0]
-def geocodificar_calle(conn, texto, cfg):
-    """Intenta calle: extraer_direccion (base) → Nominatim → valida bbox.
-    Devuelve (lat,lng) o None (→ ingerir_mencion caerá a colonia)."""
-    with conn.cursor() as cur:
-        cur.execute("SELECT core.extraer_direccion(%s)", (texto,))
-        calle = cur.fetchone()[0]
-    if not calle or len(calle) < 5:
-        return None
-    consulta = f"{calle}, {cfg['nominatim_ancla']}"
-    # Respetar 1 req/seg de Nominatim
-    dt = time.time() - _ultima_nominatim[0]
-    if dt < 1.1: time.sleep(1.1 - dt)
-    _ultima_nominatim[0] = time.time()
-    params = urllib.parse.urlencode({"q": consulta, "format": "json", "limit": 1})
-    try:
-        req = urllib.request.Request(NOMINATIM + "?" + params,
-                                     headers={"User-Agent": UA})
-        res = json.loads(urllib.request.urlopen(req).read().decode("utf-8", "ignore"))
-    except Exception:
-        return None
-    if not res:
-        return None
-    lat, lng = float(res[0]["lat"]), float(res[0]["lon"])
-    # Validar contra bbox del municipio (evita falsos positivos de calles homónimas)
-    if cfg["bbox"]:
-        x0, y0, x1, y1 = cfg["bbox"]
-        if not (x0 <= lng <= x1 and y0 <= lat <= y1):
-            return None
-    return (lat, lng)
 
 # --------------------------------------------------------------------------
 # Ingesta

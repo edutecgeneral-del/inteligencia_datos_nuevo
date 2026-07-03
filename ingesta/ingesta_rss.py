@@ -37,6 +37,7 @@ except ImportError:
     sys.exit("Falta psycopg2. Instala:  pip install psycopg2-binary")
 
 from municipio_filtro import construir_matcher, es_del_municipio
+from geo_calle import cargar_config_municipio, geocodificar_calle
 
 socket.setdefaulttimeout(15)
 UA = "Mozilla/5.0 (GAM-Inteligencia/1.0; +https://gob.mx) RSS-monitor"
@@ -124,7 +125,7 @@ def parsear_fecha(s):
             continue
     return None
 
-def ingerir(conn, fuente_clave, item, municipio_id, dry_run):
+def ingerir(conn, fuente_clave, item, municipio_id, cfg, dry_run):
     titulo = item["titulo"]
     desc = item["desc"]
     # El texto que analiza la base = título + descripción (más señal que Google News)
@@ -133,6 +134,14 @@ def ingerir(conn, fuente_clave, item, municipio_id, dry_run):
     id_externo = item["guid"] or item["link"]
     if dry_run:
         return ("DRY", None, None)
+    # Geo a CALLE (misma cascada que sitemap); si no logra calle, ingerir_mencion cae a colonia
+    lat = lng = None
+    try:
+        latlng = geocodificar_calle(conn, texto_full, cfg)
+        if latlng:
+            lat, lng = latlng
+    except Exception:
+        lat = lng = None
     with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
         cur.execute("""
             SELECT * FROM core.ingerir_mencion(
@@ -146,15 +155,15 @@ def ingerir(conn, fuente_clave, item, municipio_id, dry_run):
                 NULL, NULL,-- sentimiento/label (la base recalcula)
                 'medios',  -- p_capa
                 %s::jsonb, -- p_props
-                NULL, NULL, NULL  -- lat, lng, direccion (RSS no trae coords)
+                %s, %s, NULL  -- lat, lng (geo a calle si se logró), direccion
             )
         """, (municipio_id, fuente_clave, id_externo, texto_full, titulo,
-              item["link"], fecha, '{}'))
+              item["link"], fecha, '{}', lat, lng))
         r = cur.fetchone()
     conn.commit()
-    return (r.get("accion"), r.get("veredicto"), r.get("nivel_alerta"))
+    return (r.get("accion"), r.get("veredicto"), r.get("nivel_alerta"), r.get("nivel_geo"))
 
-def procesar_fuente(conn, fuente, matcher, municipio_id, ventana_h, dry_run):
+def procesar_fuente(conn, fuente, matcher, municipio_id, cfg, ventana_h, dry_run):
     clave, nombre, props = fuente["clave"], fuente["nombre"], fuente["props"]
     requiere_filtro = not (props.get("requiere_filtro") is False)
     url = props.get("rss_url")
@@ -171,7 +180,8 @@ def procesar_fuente(conn, fuente, matcher, municipio_id, ventana_h, dry_run):
 
     corte = datetime.now(timezone.utc) - timedelta(hours=ventana_h) if ventana_h else None
     stats = {"revisados":0,"filtrados_fuera":0,"fuera_ventana":0,
-             "nuevo":0,"agregado":0,"duplicado":0,"descartado":0,"error":0}
+             "nuevo":0,"agregado":0,"duplicado":0,"descartado":0,"error":0,
+             "geo_calle":0,"geo_colonia":0}
 
     for it in items:
         stats["revisados"] += 1
@@ -184,7 +194,7 @@ def procesar_fuente(conn, fuente, matcher, municipio_id, ventana_h, dry_run):
         if requiere_filtro and not es_del_municipio(it["titulo"] + " " + it["desc"], matcher):
             stats["filtrados_fuera"] += 1; continue
         try:
-            accion, veredicto, nivel = ingerir(conn, clave, it, municipio_id, dry_run)
+            accion, veredicto, nivel, nivel_geo = ingerir(conn, clave, it, municipio_id, cfg, dry_run)
         except Exception as e:
             conn.rollback(); stats["error"] += 1
             log(f"   ! error ingiriendo: {type(e).__name__}: {str(e)[:80]}")
@@ -192,7 +202,9 @@ def procesar_fuente(conn, fuente, matcher, municipio_id, ventana_h, dry_run):
         if dry_run:
             log(f"   [DRY] {it['titulo'][:70]}")
             continue
-        if accion == "creado" or accion == "nuevo": stats["nuevo"] += 1; log(f"   ✓ NUEVO [{nivel}] {it['titulo'][:60]}")
+        if nivel_geo == "calle": stats["geo_calle"] += 1
+        elif nivel_geo in ("colonia", "colonia_texto"): stats["geo_colonia"] += 1
+        if accion == "creado" or accion == "nuevo": stats["nuevo"] += 1; log(f"   ✓ NUEVO [{nivel}/{nivel_geo}] {it['titulo'][:56]}")
         elif accion == "agregado": stats["agregado"] += 1; log(f"   + agregado a evento [{nivel}] {it['titulo'][:50]}")
         elif accion == "duplicado": stats["duplicado"] += 1
         elif accion == "descartado": stats["descartado"] += 1
@@ -200,7 +212,8 @@ def procesar_fuente(conn, fuente, matcher, municipio_id, ventana_h, dry_run):
     log(f"   → revisados={stats['revisados']} nuevo={stats['nuevo']} "
         f"agregado={stats['agregado']} dup={stats['duplicado']} "
         f"descartado={stats['descartado']} filtrados={stats['filtrados_fuera']} "
-        f"fuera_ventana={stats['fuera_ventana']} err={stats['error']}")
+        f"fuera_ventana={stats['fuera_ventana']} err={stats['error']} "
+        f"| geo_calle={stats['geo_calle']} geo_colonia={stats['geo_colonia']}")
     return stats
 
 def main():
@@ -214,19 +227,22 @@ def main():
     filtro = set(args.fuentes.split(",")) if args.fuentes else None
     conn = conectar()
     matcher = construir_matcher(conn, args.municipio)
+    cfg = cargar_config_municipio(conn, args.municipio)
     fuentes = fuentes_rss_activas(conn, filtro)
     if not fuentes:
         log("No hay fuentes RSS activas en core.fuentes (props.proveedor='rss', activo=true)."); return
+    log(f"Municipio: {cfg['nombre']} (#{cfg['municipio_id']})  |  ancla Nominatim: {cfg['nominatim_ancla']}")
     log(f"Fuentes RSS activas: {len(fuentes)}  |  ventana={args.ventana}h  |  dry_run={args.dry_run}")
 
-    total = {"nuevo":0,"agregado":0,"duplicado":0,"descartado":0}
+    total = {"nuevo":0,"agregado":0,"duplicado":0,"descartado":0,"geo_calle":0,"geo_colonia":0}
     for f in fuentes:
-        st = procesar_fuente(conn, f, matcher, args.municipio, args.ventana, args.dry_run)
+        st = procesar_fuente(conn, f, matcher, args.municipio, cfg, args.ventana, args.dry_run)
         for k in total: total[k] += st.get(k, 0)
 
     log("\n" + "═" * 60)
     log(f" TOTAL:  nuevos={total['nuevo']}  agregados={total['agregado']}  "
         f"duplicados={total['duplicado']}  descartados={total['descartado']}")
+    log(f" GEO:    a calle={total['geo_calle']}  a colonia={total['geo_colonia']}")
     log("═" * 60)
     conn.close()
 

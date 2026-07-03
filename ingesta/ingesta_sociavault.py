@@ -11,6 +11,10 @@
 #   clasificar_subcategoria · clasificar_pertenencia · buscar_evento_similar
 #   extraer_direccion · ingerir_mencion (con punto de calle)
 #
+# ESCALABLE: --municipio N. La geo a calle usa el módulo compartido
+# geo_calle.py (mismo que gnews/rss/sitemap): anclas, bbox y ancla Nominatim
+# se leen de la base por municipio_id. Cero valores quemados de GAM.
+#
 # CONTROL DE CRÉDITOS: --max-creditos detiene la corrida al alcanzar el tope
 # (SociaVault es de pago; esto evita sustos). Por defecto conservador.
 #
@@ -20,21 +24,21 @@
 #   python3 ingesta_sociavault.py --dry-run
 #   python3 ingesta_sociavault.py --plataformas twitter --max-creditos 15
 #   python3 ingesta_sociavault.py --plataformas twitter,reddit --max-creditos 30 --ventana 48
+#   python3 ingesta_sociavault.py --municipio 2 --plataformas twitter
 # =====================================================================
 
 import os, sys, re, json, time, argparse, urllib.request, urllib.parse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 import psycopg2, psycopg2.extras
+from geo_calle import cargar_config_municipio, geocodificar_calle
 
 API_HOST = "https://api.sociavault.com"
-MUNICIPIO_ID = 1
+MUNICIPIO_DEFAULT = 1
 VENTANA_HORAS = 24
-NOMINATIM = "https://nominatim.openstreetmap.org/search"
-ANCLA_NOMINATIM = "Gustavo A. Madero, CDMX"
-GAM_BBOX = {"min_lat":19.44488,"max_lat":19.57996,"min_lng":-99.17631,"max_lng":-99.05081}
 
-# Subreddits relevantes para GAM/CDMX (config de Reddit; ajustable)
+# Subreddits relevantes (config de Reddit; ajustable). No es geografía del
+# municipio: es dónde buscar. Escalable a mover a la base más adelante.
 SUBREDDITS_REDDIT = ["mexico", "Mexico_Videos", "CiudadDeMexico"]
 
 NEG = re.compile(r"asalt|robo|balacera|disparo|muert|asesin|viol|secuestr|extorsi|incend|inundaci|herido|baleado|cadaver|atropell|choque", re.IGNORECASE)
@@ -42,7 +46,8 @@ def sentimiento(t):
     return (-0.4, "negativo") if NEG.search(t) else (0.0, "neutro")
 
 # =====================================================================
-# PARTE GENÉRICA — HTTP, créditos, geo, config
+# PARTE GENÉRICA — HTTP, créditos, config
+# (La geo a calle vive en geo_calle.py, compartida con los otros adaptadores)
 # =====================================================================
 
 def http_sociavault(endpoint, params, api_key):
@@ -88,36 +93,6 @@ def cargar_terminos(cur, municipio_id):
             if g.get("terminos"):
                 grupos.append(g["terminos"])
     return anclas, grupos
-
-# ---- Cascada de geo (idéntica para TODAS las plataformas) ----
-def nominatim_geocode(direccion):
-    q = f"{direccion}, {ANCLA_NOMINATIM}"
-    url = NOMINATIM + "?" + urllib.parse.urlencode({"q": q, "format":"json","limit":1,"countrycodes":"mx"})
-    req = urllib.request.Request(url, headers={"User-Agent":"GAM-Inteligencia/1.0 (monitoreo municipal GAM)"})
-    try:
-        with urllib.request.urlopen(req, timeout=20) as r:
-            data = json.loads(r.read().decode())
-            if not data: return None
-            lat, lng = float(data[0]["lat"]), float(data[0]["lon"])
-            if (GAM_BBOX["min_lat"]<=lat<=GAM_BBOX["max_lat"] and GAM_BBOX["min_lng"]<=lng<=GAM_BBOX["max_lng"]):
-                return (lat, lng)
-            return None
-    except Exception:
-        return None
-
-def geo_cascada(cur, texto):
-    """extraer_direccion (BD) → Nominatim. Devuelve (lat,lng,direccion) o (None,None,None)."""
-    try:
-        cur.execute("SELECT tiene_direccion, direccion FROM core.extraer_direccion(%s)", (texto,))
-        d = cur.fetchone()
-        if d and d["tiene_direccion"]:
-            geo = nominatim_geocode(d["direccion"])
-            if geo:
-                time.sleep(1.1)  # respetar Nominatim 1/seg
-                return geo[0], geo[1], d["direccion"]
-    except Exception as e:
-        print(f"   · geo: {e}", file=sys.stderr)
-    return None, None, None
 
 # =====================================================================
 # PARTE ESPECÍFICA POR PLATAFORMA — construir_requests + parsear
@@ -236,6 +211,7 @@ def reciente(iso, horas):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--municipio", type=int, default=MUNICIPIO_DEFAULT, help="municipio_id (default 1 = GAM)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--ventana", type=int, default=VENTANA_HORAS)
     ap.add_argument("--plataformas", default="twitter", help="coma-separadas: twitter,reddit")
@@ -253,13 +229,17 @@ def main():
     conn = psycopg2.connect(dburl); conn.autocommit = False
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
+    # Config de geo por municipio (anclas, colonias, bbox, ancla Nominatim) — escalable
+    cfg = cargar_config_municipio(conn, args.municipio)
+
     print("=" * 70)
     print(f"INGESTA SOCIAVAULT (motor genérico) — {args.ventana}h — {'DRY-RUN' if args.dry_run else 'ESCRITURA'}")
+    print(f"Municipio: {cfg['nombre']} (#{cfg['municipio_id']})  |  ancla Nominatim: {cfg['nominatim_ancla']}")
     print(f"Plataformas: {filtro}   Tope créditos: {args.max_creditos}")
     print("=" * 70)
 
     plataformas = cargar_plataformas_activas(cur, filtro)
-    anclas, grupos = cargar_terminos(cur, MUNICIPIO_ID)
+    anclas, grupos = cargar_terminos(cur, args.municipio)
 
     creditos = 0
     tope_alcanzado = False
@@ -280,7 +260,7 @@ def main():
                 print(f"   · tope de créditos ({args.max_creditos}) alcanzado, deteniendo.")
                 tope_alcanzado = True; break
             resp = http_sociavault(plat["endpoint"], params, api_key)
-            if resp is None: 
+            if resp is None:
                 creditos += 1; continue
             creditos += resp.get("credits_used", 1)
             posts = estrategia["parsear"](resp)
@@ -314,19 +294,26 @@ def main():
             print(f"   {k:18s}: {v}")
         conn.rollback(); cur.close(); conn.close(); return
 
-    # ESCRITURA: cascada de geo + ingesta (idéntica para todas las plataformas)
+    # ESCRITURA: geo a calle (módulo compartido) + ingesta (igual para todas las plataformas)
     stats = {"insertado":0,"agregado_a_evento":0,"duplicado":0,"descartado":0,"error":0}
-    geo_calle = 0
+    geo_calle_n = 0
     for p in todos:
-        lat, lng, direccion = geo_cascada(cur, p["texto"])
-        if lat is not None: geo_calle += 1
+        # Geo a calle vía el módulo compartido (calle → si no, la base cae a colonia)
+        lat = lng = None
+        try:
+            latlng = geocodificar_calle(conn, p["texto"], cfg)
+            if latlng:
+                lat, lng = latlng
+                geo_calle_n += 1
+        except Exception:
+            lat = lng = None
         senti, slabel = sentimiento(p["texto"])
         try:
             cur.execute(
                 """SELECT accion FROM core.ingerir_mencion(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                (MUNICIPIO_ID, p["_fuente"], p["id_externo"], p["texto"],
+                (args.municipio, p["_fuente"], p["id_externo"], p["texto"],
                  p["texto"][:120], p["url"], p["fecha"], senti, slabel, "redes",
-                 json.dumps(p["props"]), lat, lng, direccion))
+                 json.dumps(p["props"]), lat, lng, None))
             r = cur.fetchone()
             stats[r["accion"]] = stats.get(r["accion"],0)+1
         except Exception as e:
@@ -336,7 +323,7 @@ def main():
     print("\n" + "-"*70)
     print(f"Insertados: {stats['insertado']}   Agregados a evento: {stats['agregado_a_evento']}")
     print(f"Duplicados: {stats['duplicado']}   Descartados: {stats['descartado']}   Errores: {stats['error']}")
-    print(f"Geocodificados a CALLE: {geo_calle}")
+    print(f"Geocodificados a CALLE: {geo_calle_n}")
     print(f"Créditos usados: {creditos}")
     print("=" * 70)
     cur.close(); conn.close()

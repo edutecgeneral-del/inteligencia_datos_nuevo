@@ -5,16 +5,21 @@
 # Adaptador GENÉRICO: no sabe de pilares ni de delitos. Lee la config de
 # búsqueda de la base (anclas del municipio + términos dirigidos por pilar),
 # hace fetch de Google News, y manda cada nota a core.ingerir_mencion, que
-# clasifica (pilar/subcategoría), filtra pertenencia (GAM) y escribe/descarta.
+# clasifica (pilar/subcategoría), filtra pertenencia y escribe/descarta.
 #
 # Agregar un pilar nuevo NO requiere tocar este archivo: se configura en la
 # base (pilares + subcategorias.patron + pilar_monitoreo). Cero código.
 #
-# Uso (desde tu Mac):
+# ESCALABLE: --municipio N. Todo (anclas, config de búsqueda, geo a calle) se
+# lee de la base por municipio_id. Geo a calle vía el módulo compartido
+# geo_calle.py (mismo que rss/sitemap): calle → si no, la base cae a colonia.
+#
+# Uso:
 #   export DATABASE_URL="postgresql://postgres.<ref>:<pass>@aws-1-us-west-2.pooler.supabase.com:5432/postgres"
-#   python3 ingesta_gnews.py --dry-run         # no escribe
-#   python3 ingesta_gnews.py                    # escribe
-#   python3 ingesta_gnews.py --ventana 168      # ventana 7 días
+#   python3 ingesta_gnews.py --dry-run          # no escribe
+#   python3 ingesta_gnews.py                     # escribe (municipio 1 = GAM)
+#   python3 ingesta_gnews.py --ventana 168       # ventana 7 días
+#   python3 ingesta_gnews.py --municipio 2       # otro municipio
 # =====================================================================
 
 import os, sys, re, json, time, argparse, urllib.request, urllib.parse
@@ -22,8 +27,9 @@ from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from xml.etree import ElementTree as ET
 import psycopg2, psycopg2.extras
+from geo_calle import cargar_config_municipio, geocodificar_calle
 
-MUNICIPIO_ID = 1
+MUNICIPIO_DEFAULT = 1
 FUENTE_CLAVE = "google_news"
 VENTANA_HORAS = 24
 
@@ -104,6 +110,7 @@ def id_externo(link, titulo):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--municipio", type=int, default=MUNICIPIO_DEFAULT, help="municipio_id (default 1 = GAM)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--ventana", type=int, default=VENTANA_HORAS)
     args = ap.parse_args()
@@ -115,12 +122,16 @@ def main():
     conn = psycopg2.connect(dburl); conn.autocommit = False
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
+    # Config de geo por municipio (anclas, colonias, bbox, ancla Nominatim) — escalable
+    cfg = cargar_config_municipio(conn, args.municipio)
+
     print("=" * 68)
     print(f"INGESTA GOOGLE NEWS (genérico multi-pilar) — {args.ventana}h — {'DRY-RUN' if args.dry_run else 'ESCRITURA'}")
+    print(f"Municipio: {cfg['nombre']} (#{cfg['municipio_id']})  |  ancla Nominatim: {cfg['nominatim_ancla']}")
     print("=" * 68)
 
     dias_when = max(1, (args.ventana // 24) + 1)
-    anclas, grupos_dirigidos = cargar_config_busqueda(cur, MUNICIPIO_ID)
+    anclas, grupos_dirigidos = cargar_config_busqueda(cur, args.municipio)
     queries = construir_queries(anclas, grupos_dirigidos, dias_when)
     print(f"Config: {len(anclas)} anclas + {len(grupos_dirigidos)} grupos dirigidos = {len(queries)} búsquedas\n")
 
@@ -162,26 +173,37 @@ def main():
             prev[k] = prev.get(k,0)+1
         for k,v in prev.items():
             print(f"  {k:18s}: {v}")
-        print(f"\nTotal: {len(candidatos)} notas. (No se escribió nada.)")
+        print(f"\nTotal: {len(candidatos)} notas. (No se escribió nada, no se geocodificó.)")
         conn.rollback(); cur.close(); conn.close(); return
 
-    # ESCRITURA: la base clasifica y decide todo
+    # ESCRITURA: geo a calle (si la hay) + la base clasifica y decide todo
     stats = {"insertado":0,"duplicado":0,"descartado":0,"error":0}
     por_pilar = {}
+    geo_calle_n = 0
     for c in candidatos:
         senti, slabel = sentimiento(c["texto"])
+        # Geo a calle (Google News solo trae título → rara vez habrá calle; si no, cae a colonia)
+        lat = lng = None
+        try:
+            latlng = geocodificar_calle(conn, c["texto"], cfg)
+            if latlng:
+                lat, lng = latlng
+        except Exception:
+            lat = lng = None
         try:
             cur.execute(
                 """SELECT accion, veredicto, pilar, subcategoria, nivel_geo
-                   FROM core.ingerir_mencion(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                (MUNICIPIO_ID, FUENTE_CLAVE, c["id_externo"], c["texto"],
+                   FROM core.ingerir_mencion(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                (args.municipio, FUENTE_CLAVE, c["id_externo"], c["texto"],
                  c["texto"][:120], c["url"], c["fecha"], senti, slabel, "medios",
-                 json.dumps(c["props"])),
+                 json.dumps(c["props"]), lat, lng, None),
             )
             r = cur.fetchone()
             stats[r["accion"]] = stats.get(r["accion"],0)+1
             if r["accion"] == "insertado" and r["pilar"]:
                 por_pilar[r["pilar"]] = por_pilar.get(r["pilar"],0)+1
+            if r.get("nivel_geo") == "calle":
+                geo_calle_n += 1
         except Exception as e:
             print(f"   ! error: {e}", file=sys.stderr); conn.rollback(); stats["error"]+=1; continue
     conn.commit()
@@ -191,6 +213,7 @@ def main():
           f"Descartados: {stats['descartado']}   Errores: {stats['error']}")
     if por_pilar:
         print("Por pilar:", "  ".join(f"{k}={v}" for k,v in sorted(por_pilar.items())))
+    print(f"Geo a calle: {geo_calle_n}  (el resto cae a colonia/municipio)")
     print("=" * 68)
     cur.close(); conn.close()
 
