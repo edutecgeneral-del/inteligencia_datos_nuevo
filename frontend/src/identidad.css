@@ -1,9 +1,15 @@
 /* =====================================================================
    IDENTIDAD GRÁFICA OFICIAL — ALCALDÍA GUSTAVO A. MADERO
-   Portado de gam-identidad.css al frontend React.
+   Tokens globales. Replica la identidad del repositorio original (rama main).
+   AJUSTABLE: cuando UX entregue su diseño, basta con cambiar los valores de
+   este bloque :root — el resto del proyecto usa siempre var(--token).
    ===================================================================== */
 
+/* Fuentes del repo original (Fraunces / Inter / JetBrains Mono) */
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700;9..144,900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
 :root {
+  /* ---- Paleta institucional (guinda oficial GAM) ---- */
   --gam-guinda:        #9D1C2E;
   --gam-guinda-dark:   #6E0F1E;
   --gam-guinda-soft:   #FDF4F5;
@@ -15,24 +21,51 @@
   --fuerza-dorado-dark:#8E6F2E;
   --fuerza-dorado-soft:#F8F0DC;
   --gam-crema:         #FAF8F4;
-  --gam-ink:           #2A2A2A;
 
-  /* Semáforo (semántico, no decorativo) */
+  /* ---- Tokens del sistema de dashboard (del index.html original) ---- */
+  /* "wine" = guinda oficial; el original lo sobreescribe a #9D1C2E */
+  --gam-wine:          #9D1C2E;
+  --gam-wine-dark:     #6E0F1E;
+  --gam-wine-light:    #B53247;
+  --gam-cream:         #FAF7F3;
+  --gam-ink:           #1A1614;
+  --gam-ink-soft:      #453E3A;
+  --gam-border:        #E5DFD8;
+  --gam-border-strong: #C8BFB4;
+  --gam-surface:       #FFFFFF;
+  --gam-surface-soft:  #F5F1EB;
+
+  /* ---- Semáforo ---- */
+  --sem-green:      #2D7A3E;
+  --sem-green-soft: #E8F3EA;
+  --sem-amber:      #C17817;
+  --sem-amber-soft: #FAF0DF;
+  --sem-red:        #B1252B;
+  --sem-red-soft:   #F9E5E6;
+  /* alias semánticos que ya usaba el proyecto dev */
   --sem-rojo:    #C0392B;
   --sem-ambar:   #E0A23C;
   --sem-verde:   #2E7D45;
 
-  --sidebar-w: 264px;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", monospace;
+  /* ---- Tipografía (repo original) ---- */
+  --font-display: 'Fraunces', 'Georgia', serif;
+  --font-body:    'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono:    'JetBrains Mono', ui-monospace, monospace;
+  /* alias que ya usaba el proyecto dev (apuntan a las del original) */
+  --font-sans: var(--font-body);
+
+  /* ---- Layout ---- */
+  --sidebar-w:           264px;
+  --sidebar-w-collapsed: 64px;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   color: var(--gam-ink);
   background: var(--gam-crema);
+  -webkit-font-smoothing: antialiased;
 }
 
 /* ====== LAYOUT GENERAL ====== */
@@ -53,7 +86,24 @@ body {
   top: 0;
   height: 100vh;
   overflow-y: auto;
+  overflow-x: hidden;
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* --- Colapsado --- */
+.sidebar.collapsed { width: var(--sidebar-w-collapsed); }
+.sidebar.collapsed .brand-text,
+.sidebar.collapsed .nav-section-label,
+.sidebar.collapsed .nav-item .label,
+.sidebar.collapsed .badge-soon,
+.sidebar.collapsed .sidebar-footer .txt {
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.sidebar.collapsed .nav-section-label { height: 0; padding: 0; overflow: hidden; }
+.sidebar.collapsed .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
+.sidebar.collapsed .nav-item.subview { display: none; }
+.sidebar.collapsed .sidebar-brand { justify-content: center; padding: 20px 0; }
 
 .sidebar-brand {
   display: flex;
@@ -64,6 +114,7 @@ body {
 }
 .brand-mark {
   width: 38px; height: 38px;
+  flex-shrink: 0;
   background: white;
   border-radius: 9px;
   background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%239D1C2E' d='M50 78 L20 50 Q12 42 12 32 Q12 18 26 18 Q38 18 50 32 Q62 18 74 18 Q88 18 88 32 Q88 42 80 50 Z'/%3E%3C/svg%3E");
@@ -72,14 +123,17 @@ body {
   background-position: center;
 }
 .brand-text {
+  font-family: var(--font-display);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.01em;
   font-size: 14px;
   line-height: 1.25;
+  transition: opacity 0.2s;
 }
 .brand-text small {
   display: block;
+  font-family: var(--font-body);
   font-weight: 400;
   letter-spacing: 0.08em;
   opacity: 0.75;
@@ -95,6 +149,7 @@ body {
   font-size: 10px;
   text-transform: uppercase;
   padding: 14px 20px 6px;
+  transition: opacity 0.2s;
 }
 
 .nav-item {
@@ -112,6 +167,7 @@ body {
   width: 100%;
   text-align: left;
   font-family: inherit;
+  white-space: nowrap;
 }
 .nav-item:hover { background: rgba(255,255,255,0.10); color: white; }
 .nav-item.active {
@@ -122,15 +178,10 @@ body {
 }
 .nav-item.soon { opacity: 0.4; cursor: default; }
 .nav-item.soon:hover { background: none; }
-.nav-item .badge-soon {
-  font-size: 9px; opacity: 0.85; letter-spacing: 0.04em;
-}
-.nav-item .icon { display: flex; width: 18px; }
-.nav-item.subview {
-  padding: 7px 20px 7px 50px;
-  font-size: 13px;
-  opacity: 0.92;
-}
+.nav-item .badge-soon { font-size: 9px; opacity: 0.85; letter-spacing: 0.04em; }
+.nav-item .icon { display: flex; width: 18px; flex-shrink: 0; }
+.nav-item .label { transition: opacity 0.2s; }
+.nav-item.subview { padding: 7px 20px 7px 50px; font-size: 13px; opacity: 0.92; }
 
 .sidebar-footer {
   position: relative;
@@ -138,63 +189,53 @@ body {
   border-top: 1px solid rgba(255,255,255,0.15);
   font-size: 11px;
   opacity: 0.7;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
-.sidebar-footer .fuerza {
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  opacity: 1;
+.sidebar-footer .fuerza { font-family: var(--font-display); font-weight: 800; letter-spacing: 0.02em; opacity: 1; }
+.sidebar-footer .txt { transition: opacity 0.2s; }
+
+/* Botón colapsar */
+.collapse-toggle {
+  background: rgba(255,255,255,0.10);
+  color: white;
+  border: none;
+  width: 30px; height: 30px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background 0.15s;
 }
+.collapse-toggle:hover { background: rgba(255,255,255,0.20); }
 
 /* ====== ÁREA DE CONTENIDO ====== */
-.content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
+.content { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .content-header {
   background: white;
   border-bottom: 1px solid var(--gam-guinda-line);
   padding: 18px 28px;
 }
-.content-header h1 {
-  font-size: 19px;
-  color: var(--gam-guinda);
-  font-weight: 800;
-}
-.content-header p {
-  font-size: 13px;
-  color: #6b6b6b;
-  margin-top: 2px;
-}
+.content-header h1 { font-family: var(--font-display); font-size: 22px; color: var(--gam-guinda); font-weight: 800; letter-spacing: -0.01em; }
+.content-header p { font-size: 13px; color: #6b6b6b; margin-top: 2px; }
 .content-body { flex: 1; padding: 0; position: relative; }
 
-/* ====== MAPA ====== */
+/* ====== MAPA (vista de colonias) ====== */
 .mapa-wrap { position: absolute; inset: 0; }
 #mapa { width: 100%; height: 100%; }
 .mapa-info {
-  position: absolute;
-  top: 14px; right: 14px;
-  z-index: 500;
-  background: white;
-  border-radius: 10px;
-  padding: 12px 16px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.12);
-  font-size: 13px;
+  position: absolute; top: 14px; right: 14px; z-index: 500;
+  background: white; border-radius: 10px; padding: 12px 16px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.12); font-size: 13px;
   border-left: 4px solid var(--gam-guinda);
 }
 .mapa-info strong { color: var(--gam-guinda); font-size: 20px; }
 
-/* ====== "EN CONSTRUCCIÓN" para pilares aún no portados ====== */
+/* ====== "EN CONSTRUCCIÓN" ====== */
 .placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  color: #999;
-  gap: 10px;
-  text-align: center;
-  padding: 40px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; color: #999; gap: 10px; text-align: center; padding: 40px;
 }
 .placeholder .big { font-size: 40px; opacity: 0.3; }

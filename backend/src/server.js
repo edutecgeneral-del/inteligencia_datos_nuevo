@@ -6,9 +6,11 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import "dotenv/config";
+import eventosRouter from './routes/eventos.js';
 
 import { pool, SCHEMA } from "./db.js";
 import coloniasRouter from "./routes/colonias.js";
+import dashboardRouter from "./routes/dashboard.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -35,6 +37,7 @@ app.get("/api/health", async (req, res) => {
 
 // --- Rutas de la API ---
 app.use("/api", coloniasRouter);
+app.use("/api", dashboardRouter);
 
 // --- 404 ---
 app.use((req, res) => {
@@ -46,6 +49,9 @@ app.use((err, req, res, next) => {
   console.error("✗", err.message);
   res.status(500).json({ error: "Error interno", detalle: err.message });
 });
+
+app.use('/api/eventos', eventosRouter);
+
 
 app.listen(PORT, () => {
   console.log(`✓ Backend GAM Inteligencia en http://localhost:${PORT}`);
