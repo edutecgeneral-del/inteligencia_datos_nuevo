@@ -74,7 +74,8 @@ def bajar_feed(url):
     return urllib.request.urlopen(req).read()
 
 def texto(el):
-    return (el.text or "").strip() if el is not None else ""
+    s = (el.text or "").strip() if el is not None else ""
+    return limpiar_cdata(s)
 
 def limpiar_html(s):
     s = re.sub(r"<[^>]+>", " ", s or "")
