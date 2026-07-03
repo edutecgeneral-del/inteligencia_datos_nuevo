@@ -21,3 +21,7 @@ _respaldo-*/
 # Dependencias de Node (para cuando llegue el frontend/backend)
 node_modules/
 dist/
+ingesta/.env
+ingesta/*.log
+ingesta/.venv/
+ingesta/__pycache__/
