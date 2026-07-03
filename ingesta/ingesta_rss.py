@@ -38,6 +38,7 @@ except ImportError:
 
 from municipio_filtro import construir_matcher, es_del_municipio
 from geo_calle import cargar_config_municipio, geocodificar_calle
+from texto_util import limpiar_cdata
 
 socket.setdefaulttimeout(15)
 UA = "Mozilla/5.0 (GAM-Inteligencia/1.0; +https://gob.mx) RSS-monitor"
