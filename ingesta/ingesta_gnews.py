@@ -27,6 +27,7 @@ from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from xml.etree import ElementTree as ET
 import psycopg2, psycopg2.extras
+from texto_util import limpiar_cdata
 from geo_calle import cargar_config_municipio, geocodificar_calle
 
 MUNICIPIO_DEFAULT = 1
@@ -93,6 +94,7 @@ def buscar_gnews(q):
         return None
 
 def limpiar_titulo(t):
+    t = limpiar_cdata(t)
     return re.sub(r'\s+-\s+[^-]+$', '', t).strip()
 
 def parse_fecha(s):

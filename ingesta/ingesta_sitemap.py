@@ -92,7 +92,7 @@ def parsear_sitemap(xml_bytes):
             if t == "news":  # <news:news> contiene title y publication_date
                 for sub in ch:
                     st = sub.tag.lower().split("}")[-1]
-                    if st == "title": titulo = (sub.text or "").strip()
+                    if st == "title": titulo = limpiar_cdata(sub.text or "")
                     elif st == "publication_date": fecha = (sub.text or "").strip()
             elif t == "lastmod" and not fecha:
                 fecha = (ch.text or "").strip()
@@ -136,7 +136,7 @@ def extraer_cuerpo(html):
             txt += limpio + " "
         if len(txt) > 1500:
             break
-    return txt.strip()
+    return limpiar_cdata(txt.strip())
 
 
 # --------------------------------------------------------------------------
