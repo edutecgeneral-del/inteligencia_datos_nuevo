@@ -133,7 +133,7 @@ def ingerir(conn, fuente_clave, item, municipio_id, cfg, dry_run):
     fecha = parsear_fecha(item["fecha"]) or datetime.now(timezone.utc)
     id_externo = item["guid"] or item["link"]
     if dry_run:
-        return ("DRY", None, None)
+        return ("DRY", None, None, None)
     # Geo a CALLE (misma cascada que sitemap); si no logra calle, ingerir_mencion cae a colonia
     lat = lng = None
     try:
