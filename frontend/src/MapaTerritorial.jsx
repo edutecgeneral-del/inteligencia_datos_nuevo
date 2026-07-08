@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-const API = 'http://localhost:3001';
+//const API = 'http://localhost:3001';
+const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
 const colorNivel = (n) => ({
   crisis: '#A32D2D', riesgo: '#D85A30', preventivo: '#BA7517',
