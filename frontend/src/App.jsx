@@ -1,21 +1,26 @@
 // App.jsx — Cascarón principal. Une la barra lateral con el área de contenido.
-// "resumen" trae su PROPIA barra superior (topbar + pestañas), por eso esa vista
-// se renderiza sin el encabezado genérico. El resto de vistas sí lo usan.
+// "resumen" y "seguridad" traen su PROPIA barra superior (topbar + pestañas), por eso
+// esas vistas se renderizan sin el encabezado genérico. El resto de vistas sí lo usan.
 import { useState } from "react";
 import Sidebar from "./Sidebar";
 import MapaTerritorial from "./MapaTerritorial";
 import ResumenDelDia from "./ResumenDelDia";
+import PanelSeguridad from "./PanelSeguridad";
 import "./identidad.css";
 
 const TITULOS = {
   mapa: ["Mapa territorial", "179 colonias de la Gustavo A. Madero"],
 };
 
+// ¿La vista activa pertenece al panel de Seguridad? (key "seguridad" o sus sub-vistas seg-*)
+const esSeguridad = (activo) => activo === "seguridad" || activo.startsWith("seg-");
+
 export default function App() {
   const [activo, setActivo] = useState("resumen");
   const [colapsado, setColapsado] = useState(false);
 
-  const esResumen = activo === "resumen";
+  // Vistas que traen su propia barra superior (sin encabezado genérico)
+  const barraPropia = activo === "resumen" || esSeguridad(activo);
   const [titulo, sub] = TITULOS[activo] || [
     "En construcción",
     "Esta sección se está reconstruyendo en React",
@@ -24,6 +29,7 @@ export default function App() {
   function renderVista() {
     if (activo === "resumen") return <ResumenDelDia />;
     if (activo === "mapa") return <MapaTerritorial />;
+    if (esSeguridad(activo)) return <PanelSeguridad />;
     return (
       <div className="placeholder">
         <div className="big">🚧</div>
@@ -45,8 +51,8 @@ export default function App() {
         onToggle={() => setColapsado((v) => !v)}
       />
       <main className="content">
-        {/* La vista "resumen" trae su propia barra superior; las demás usan el encabezado genérico */}
-        {!esResumen && (
+        {/* "resumen" y "seguridad" traen su propia barra superior; las demás usan el encabezado genérico */}
+        {!barraPropia && (
           <header className="content-header">
             <h1>{titulo}</h1>
             <p>{sub}</p>
