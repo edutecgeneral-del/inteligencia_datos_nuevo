@@ -7,6 +7,8 @@ import helmet from "helmet";
 import morgan from "morgan";
 import "dotenv/config";
 import eventosRouter from './routes/eventos.js';
+import serviciosUrbanosRouter from "./routes/servicios-urbanos.js";
+import proteccionCivilRouter from "./routes/proteccion-civil.js";
 
 import { pool, SCHEMA } from "./db.js";
 import coloniasRouter from "./routes/colonias.js";
@@ -24,6 +26,8 @@ app.use(
 );
 app.use(express.json());
 app.use(morgan("dev"));
+app.use("/api", serviciosUrbanosRouter); 
+app.use("/api", proteccionCivilRouter);
 
 // --- Healthcheck: confirma que el servidor y la BD responden ---
 app.get("/api/health", async (req, res) => {
@@ -38,6 +42,7 @@ app.get("/api/health", async (req, res) => {
 // --- Rutas de la API ---
 app.use("/api", coloniasRouter);
 app.use("/api", dashboardRouter);
+app.use('/api/eventos', eventosRouter);
 
 // --- 404 ---
 app.use((req, res) => {
@@ -50,8 +55,7 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Error interno", detalle: err.message });
 });
 
-app.use('/api/eventos', eventosRouter);
-
+ 
 
 app.listen(PORT, () => {
   console.log(`✓ Backend GAM Inteligencia en http://localhost:${PORT}`);

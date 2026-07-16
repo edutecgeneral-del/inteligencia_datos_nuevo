@@ -1,0 +1,41 @@
+{
+  "dia": {
+    "medios": {
+      "total": 30,
+      "ultimas_24h": 1,
+      "sentimientos": { "negativo": 26, "neutro": 4, "positivo": 0 },
+      "score": 7.42,
+      "alertas": { "crisis": 0, "riesgo": 1 },
+      "top_temas": [
+        { "nombre": "Robo a transeúnte", "menciones": 9 },
+        { "nombre": "Operativo Fuerza GAM", "menciones": 6 },
+        { "nombre": "Homicidio San Felipe", "menciones": 4 }
+      ],
+      "top_colonias": [
+        { "nombre": "Acueducto de Guadalupe", "menciones": 5 },
+        { "nombre": "San Felipe de Jesús", "menciones": 4 },
+        { "nombre": "Nueva Atzacoalco", "menciones": 3 }
+      ]
+    },
+    "redes": {
+      "total": 50,
+      "ultimas_24h": 3,
+      "sentimientos": { "negativo": 34, "neutro": 14, "positivo": 2 },
+      "score": 6.10,
+      "alertas": { "crisis": 1, "riesgo": 2 },
+      "volumen": 700572,
+      "bots": 7,
+      "pauta": 3,
+      "top_temas": [
+        { "nombre": "Inseguridad Cuautepec", "menciones": 18 },
+        { "nombre": "Alumbrado público", "menciones": 11 },
+        { "nombre": "Baches La Pastora", "menciones": 8 }
+      ],
+      "top_colonias": [
+        { "nombre": "Cuautepec Barrio Alto", "menciones": 12 },
+        { "nombre": "La Pastora", "menciones": 9 },
+        { "nombre": "Aragón Inguarán", "menciones": 7 }
+      ]
+    }
+  }
+}

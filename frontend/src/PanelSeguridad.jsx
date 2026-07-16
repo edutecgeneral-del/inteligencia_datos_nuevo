@@ -2,21 +2,25 @@ import { useState, useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./PanelSeguridad.css";
+import "./MonitoreoPercepcion.css";
 
+import MonitoreoPercepcion from "./MonitoreoPercepcion";
+import MonitoreoIncidencia from "./MonitoreoIncidencia";
+import MonitoreoGestion from "./MonitoreoGestion";
+import MonitoreoEncuestas from "./MonitoreoEncuestas";
+import "./MonitoreosSeguridad.css";
 import S from "./datos/gam_seguridad.json";
 import SERIES from "./datos/series.json";
+import PERCEPCION from "./datos/percepcion_placeholder.json";
+import GESTION from "./datos/gestion_placeholder.json";
+import ENCUESTAS from "./datos/encuestas_placeholder.json";
 import GAM_CUADRANTES_GJ from "./datos/geo_cuadrantes.json";
 import GAM_CONTORNO from "./datos/geo_contorno.json";
 import GAM_SECTORES_GJ from "./datos/geo_sectores.json";
 
-const { SSC_DATA, MED_DATA, VG_HISTORICO } = SERIES;
+const { SSC_DATA, VG_HISTORICO } = SERIES;
 const VG = S.vista_general;
 
-/* ===== Helpers de formato (portados del HTML) ===== */
-const fmt = (n) => (n != null ? n.toLocaleString("es-MX") : "—");
-const fmtPct = (p) => (p > 0 ? "+" : "") + p.toFixed(2) + "%";
-
-const PERIODO_LABELS = { dia: "del día", semana: "de la semana", mes: "del mes" };
 
 const SECTOR_COLORS = {
   CUAUTEPEC: "#B1252B", TICOMAN: "#C17817", ARAGON: "#1B3A6B", PRADERA: "#2D7A3E",
@@ -68,11 +72,17 @@ function centroideSector(nombreShp) {
 export default function PanelSeguridad() {
   const [tab, setTab] = useState("general");
   const [sscPeriodo, setSscPeriodo] = useState("dia");
-  const [medPeriodo, setMedPeriodo] = useState("dia");
+  const [gestionPeriodo, setGestionPeriodo] = useState("mes");
+  const [encuestasPeriodo, setEncuestasPeriodo] = useState("trimestre");
+  const [percepPeriodo, setPercepPeriodo] = useState("dia");
   const [capaActiva, setCapaActiva] = useState("ciudadana");
   const [dropdownValue, setDropdownValue] = useState("");
   const [modal, setModal] = useState(null); // null | 'ssc' | 'med'
   const [modalPeriodo, setModalPeriodo] = useState("dia");
+  // Detalle central: cada bloque llama abrirDetalle(monitoreo, capa?).
+  // Hoy abre un modal placeholder; mañana solo se rellena su contenido por 'monitoreo'.
+  const [detalle, setDetalle] = useState(null); // null | { monitoreo, capa }
+  const abrirDetalle = (monitoreo, capa = null) => setDetalle({ monitoreo, capa });
 
   // Refs de Leaflet (persisten entre renders)
   const mapEl = useRef(null);
@@ -270,8 +280,6 @@ export default function PanelSeguridad() {
 
   /* ================= RENDER ================= */
   const ssc = SSC_DATA[sscPeriodo];
-  const med = MED_DATA[medPeriodo];
-  const sscBaja = ssc.variacion_pct < 0;
 
   return (
     <div className="panel-seguridad">
@@ -309,194 +317,37 @@ export default function PanelSeguridad() {
           <button className="vg-btn" onClick={() => setTab("general")}>← Volver a Vista general</button>
         </div>
       ) : (
-        <div className="vg-main">
-          {/* Columna izquierda: dos resúmenes */}
-          <div className="vg-resumenes">
-            {/* ===== SEGURIDAD CIUDADANA ===== */}
-            <div className="vg-resumen vg-resumen-ciudadana">
-              <div className="vg-resumen-header">
-                <div className="vg-resumen-head-left">
-                  <div className="vg-resumen-label">Capa operativa · SSC / Fuerza GAM</div>
-                  <div className="vg-resumen-title">Seguridad Ciudadana</div>
-                </div>
-                <div className="vg-resumen-actions">
-                  <div className="vg-periodo-toggle">
-                    {["dia", "semana", "mes"].map((p) => (
-                      <button key={p} className={"vg-periodo-btn" + (sscPeriodo === p ? " active" : "")} onClick={() => setSscPeriodo(p)}>
-                        {p === "dia" ? "Día" : p === "semana" ? "Semana" : "Mes"}
-                      </button>
-                    ))}
-                  </div>
-                  <button className="vg-btn-sm" onClick={() => { setModal("ssc"); setModalPeriodo("dia"); }}>Ver detalle</button>
-                  <button className="vg-btn-primary-guinda" title="Pendiente: enlazar a captura de reporte diario">+ Subir reporte diario</button>
-                </div>
-              </div>
-
-              <div className="vg-resumen-body">
-                <div className="vg-total-strip">
-                  <div className="vg-total-block">
-                    <div className="vg-total-label">Total <span>{PERIODO_LABELS[sscPeriodo]}</span></div>
-                    <div className="vg-total-value">{fmt(ssc.total)}</div>
-                  </div>
-                  <div className="vg-total-var">
-                    <div className={"vg-total-var-arrow" + (sscBaja ? "" : " subida")}>{sscBaja ? "▼" : "▲"}</div>
-                    <div>
-                      <div className={"vg-total-var-pct" + (sscBaja ? "" : " subida")}>{fmtPct(ssc.variacion_pct)}</div>
-                      <div className="vg-total-var-text">vs período anterior</div>
-                      <div className="vg-total-var-vals">{ssc.total_anterior} → {ssc.total}</div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="vg-cards-top">
-                  <div className="vg-card vg-card-alto">
-                    <div className="vg-card-title">Delitos de alto impacto</div>
-                    <div className="vg-card-section">
-                      <div className="vg-card-section-label">A la baja</div>
-                      <ul className="vg-card-list">
-                        {ssc.alto_a_baja.length ? ssc.alto_a_baja.map((d, i) => (
-                          <li key={i}><span className="delito-nombre">{d.nombre}</span><span className="delito-num pct-baja">{fmtPct(d.pct)}</span></li>
-                        )) : <li><em style={{ color: "var(--gam-ink-soft)", fontSize: 11 }}>Sin variaciones</em></li>}
-                      </ul>
-                    </div>
-                    <div className="vg-card-section">
-                      <div className="vg-card-section-label alza">Al alza</div>
-                      <ul className="vg-card-list">
-                        {ssc.alto_al_alza.length ? ssc.alto_al_alza.map((d, i) => (
-                          <li key={i}><span className="delito-nombre">{d.nombre}</span><span className="delito-num pct-alza">{fmtPct(d.pct)}</span></li>
-                        )) : <li><em style={{ color: "var(--gam-ink-soft)", fontSize: 11 }}>Sin alzas</em></li>}
-                      </ul>
-                    </div>
-                  </div>
-                  <div className="vg-card vg-card-colonias">
-                    <div className="vg-card-title">Top 5 Colonias</div>
-                    <ul className="vg-card-list">
-                      {ssc.top_colonias.map((c, i) => (
-                        <li key={i}><span className="delito-nombre">{i + 1}. {c.nombre}</span><span className="delito-num">{c.casos}</span></li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                <div className="vg-card vg-card-bajo">
-                  <div className="vg-card-title">Delitos de bajo impacto</div>
-                  <ul className="vg-card-list vg-grid-2">
-                    {ssc.bajo_impacto.map((d, i) => (
-                      <li key={i}><span className="delito-nombre">{d.nombre}</span><span className="delito-num">{d.actual}</span></li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </div>
-
-            {/* ===== MEDIÁTICO COMBINADO ===== */}
-            <div className="vg-resumen vg-resumen-mediatico">
-              <div className="vg-resumen-header">
-                <div className="vg-resumen-head-left">
-                  <div className="vg-resumen-label">Capa percepción · Medios + Redes (combinado)</div>
-                  <div className="vg-resumen-title">Resumen mediático</div>
-                </div>
-                <div className="vg-resumen-actions">
-                  <div className="vg-periodo-toggle">
-                    {["dia", "semana", "mes"].map((p) => (
-                      <button key={p} className={"vg-periodo-btn" + (medPeriodo === p ? " active" : "")} onClick={() => setMedPeriodo(p)}>
-                        {p === "dia" ? "Día" : p === "semana" ? "Semana" : "Mes"}
-                      </button>
-                    ))}
-                  </div>
-                  <button className="vg-btn-sm" onClick={() => { setModal("med"); setModalPeriodo("dia"); }}>Ver detalle</button>
-                </div>
-              </div>
-
-              <div className="vg-resumen-body">
-                <div className="vg-kpis-mini">
-                  <div className="vg-kpi-mini">
-                    <div className="vg-kpi-mini-label">Publicaciones</div>
-                    <div className="vg-kpi-mini-value">{fmt(med.publicaciones)}</div>
-                    <div className="vg-kpi-mini-foot">
-                      <span className="vg-kpi-trend up-bad">
-                        {medPeriodo === "dia" ? `▲ ${med.pub_24h_o_anterior || 0} en 24h` : `${med.publicaciones} publicaciones · ${med.dias}d`}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="vg-kpi-mini alerta">
-                    <div className="vg-kpi-mini-label">Alertas</div>
-                    <div className="vg-kpi-mini-value">{fmt(med.alertas)}</div>
-                    <div className="vg-kpi-mini-foot"><span className="vg-kpi-trend up-bad">{med.crisis} crisis · {med.riesgo} riesgo</span></div>
-                  </div>
-                  <div className="vg-kpi-mini">
-                    <div className="vg-kpi-mini-label">Volumen menciones</div>
-                    <div className="vg-kpi-mini-value">
-                      {med.volumen >= 1000000 ? (med.volumen / 1000000).toFixed(1) + "M" : (med.volumen / 1000).toFixed(0) + "K"}
-                    </div>
-                    <div className="vg-kpi-mini-foot"><span className="vg-kpi-trend up-bad">▲ {med.volumen_var_pct}% vs anterior</span></div>
-                  </div>
-                </div>
-
-                <div className="vg-cards-top">
-                  <div className="vg-card vg-card-colonias-med">
-                    <div className="vg-card-title">Top 5 Colonias mencionadas</div>
-                    <ul className="vg-card-list">
-                      {med.top_colonias_mencionadas.map((c, i) => (
-                        <li key={i}><span className="delito-nombre">{i + 1}. {c.nombre}</span><span className="delito-num">{c.menciones} men.</span></li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="vg-card vg-card-alto-med">
-                    <div className="vg-card-title">Delitos alto impacto (menciones)</div>
-                    <ul className="vg-card-list">
-                      {med.top_delitos_alto_impacto.map((d, i) => (
-                        <li key={i}><span className="delito-nombre">{d.nombre}</span><span className="delito-num">{d.menciones}</span></li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                <div className="vg-stats-2col">
-                  <div className="vg-stat-block">
-                    <div className="vg-stat-block-head">
-                      <div className="vg-stat-block-title">Sentimiento general</div>
-                      <svg className="sparkline" viewBox="0 0 80 24" width="80" height="24">
-                        <polygon points="0,24 0.0,10.6 13.3,19.6 26.7,7.8 40.0,15.9 53.3,2.0 66.7,21.2 80.0,22.0 80,24" fill="#B1252B" opacity="0.12" />
-                        <polyline points="0.0,10.6 13.3,19.6 26.7,7.8 40.0,15.9 53.3,2.0 66.7,21.2 80.0,22.0" fill="none" stroke="#B1252B" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                        <circle cx="80.0" cy="22.0" r="2" fill="#B1252B" />
-                      </svg>
-                    </div>
-                    <div>
-                      {[["negativo", "Negativo"], ["neutro", "Neutro"], ["positivo", "Positivo"]].map(([k, lbl]) => (
-                        <div key={k} className={`vg-stat-row ${k}`}>
-                          <div className="dot"></div><span className="nombre">{lbl}</span>
-                          <span className="valor">{med.sentimiento[k].pct}% ({med.sentimiento[k].n})</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="vg-stat-block">
-                    <div className="vg-stat-block-head">
-                      <div className="vg-stat-block-title">Atención mediática</div>
-                      <svg className="sparkline" viewBox="0 0 80 24" width="80" height="24">
-                        <polygon points="0,24 0.0,9.1 13.3,20.5 26.7,2.0 40.0,16.8 53.3,22.0 66.7,14.0 80.0,10.5 80,24" fill="#2D7A3E" opacity="0.12" />
-                        <polyline points="0.0,9.1 13.3,20.5 26.7,2.0 40.0,16.8 53.3,22.0 66.7,14.0 80.0,10.5" fill="none" stroke="#2D7A3E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                        <circle cx="80.0" cy="10.5" r="2" fill="#2D7A3E" />
-                      </svg>
-                    </div>
-                    <div>
-                      {[["atendido", "Atendidos"], ["en_proceso", "En proceso"], ["pendiente", "Pendientes"], ["sin_atencion", "Sin atención directa"]].map(([k, lbl]) => (
-                        <div key={k} className={`vg-stat-row ${k}`}>
-                          <div className="dot"></div><span className="nombre">{lbl}</span>
-                          <span className="valor">{med.atencion[k].pct}% ({med.atencion[k].n})</span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="vg-stat-block-foot"><small>* Marcada manualmente por equipo de captura</small></div>
-                  </div>
-                </div>
-              </div>
-            </div>
+        <div className="vg-main-v2">
+          {/* ===== REJILLA 2×2 DE LOS 4 MONITOREOS ===== */}
+          <div className="vg-rejilla-monitoreos">
+            <MonitoreoIncidencia
+              ssc={ssc}
+              periodo={sscPeriodo}
+              setPeriodo={setSscPeriodo}
+              onDetalle={abrirDetalle}
+            />
+            <MonitoreoGestion
+              datos={GESTION}
+              periodo={gestionPeriodo}
+              setPeriodo={setGestionPeriodo}
+              onDetalle={abrirDetalle}
+            />
+            <MonitoreoEncuestas
+              datos={ENCUESTAS}
+              periodo={encuestasPeriodo}
+              setPeriodo={setEncuestasPeriodo}
+              onDetalle={abrirDetalle}
+            />
+            <MonitoreoPercepcion
+              datos={PERCEPCION[percepPeriodo]}
+              periodo={percepPeriodo}
+              setPeriodo={setPercepPeriodo}
+              onDetalle={(capa) => abrirDetalle("percepcion", capa)}
+            />
           </div>
 
-          {/* Columna derecha: capas + mapa */}
-          <div className="vg-right">
+          {/* ===== MAPA TERRITORIAL (transversal, debajo) ===== */}
+          <div className="vg-right vg-right-full">
             <div className="vg-capas-row">
               {[
                 { capa: "ciudadana", label: "Seguridad ciudadana", num: VG.total_2025, detail: "Capa operativa SSC" },
@@ -529,8 +380,48 @@ export default function PanelSeguridad() {
         </div>
       )}
 
-      {/* ===== MODAL DETALLE ===== */}
+      {/* ===== MODAL DETALLE (histórico, legado) ===== */}
       {modal && <ModalDetalle tipo={modal} periodo={modalPeriodo} setPeriodo={setModalPeriodo} onClose={() => setModal(null)} />}
+
+      {/* ===== MODAL DETALLE CENTRAL (placeholder por monitoreo) ===== */}
+      {detalle && <ModalPlaceholder detalle={detalle} onClose={() => setDetalle(null)} />}
+    </div>
+  );
+}
+
+/* ===== Modal placeholder de detalle por monitoreo =====
+   Recibe { monitoreo, capa }. Hoy muestra "en construcción".
+   Mañana: rellenar el contenido por 'monitoreo' (un case por bloque),
+   sin tocar los bloques ni los botones. */
+const DETALLE_TITULOS = {
+  incidencia: "Incidencia delictiva",
+  gestion: "Gestión gubernamental",
+  encuestas: "Percepción por encuestas",
+  percepcion: "Percepción mediática y digital",
+};
+function ModalPlaceholder({ detalle, onClose }) {
+  const { monitoreo, capa } = detalle;
+  const titulo = DETALLE_TITULOS[monitoreo] || monitoreo;
+  const sub = capa ? (capa === "redes" ? "Redes sociales" : "Medios") : null;
+  return (
+    <div className="vg-modal" style={{ display: "flex" }}>
+      <div className="vg-modal-backdrop" onClick={onClose}></div>
+      <div className="vg-modal-content">
+        <div className="vg-modal-header">
+          <div>
+            <div className="vg-modal-label">Detalle{sub ? " · " + sub : ""}</div>
+            <h2>{titulo}</h2>
+          </div>
+          <button className="vg-modal-close" onClick={onClose}>×</button>
+        </div>
+        <div className="vg-modal-body">
+          <div className="vg-detalle-construccion">
+            <p>La vista de detalle de <strong>{titulo}</strong>{sub ? <> (<strong>{sub}</strong>)</> : null} está pendiente de construir.</p>
+            <p style={{ color: "var(--gam-ink-soft)", fontSize: 13 }}>Aquí irá el desglose completo, series históricas y tablas de este monitoreo.</p>
+            <button className="vg-btn" onClick={onClose}>Cerrar</button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

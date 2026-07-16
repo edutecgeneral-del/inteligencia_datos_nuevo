@@ -1,0 +1,223 @@
+/* ===== Panel Protección Civil =====
+   Usa los tokens globales de identidad.css (--gam-*, --sem-*, --font-*).
+   Los fallbacks replican esos mismos valores por si el panel se monta aislado. */
+.pc-panel {
+  padding: 8px 0;
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+}
+
+.pc-loader, .pc-error {
+  padding: 40px;
+  text-align: center;
+  color: var(--gam-ink-soft, #453e3a);
+  font-size: 14px;
+}
+.pc-error { color: var(--sem-red, #b1252b); }
+
+/* Encabezado */
+.pc-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--gam-guinda, #9d1c2e);
+  padding-bottom: 8px;
+  margin-bottom: 6px;
+}
+.pc-title {
+  font-family: var(--font-display, 'Fraunces', Georgia, serif);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--gam-guinda, #9d1c2e);
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+.pc-sub { font-size: 11px; color: var(--gam-ink-soft, #453e3a); }
+
+/* Leyenda de fuentes */
+.pc-leyenda {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 14px;
+  font-size: 10px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+}
+.pc-ley-real { color: var(--sem-green, #2d7a3e); }
+.pc-ley-pend { color: var(--sem-amber-dark, #854f0b); }
+
+/* Semáforo (chip de estado) */
+.pc-sem-chip {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.pc-sem-verde   { color: var(--sem-green, #2d7a3e); background: var(--sem-green-soft, #e8f3ea); }
+.pc-sem-amarillo{ color: var(--sem-amber, #c17817); background: var(--sem-amber-soft, #faf0df); }
+.pc-sem-rojo    { color: var(--sem-red, #b1252b);   background: var(--sem-red-soft, #f9e5e6); }
+.pc-sem-naranja { color: #9a3d0b; background: #fbe6d6; }
+.pc-sem-purpura { color: #5b2a86; background: #ece0f5; }
+
+/* Bloques */
+.pc-bloque {
+  background: var(--gam-surface, #fff);
+  border: 0.5px solid var(--gam-border, #e5dfd8);
+  border-radius: 0 12px 12px 0;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.pc-bloque-real   { border-left: 3px solid var(--sem-green, #2d7a3e); }
+.pc-bloque-pend   { border-left: 3px solid var(--sem-amber-dark, #854f0b); }
+.pc-bloque-alerta { border-left: 3px solid #9a3d0b; }
+.pc-bloque-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+.pc-bloque-title { font-size: 14px; font-weight: 600; color: var(--gam-ink, #1a1614); }
+.pc-tag {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 9px;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+.pc-tag-real    { color: var(--sem-green, #2d7a3e); background: var(--sem-green-soft, #eaf3de); }
+.pc-tag-pend    { color: var(--sem-amber-dark, #854f0b); background: var(--sem-amber-soft, #faeeda); }
+.pc-tag-oficial { color: var(--gam-guinda, #9d1c2e); background: var(--gam-guinda-soft, #fdf4f5); }
+
+/* Listas genéricas */
+.pc-lista { list-style: none; padding: 0; margin: 0; }
+.pc-lista li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  padding: 6px 0;
+  border-bottom: 0.5px solid var(--gam-border, #f0ebe4);
+}
+.pc-lista li:last-child { border-bottom: none; }
+.pc-vacio {
+  padding: 16px;
+  text-align: center;
+  color: var(--gam-ink-soft, #9a948e);
+  font-size: 12px;
+  font-style: italic;
+}
+
+/* Sismos */
+.pc-sismo { display: flex; align-items: center; gap: 12px; width: 100%; }
+.pc-sismo-cercano { background: var(--sem-amber-soft, #faf0df); margin: 0 -16px; padding-left: 16px; padding-right: 16px; border-radius: 6px; }
+.pc-sismo-mag {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 17px;
+  font-weight: 600;
+  min-width: 38px;
+}
+.pc-sismo-info { flex: 1; min-width: 0; }
+.pc-sismo-lugar {
+  font-size: 12px;
+  color: var(--gam-ink, #1a1614);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pc-sismo-meta { font-size: 10px; color: var(--gam-ink-soft, #453e3a); font-family: var(--font-mono, 'JetBrains Mono', monospace); }
+.pc-sismo-dist { text-align: right; }
+.pc-sismo-dist-num { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 14px; font-weight: 600; color: var(--gam-ink, #1a1614); }
+.pc-sismo-dist-unit { font-size: 9px; color: var(--gam-ink-soft, #453e3a); text-transform: uppercase; }
+
+/* Clima */
+.pc-clima-main { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.pc-clima-temp { font-family: var(--font-display, 'Fraunces', Georgia, serif); font-size: 36px; font-weight: 700; color: var(--gam-ink, #1a1614); line-height: 1; }
+.pc-clima-temp span { font-size: 16px; color: var(--gam-ink-soft, #453e3a); }
+.pc-clima-estado-label { font-size: 13px; font-weight: 600; color: var(--gam-ink, #1a1614); }
+.pc-clima-sub { font-size: 10px; color: var(--gam-ink-soft, #453e3a); margin-top: 2px; font-family: var(--font-mono, 'JetBrains Mono', monospace); }
+.pc-clima-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  border-top: 0.5px solid var(--gam-border, #e5dfd8);
+  padding-top: 10px;
+}
+.pc-metric { display: flex; flex-direction: column; }
+.pc-metric-v { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 16px; font-weight: 600; color: var(--gam-ink, #1a1614); }
+.pc-metric-l { font-size: 10px; color: var(--gam-ink-soft, #453e3a); }
+.pc-clima-alerta {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: #9a3d0b;
+  background: #fbe6d6;
+}
+
+/* Volcanes */
+.pc-volcan { display: flex; align-items: flex-start; gap: 10px; width: 100%; }
+.pc-volcan-dot {
+  width: 9px; height: 9px; border-radius: 50%;
+  margin-top: 4px; flex-shrink: 0;
+}
+.pc-volcan-info { flex: 1; min-width: 0; }
+.pc-volcan-nombre {
+  font-size: 13px; font-weight: 600; color: var(--gam-ink, #1a1614);
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.pc-volcan-dormido .pc-volcan-nombre { font-weight: 500; color: var(--gam-ink-soft, #453e3a); }
+.pc-volcan-tag {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 9px; text-transform: uppercase; letter-spacing: 0.03em;
+  color: var(--gam-ink-soft, #9a948e); background: var(--gam-surface-soft, #f2ede7);
+  padding: 2px 6px; border-radius: 4px; font-weight: 500;
+}
+.pc-volcan-meta {
+  display: flex; align-items: center; gap: 8px; margin-top: 3px;
+  font-size: 11px; color: var(--gam-ink-soft, #453e3a); flex-wrap: wrap;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+}
+.pc-volcan-ceniza { margin-top: 5px; font-size: 11px; font-weight: 600; color: var(--sem-amber-dark, #854f0b); }
+.pc-volcan-exh { text-align: right; flex-shrink: 0; }
+.pc-volcan-exh-num { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 14px; font-weight: 600; color: var(--gam-ink, #1a1614); }
+.pc-volcan-exh-unit { font-size: 9px; color: var(--gam-ink-soft, #453e3a); text-transform: uppercase; }
+
+/* Percepción */
+.pc-lista-nombre { color: var(--gam-ink, #1a1614); }
+.pc-lista-datos { display: flex; gap: 8px; align-items: baseline; font-family: var(--font-mono, 'JetBrains Mono', monospace); }
+.pc-menciones { font-weight: 600; }
+.pc-en-alerta {
+  font-size: 10px; color: var(--sem-red, #b1252b); background: var(--sem-red-soft, #f9e5e6);
+  padding: 2px 8px; border-radius: 999px; font-weight: 600;
+}
+
+/* Placeholder recursos operativos */
+.pc-seccion-titulo {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gam-ink-soft, #453e3a);
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.pc-placeholder-nota {
+  font-size: 11px;
+  color: var(--gam-ink-soft, #9a948e);
+  font-style: italic;
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+.pc-placeholder-tags { display: flex; gap: 8px; flex-wrap: wrap; }
+.pc-placeholder-tags span {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 10px;
+  color: var(--gam-ink-soft, #9a948e);
+  border: 0.5px dashed var(--gam-border-strong, #c8bfb4);
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+@media (max-width: 800px) {
+  .pc-clima-grid { grid-template-columns: repeat(3, 1fr); }
+}

@@ -6,6 +6,8 @@ import Sidebar from "./Sidebar";
 import MapaTerritorial from "./MapaTerritorial";
 import ResumenDelDia from "./ResumenDelDia";
 import PanelSeguridad from "./PanelSeguridad";
+import PanelServiciosUrbanos from "./PanelServiciosUrbanos";
+import PanelProteccionCivil from "./PanelProteccionCivil";
 import "./identidad.css";
 
 const TITULOS = {
@@ -15,12 +17,19 @@ const TITULOS = {
 // ¿La vista activa pertenece al panel de Seguridad? (key "seguridad" o sus sub-vistas seg-*)
 const esSeguridad = (activo) => activo === "seguridad" || activo.startsWith("seg-");
 
+// ¿La vista activa pertenece a Servicios Urbanos? (key "servicios" o sus sub-vistas su-*)
+const esServicios = (activo) => activo === "servicios" || activo.startsWith("su-");
+
+// ¿La vista activa pertenece a Protección Civil? (key "pc" o sus sub-vistas pc-*)
+const esProteccion = (activo) => activo === "pc" || activo.startsWith("pc-");
+
 export default function App() {
   const [activo, setActivo] = useState("resumen");
   const [colapsado, setColapsado] = useState(false);
 
   // Vistas que traen su propia barra superior (sin encabezado genérico)
-  const barraPropia = activo === "resumen" || esSeguridad(activo);
+  const barraPropia =
+    activo === "resumen" || esSeguridad(activo) || esServicios(activo) || esProteccion(activo);
   const [titulo, sub] = TITULOS[activo] || [
     "En construcción",
     "Esta sección se está reconstruyendo en React",
@@ -30,6 +39,8 @@ export default function App() {
     if (activo === "resumen") return <ResumenDelDia />;
     if (activo === "mapa") return <MapaTerritorial />;
     if (esSeguridad(activo)) return <PanelSeguridad />;
+    if (esServicios(activo)) return <PanelServiciosUrbanos municipioId={1} />;
+    if (esProteccion(activo)) return <PanelProteccionCivil municipioId={1} />;
     return (
       <div className="placeholder">
         <div className="big">🚧</div>
@@ -51,7 +62,7 @@ export default function App() {
         onToggle={() => setColapsado((v) => !v)}
       />
       <main className="content">
-        {/* "resumen" y "seguridad" traen su propia barra superior; las demás usan el encabezado genérico */}
+        {/* "resumen", "seguridad", "servicios" y "pc" traen su propia barra superior; las demás usan el encabezado genérico */}
         {!barraPropia && (
           <header className="content-header">
             <h1>{titulo}</h1>

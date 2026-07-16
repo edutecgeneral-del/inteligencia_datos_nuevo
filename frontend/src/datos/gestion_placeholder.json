@@ -1,0 +1,28 @@
+{
+  "mes": {
+    "kpis": {
+      "detenciones": { "valor": 14, "meta": 20, "variacion": 3 },
+      "armas": { "valor": 6, "meta": 10, "variacion": -1 },
+      "resp_911_min": { "valor": 7.4, "meta": 6.0, "variacion": -0.3 }
+    },
+    "colonias_conflictivas": [
+      { "nombre": "Aragón Inguarán", "delitos": 5, "patrullajes": 8, "operativos": 3, "nivel": "atendida" },
+      { "nombre": "Nueva Atzacoalco", "delitos": 5, "patrullajes": 6, "operativos": 2, "nivel": "atendida" },
+      { "nombre": "Lindavista Vallejo", "delitos": 4, "patrullajes": 5, "operativos": 2, "nivel": "atendida" },
+      { "nombre": "La Pastora", "delitos": 4, "patrullajes": 2, "operativos": 0, "nivel": "descubierta" },
+      { "nombre": "Magdalena de las Salinas", "delitos": 4, "patrullajes": 3, "operativos": 1, "nivel": "parcial" }
+    ]
+  },
+  "semana": {
+    "kpis": {
+      "detenciones": { "valor": 4, "meta": 5, "variacion": 1 },
+      "armas": { "valor": 2, "meta": 3, "variacion": 0 },
+      "resp_911_min": { "valor": 7.1, "meta": 6.0, "variacion": -0.2 }
+    },
+    "colonias_conflictivas": [
+      { "nombre": "Aragón Inguarán", "delitos": 2, "patrullajes": 3, "operativos": 1, "nivel": "atendida" },
+      { "nombre": "Nueva Atzacoalco", "delitos": 2, "patrullajes": 2, "operativos": 1, "nivel": "atendida" },
+      { "nombre": "La Pastora", "delitos": 1, "patrullajes": 0, "operativos": 0, "nivel": "descubierta" }
+    ]
+  }
+}

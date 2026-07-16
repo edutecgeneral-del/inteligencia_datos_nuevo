@@ -1,0 +1,29 @@
+{
+  "trimestre": {
+    "kpis": {
+      "inseguridad_ensu": { "valor": 58, "fuente": "ENSU", "variacion": 2, "periodo": "2T 2026" },
+      "victimizacion_envipe": { "valor": 31, "fuente": "ENVIPE", "variacion": null, "periodo": "2025" },
+      "confianza": { "valor": 44, "fuente": "ENSU", "variacion": 2, "periodo": "2T 2026" }
+    },
+    "tendencia": [
+      { "periodo": "2T25", "pct": 55 },
+      { "periodo": "3T25", "pct": 54 },
+      { "periodo": "4T25", "pct": 56 },
+      { "periodo": "1T26", "pct": 57 },
+      { "periodo": "2T26", "pct": 58 }
+    ]
+  },
+  "anual": {
+    "kpis": {
+      "inseguridad_ensu": { "valor": 56, "fuente": "ENSU", "variacion": 1, "periodo": "2025 (prom.)" },
+      "victimizacion_envipe": { "valor": 31, "fuente": "ENVIPE", "variacion": -2, "periodo": "2025" },
+      "confianza": { "valor": 43, "fuente": "ENSU", "variacion": 3, "periodo": "2025 (prom.)" }
+    },
+    "tendencia": [
+      { "periodo": "2022", "pct": 62 },
+      { "periodo": "2023", "pct": 60 },
+      { "periodo": "2024", "pct": 58 },
+      { "periodo": "2025", "pct": 56 }
+    ]
+  }
+}

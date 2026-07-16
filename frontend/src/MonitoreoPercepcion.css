@@ -1,0 +1,81 @@
+/* ===== Bloque Monitoreo 4 · Percepción — estilos incrementales =====
+   Reutiliza las variables y clases existentes de PanelSeguridad.css
+   (--gam-color, vg-resumen, vg-kpis-mini, vg-card, etc.).
+   Solo define lo NUEVO: sub-toggle, fila de sentimiento y badges. */
+
+/* Sub-toggle Medios / Redes (subordinado al monitoreo) */
+.vg-subtoggle {
+  display: inline-flex;
+  gap: 2px;
+  margin: 4px 0 12px;
+  background: var(--gam-surface-soft, #f2ede7);
+  border-radius: 6px;
+  padding: 3px;
+}
+.vg-subtoggle-btn {
+  border: none;
+  background: transparent;
+  padding: 5px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gam-ink-soft, #7a746e);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.vg-subtoggle-btn.active {
+  background: #fff;
+  color: var(--gam-guinda, #891435);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+/* Fila de sentimiento por capa */
+.vg-sentimiento-row {
+  margin: 12px 0;
+}
+.vg-sentimiento-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+.vg-sent-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.vg-sent-row .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.vg-sent-row.negativo .dot { background: #b1252b; }
+.vg-sent-row.neutro .dot { background: #c8a55b; }
+.vg-sent-row.positivo .dot { background: #2d7a3e; }
+.vg-sent-row .nombre { color: var(--gam-ink, #333); }
+.vg-sent-row .valor { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--gam-ink-soft, #7a746e); }
+
+/* Badges de bot / pauta (solo redes) */
+.vg-badges-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.vg-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 3px;
+  color: #fff;
+}
+.vg-badge-bot { background: #b1252b; }
+.vg-badge-pauta { background: #c8a55b; }
+
+/* Estado vacío */
+.vg-empty {
+  padding: 24px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--gam-ink-soft, #9a948e);
+}

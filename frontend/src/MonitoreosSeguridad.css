@@ -1,0 +1,123 @@
+/* ===== Layout Vista General v2: rejilla 2×2 + mapa debajo ===== */
+.vg-main-v2 {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.vg-rejilla-monitoreos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .vg-rejilla-monitoreos { grid-template-columns: 1fr; }
+}
+
+/* El mapa ahora ocupa todo el ancho, debajo de la rejilla */
+.vg-right-full { width: 100%; }
+
+/* ===== Bloque de monitoreo (contenedor común) ===== */
+.vg-monitoreo-bloque {
+  display: flex;
+  flex-direction: column;
+  border-left: 3px solid var(--gam-guinda, #891435);
+  border-radius: 0 12px 12px 0;
+}
+.vg-bloque-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* El botón "Ver detalle" se ancla al fondo (alinea los 4 al mismo nivel) */
+.vg-btn-detalle {
+  margin-top: auto;
+  width: 100%;
+  border: 0.5px solid var(--gam-guinda, #891435);
+  background: transparent;
+  color: var(--gam-guinda, #891435);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.vg-btn-detalle:hover {
+  background: var(--gam-guinda, #891435);
+  color: #fff;
+}
+
+/* ===== Listas de datos con cifra alineada a la derecha ===== */
+.vg-lista-titulo {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--gam-ink-soft, #7a746e);
+  font-weight: 600;
+  margin: 10px 0 5px;
+}
+.vg-lista-datos {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+}
+.vg-lista-datos li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  padding: 2px 0;
+  color: var(--gam-ink-soft, #7a746e);
+}
+.vg-lista-nombre { color: var(--gam-ink, #333); }
+.vg-lista-valor { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ===== Monitoreo 1: alto | bajo impacto lado a lado ===== */
+.vg-impacto-row {
+  display: flex;
+  gap: 10px;
+  margin: 8px 0;
+}
+.vg-impacto-col {
+  flex: 1;
+  border: 0.5px solid var(--gam-border, #e5dfd8);
+  border-radius: 8px;
+  padding: 8px;
+}
+.vg-impacto-titulo {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.vg-impacto-titulo.alto { color: #a32d2d; }
+.vg-impacto-titulo.bajo { color: #854f0b; }
+
+/* ===== Monitoreo 3: mini-tendencia ===== */
+.vg-tendencia-titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.vg-tendencia-sub {
+  font-size: 9px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--gam-ink-soft, #9a948e);
+  font-weight: 400;
+}
+.vg-tendencia-svg {
+  display: block;
+  margin-bottom: 10px;
+}
+
+/* ===== Modal placeholder ===== */
+.vg-detalle-construccion {
+  padding: 32px 24px;
+  text-align: center;
+}
+.vg-detalle-construccion p { margin: 0 0 12px; }
