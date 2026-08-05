@@ -9,6 +9,9 @@ import "dotenv/config";
 import eventosRouter from './routes/eventos.js';
 import serviciosUrbanosRouter from "./routes/servicios-urbanos.js";
 import proteccionCivilRouter from "./routes/proteccion-civil.js";
+import authRouter from "./routes/auth.js";
+import pilaresRouter from "./routes/pilares.js";
+
 
 import { pool, SCHEMA } from "./db.js";
 import coloniasRouter from "./routes/colonias.js";
@@ -22,12 +25,15 @@ app.use(helmet());
 app.use(
   cors({
     origin: process.env.CORS_ORIGIN || "http://localhost:5173",
+    credentials: true,
   })
 );
 app.use(express.json());
 app.use(morgan("dev"));
+app.use("/api", authRouter); // --- autenticación ---
 app.use("/api", serviciosUrbanosRouter); 
 app.use("/api", proteccionCivilRouter);
+app.use("/api", pilaresRouter);
 
 // --- Healthcheck: confirma que el servidor y la BD responden ---
 app.get("/api/health", async (req, res) => {

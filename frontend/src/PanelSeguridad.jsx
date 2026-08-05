@@ -1,500 +1,199 @@
-import { useState, useEffect, useRef } from "react";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import { useState, useEffect } from "react";
 import "./PanelSeguridad.css";
-import "./MonitoreoPercepcion.css";
 
-import MonitoreoPercepcion from "./MonitoreoPercepcion";
-import MonitoreoIncidencia from "./MonitoreoIncidencia";
-import MonitoreoGestion from "./MonitoreoGestion";
-import MonitoreoEncuestas from "./MonitoreoEncuestas";
-import "./MonitoreosSeguridad.css";
-import S from "./datos/gam_seguridad.json";
-import SERIES from "./datos/series.json";
-import PERCEPCION from "./datos/percepcion_placeholder.json";
-import GESTION from "./datos/gestion_placeholder.json";
-import ENCUESTAS from "./datos/encuestas_placeholder.json";
-import GAM_CUADRANTES_GJ from "./datos/geo_cuadrantes.json";
-import GAM_CONTORNO from "./datos/geo_contorno.json";
-import GAM_SECTORES_GJ from "./datos/geo_sectores.json";
+/*
+ * PanelSeguridad — Seguridad ciudadana, variante 9c (en tarjetas).
+ *
+ * Consume /api/seguridad?municipio=N (core.seguridad_config). Todo viene de la base:
+ *  - Percepción REAL por subcategoría (core.eventos): menciones, nivel semáforo, 24h.
+ *  - Incidencia oficial (SESNSP): marcada "pendiente" mientras la tabla esté vacía;
+ *    NO se inventan casos — se muestra "—" con la nota de pendiente.
+ *
+ * Estética editorial del rediseño: Fraunces en títulos/tarjetas, guinda como acento,
+ * KPIs con borde de semáforo, chip IA, capa Metodología plegable.
+ */
 
-const { SSC_DATA, VG_HISTORICO } = SERIES;
-const VG = S.vista_general;
+const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
-
-const SECTOR_COLORS = {
-  CUAUTEPEC: "#B1252B", TICOMAN: "#C17817", ARAGON: "#1B3A6B", PRADERA: "#2D7A3E",
-  TEPEYAC: "#6A4C93", QUIROGA: "#0E7C66", CUCHILLA: "#5A5550", LINDAVISTA: "#C8A55B",
-};
-const SECTOR_ID_TO_NAME = {
-  1: "CUAUTEPEC", 2: "TICOMAN", 3: "ARAGON", 4: "PRADERA",
-  5: "TEPEYAC", 6: "QUIROGA", 7: "CUCHILLA", 8: "LINDAVISTA",
-};
-const NIVEL_COLOR = { crisis: "#B1252B", riesgo: "#C17817", preventivo: "#D4A017", normal: "#2D7A3E" };
-
-const TABS = [
-  { key: "general", label: "Vista general" },
-  { key: "subcat", label: "Subcategorías" },
-  { key: "incidencias", label: "Incidencias" },
-  { key: "territorio", label: "Territorio" },
-  { key: "alertas", label: "Alertas" },
-];
-
-const CAPA_INFO = {
-  ciudadana: { label: "Seguridad ciudadana" },
-  redes: { label: "Redes sociales" },
-  medios: { label: "Medios" },
+const NIVEL = {
+  rojo:     { fg: "var(--sem-critico, #b1252b)", txt: "Crítico" },
+  amarillo: { fg: "var(--sem-riesgo, #c17817)",  txt: "En riesgo" },
+  verde:    { fg: "var(--sem-estable, #2d7a3e)", txt: "Estable" },
+  neutral:  { fg: "var(--gam-border-strong, #c8bfb4)", txt: "Sin dato" },
 };
 
-/* Fecha del subheader, con misma lógica de formato es-MX del HTML */
-function fechaSubheader() {
-  const d = new Date();
-  const meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
-    "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-  const dias = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-  const hora = d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: true }).toLowerCase();
-  const diaCap = dias[d.getDay()].charAt(0).toUpperCase() + dias[d.getDay()].slice(1);
-  return `${diaCap}, ${d.getDate()} de ${meses[d.getMonth()]} · corte ${hora}`;
-}
+const TABS = ["Resumen", "Desglose", "Comparativo", "Histórico"];
 
-/* Centroide aproximado de un polígono de sector (para colocar burbujas) */
-function centroideSector(nombreShp) {
-  const f = GAM_SECTORES_GJ.features.find((x) => x.properties.sector === nombreShp);
-  if (!f) return null;
-  const all = [];
-  const collect = (a) => { if (typeof a[0] === "number") { all.push(a); return; } a.forEach(collect); };
-  collect(f.geometry.coordinates);
-  let cx = 0, cy = 0;
-  all.forEach((c) => { cx += c[0]; cy += c[1]; });
-  return [cy / all.length, cx / all.length];
-}
+export default function PanelSeguridad({ municipioId = 1 }) {
+  const [config, setConfig] = useState(null);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(null);
+  const [tab, setTab] = useState("Resumen");
+  const [metodologia, setMetodologia] = useState(false);
 
-export default function PanelSeguridad() {
-  const [tab, setTab] = useState("general");
-  const [sscPeriodo, setSscPeriodo] = useState("dia");
-  const [gestionPeriodo, setGestionPeriodo] = useState("mes");
-  const [encuestasPeriodo, setEncuestasPeriodo] = useState("trimestre");
-  const [percepPeriodo, setPercepPeriodo] = useState("dia");
-  const [capaActiva, setCapaActiva] = useState("ciudadana");
-  const [dropdownValue, setDropdownValue] = useState("");
-  const [modal, setModal] = useState(null); // null | 'ssc' | 'med'
-  const [modalPeriodo, setModalPeriodo] = useState("dia");
-  // Detalle central: cada bloque llama abrirDetalle(monitoreo, capa?).
-  // Hoy abre un modal placeholder; mañana solo se rellena su contenido por 'monitoreo'.
-  const [detalle, setDetalle] = useState(null); // null | { monitoreo, capa }
-  const abrirDetalle = (monitoreo, capa = null) => setDetalle({ monitoreo, capa });
-
-  // Refs de Leaflet (persisten entre renders)
-  const mapEl = useRef(null);
-  const mapRef = useRef(null);
-  const layers = useRef({});
-
-  /* ---- Inicialización del mapa (una sola vez) ---- */
   useEffect(() => {
-    if (mapRef.current || !mapEl.current) return;
+    let vivo = true;
+    setCargando(true);
+    setError(null);
+    fetch(`${API}/api/seguridad?municipio=${municipioId}`, { credentials: "include" })
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then((d) => { if (vivo) { setConfig(d); setCargando(false); } })
+      .catch((e) => { if (vivo) { setError(e.message); setCargando(false); } });
+    return () => { vivo = false; };
+  }, [municipioId]);
 
-    const map = L.map(mapEl.current, { zoomControl: true }).setView([19.4995, -99.1159], 12);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-      attribution: "© OpenStreetMap · CartoDB", subdomains: "abcd", maxZoom: 19,
-    }).addTo(map);
+  if (cargando) return <div className="sg-loader">Cargando seguridad…</div>;
+  if (error) return <div className="sg-error">No se pudieron cargar los datos: {error}</div>;
+  if (!config) return null;
 
-    const contornoLayer = L.geoJSON(GAM_CONTORNO, {
-      style: { color: "#6E0F1E", weight: 3, fillColor: "#6E0F1E", fillOpacity: 0.04 },
-    }).addTo(map);
+  const { municipio, percepcion = [], resumen_percepcion = {}, incidencia = {} } = config;
+  const incidenciaPendiente = !incidencia.disponible;
 
-    const sectoresLayer = L.geoJSON(GAM_SECTORES_GJ, {
-      style: (f) => ({
-        color: SECTOR_COLORS[f.properties.sector] || "#5A5550", weight: 1.5,
-        fillColor: SECTOR_COLORS[f.properties.sector] || "#5A5550", fillOpacity: 0.18,
-      }),
-      onEachFeature: (f, layer) => {
-        layer.bindTooltip(f.properties.sector, { className: "sector-tooltip", direction: "center", sticky: true });
-        layer.on("click", () => {
-          layer.bindPopup(`<div class="gam-popup"><div class="pop-fuente">Sector ${f.properties.sector}</div>` +
-            `<div class="pop-meta">${f.properties.num_cuadrantes} cuadrantes</div></div>`).openPopup();
-        });
-      },
-    }).addTo(map);
+  // KPIs: derivados de la percepción real. Incidencia aparece como pendiente.
+  const kpis = [
+    { v: resumen_percepcion.total_eventos ?? 0, lbl: "Menciones (30d)", sub: "medios + redes", ia: true, accent: "var(--gam-guinda, #9d1c2e)", subFg: "var(--gam-ink-3, #8a7f76)" },
+    { v: resumen_percepcion.con_actividad ?? 0, lbl: "Subcat. con actividad", sub: `de ${percepcion.length}`, accent: "var(--sem-estable, #2d7a3e)", subFg: "var(--gam-ink-3, #8a7f76)" },
+    { v: resumen_percepcion.total_en_alerta ?? 0, lbl: "En alerta", sub: "rojo o naranja", accent: "var(--sem-critico, #b1252b)", subFg: "var(--gam-ink-3, #8a7f76)" },
+    { v: resumen_percepcion.criticos ?? 0, lbl: "Críticos", sub: "nivel rojo", accent: "var(--sem-critico, #b1252b)", subFg: "var(--gam-ink-3, #8a7f76)" },
+    { v: "—", lbl: "Incidencia oficial", sub: "pendiente SESNSP", accent: "var(--gam-border-strong, #c8bfb4)", subFg: "var(--sem-riesgo, #c17817)" },
+  ];
 
-    const cuadrantesLayer = GAM_CUADRANTES_GJ
-      ? L.geoJSON(GAM_CUADRANTES_GJ, {
-          style: (f) => ({ color: "#ffffff", weight: 0.8, fillColor: SECTOR_COLORS[f.properties.sector] || "#5A5550", fillOpacity: 0.38 }),
-          onEachFeature: (f, layer) => {
-            layer.bindTooltip(f.properties.cuadrante_id, { sticky: true, className: "sector-tooltip" });
-            layer.on("click", () => {
-              layer.bindPopup(`<div class="gam-popup"><div class="pop-fuente">Cuadrante ${f.properties.cuadrante_id}</div>` +
-                `<div class="pop-meta">Sector ${f.properties.sector} · Zona ${f.properties.zona}</div></div>`).openPopup();
-            });
-          },
-        })
-      : L.layerGroup();
-
-    layers.current = {
-      contornoLayer, sectoresLayer, cuadrantesLayer,
-      markersLayer: L.layerGroup().addTo(map),
-      dropdownLayer: L.layerGroup().addTo(map),
-    };
-    mapRef.current = map;
-
-    map.fitBounds(contornoLayer.getBounds(), { padding: [10, 10] });
-    renderMapaLeaflet("ciudadana");
-
-    return () => { map.remove(); mapRef.current = null; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  /* ---- Re-render de marcadores al cambiar capa o dropdown ---- */
-  useEffect(() => {
-    if (!mapRef.current) return;
-    if (dropdownValue) renderCapaDropdown(dropdownValue);
-    else renderMapaLeaflet(capaActiva);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [capaActiva, dropdownValue]);
-
-  function limpiarOverlaysDropdown() {
-    const { dropdownLayer, cuadrantesLayer, sectoresLayer } = layers.current;
-    dropdownLayer.clearLayers();
-    if (mapRef.current.hasLayer(cuadrantesLayer)) mapRef.current.removeLayer(cuadrantesLayer);
-    sectoresLayer.eachLayer((l) => l.setStyle({ fillOpacity: 0.18 }));
-  }
-
-  function renderMapaLeaflet(capa) {
-    const { markersLayer, sectoresLayer } = layers.current;
-    markersLayer.clearLayers();
-    limpiarOverlaysDropdown();
-
-    if (capa === "ciudadana") {
-      sectoresLayer.eachLayer((l) => l.setStyle({ fillOpacity: 0.3 }));
-      S.sectores_gam.forEach((s) => {
-        const c = centroideSector(SECTOR_ID_TO_NAME[s.id]);
-        if (!c) return;
-        const color = s.es_critico ? "#B1252B" : s.variacion_pct < -10 ? "#2D7A3E" : "#C17817";
-        const icon = L.divIcon({
-          html: `<div style="background:${color};color:white;border-radius:50%;width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.3)">${s.total_2025}</div>`,
-          className: "sector-bubble", iconSize: [44, 44], iconAnchor: [22, 22],
-        });
-        L.marker(c, { icon }).addTo(markersLayer).bindPopup(
-          `<div class="gam-popup"><div class="pop-fuente">${s.nombre}${s.es_critico ? " · PRIORITARIO" : ""}</div>` +
-          `<div class="pop-texto">${s.descripcion}</div>` +
-          `<div class="pop-meta">Q4 2024: <strong>${s.total_2024}</strong> · Q4 2025: <strong>${s.total_2025}</strong><br>` +
-          `Variación: <strong>${s.variacion_pct >= 0 ? "+" : ""}${s.variacion_pct.toFixed(1)}%</strong></div></div>`
-        );
-      });
-    } else {
-      sectoresLayer.eachLayer((l) => l.setStyle({ fillOpacity: 0.1 }));
-      S.eventos.filter((e) => e.capa === capa && e.lat && e.lng).forEach((e) => {
-        const color = NIVEL_COLOR[e.nivel_alerta] || "#5A5550";
-        const size = e.nivel_alerta === "crisis" ? 9 : e.nivel_alerta === "riesgo" ? 7 : 5;
-        const fecha = new Date(e.fecha).toLocaleDateString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-        let badges = "";
-        if (e.clasificacion_bot === "bot") badges = ' <span style="background:#B1252B;color:white;font-size:9px;padding:1px 5px;border-radius:2px;">BOT</span>';
-        else if (e.score_pauta && e.score_pauta.tiene_pauta) badges = ' <span style="background:#C8A55B;color:white;font-size:9px;padding:1px 5px;border-radius:2px;">PAUTA</span>';
-        L.circleMarker([e.lat, e.lng], { radius: size, color: "white", weight: 2, fillColor: color, fillOpacity: 0.9 })
-          .bindPopup(
-            `<div class="gam-popup"><div class="pop-fuente">${e.fuente_nombre}${badges}</div>` +
-            `<div class="pop-texto">${e.texto}</div>` +
-            `<div class="pop-meta">${e.subcategoria_nombre} · ${e.colonia || "GAM"}<br>` +
-            `${fecha} · Sector ${e.sector_nombre}<br>` +
-            `<span class="pop-nivel ${e.nivel_alerta}">${e.nivel_alerta}</span> ` +
-            `Score: <strong>${e.score_total.toFixed(2)}</strong></div></div>`
-          ).addTo(markersLayer);
-      });
-    }
-  }
-
-  function renderCapaDropdown(value) {
-    const { markersLayer, sectoresLayer, cuadrantesLayer, dropdownLayer } = layers.current;
-    markersLayer.clearLayers();
-    limpiarOverlaysDropdown();
-    const modos = ["sectores", "cuadrantes", "subcat_alta", "hot"];
-    if (!modos.includes(value)) { renderMapaLeaflet("ciudadana"); return; }
-
-    if (value === "sectores") {
-      sectoresLayer.eachLayer((l) => l.setStyle({ fillOpacity: 0.3 }));
-      S.sectores_gam.forEach((s) => {
-        const c = centroideSector(SECTOR_ID_TO_NAME[s.id]);
-        if (!c) return;
-        const color = s.es_critico ? "#B1252B" : s.variacion_pct < -10 ? "#2D7A3E" : "#C17817";
-        const icon = L.divIcon({
-          html: `<div style="background:${color};color:#fff;border-radius:50%;width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)">${s.total_2025}</div>`,
-          className: "sector-bubble", iconSize: [44, 44], iconAnchor: [22, 22],
-        });
-        L.marker(c, { icon }).addTo(dropdownLayer).bindPopup(
-          `<div class="gam-popup"><div class="pop-fuente">${s.nombre}${s.es_critico ? " · PRIORITARIO" : ""}</div>` +
-          `<div class="pop-meta">2024: <strong>${s.total_2024}</strong> · 2025: <strong>${s.total_2025}</strong><br>` +
-          `Variación: <strong>${s.variacion_pct >= 0 ? "+" : ""}${s.variacion_pct.toFixed(1)}%</strong></div></div>`
-        );
-      });
-    } else if (value === "cuadrantes") {
-      sectoresLayer.eachLayer((l) => l.setStyle({ fillOpacity: 0.05 }));
-      cuadrantesLayer.addTo(mapRef.current);
-    } else if (value === "subcat_alta") {
-      sectoresLayer.eachLayer((l) => l.setStyle({ fillOpacity: 0.12 }));
-      let maxTot = 1;
-      const datos = S.sectores_gam.map((s) => {
-        const reps = (S.reportes_operativos[s.nombre] || []).filter((r) => r.impacto === "alto");
-        const tot = reps.reduce((a, r) => a + (r.periodo_2025 || 0), 0);
-        maxTot = Math.max(maxTot, tot);
-        const top = reps.slice().sort((a, b) => b.periodo_2025 - a.periodo_2025).slice(0, 4);
-        return { s, tot, top };
-      });
-      datos.forEach(({ s, tot, top }) => {
-        const c = centroideSector(SECTOR_ID_TO_NAME[s.id]);
-        if (!c) return;
-        const r = 14 + Math.round(24 * Math.sqrt(tot / maxTot));
-        const icon = L.divIcon({
-          html: `<div style="background:#7A1623;color:#fff;border-radius:50%;width:${r * 2}px;height:${r * 2}px;display:flex;align-items:center;justify-content:center;font-weight:700;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)">${tot}</div>`,
-          className: "sector-bubble", iconSize: [r * 2, r * 2], iconAnchor: [r, r],
-        });
-        const lis = top.map((t) => `<div style="display:flex;justify-content:space-between;gap:12px;"><span>${t.subcategoria_nombre}</span><strong>${t.periodo_2025}</strong></div>`).join("");
-        L.marker(c, { icon }).addTo(dropdownLayer).bindPopup(
-          `<div class="gam-popup"><div class="pop-fuente">${s.nombre} · alto impacto</div>` +
-          `<div class="pop-meta"><strong>${tot}</strong> casos de alto impacto (2025)<br>${lis}</div></div>`
-        );
-      });
-    } else if (value === "hot") {
-      sectoresLayer.eachLayer((l) => l.setStyle({ fillOpacity: 0.08 }));
-      S.eventos.filter((e) => typeof e.sentimiento === "number" && e.sentimiento < 0 && e.lat && e.lng).forEach((e) => {
-        const inten = Math.min(1, Math.abs(e.sentimiento));
-        const radius = 5 + Math.round(8 * inten);
-        const color = e.sentimiento <= -0.6 ? "#7A1623" : e.sentimiento <= -0.3 ? "#B1252B" : "#C17817";
-        let badges = "";
-        if (e.clasificacion_bot === "bot") badges = ' <span style="background:#B1252B;color:#fff;font-size:9px;padding:1px 5px;border-radius:2px;">BOT</span>';
-        else if (e.score_pauta && e.score_pauta.tiene_pauta) badges = ' <span style="background:#C8A55B;color:#fff;font-size:9px;padding:1px 5px;border-radius:2px;">PAUTA</span>';
-        L.circleMarker([e.lat, e.lng], { radius, color: "#fff", weight: 1.5, fillColor: color, fillOpacity: 0.9 })
-          .addTo(dropdownLayer)
-          .bindPopup(
-            `<div class="gam-popup"><div class="pop-fuente">${e.fuente_nombre}${badges}</div>` +
-            `<div class="pop-texto">${e.texto}</div>` +
-            `<div class="pop-meta">${e.subcategoria_nombre} · ${e.colonia || "GAM"}<br>` +
-            `Sentimiento: <strong>${e.sentimiento.toFixed(2)}</strong> · Sector ${e.sector_nombre || ""}</div></div>`
-          );
-      });
-    }
-  }
-
-  function seleccionarCapa(capa) {
-    setDropdownValue("");
-    setCapaActiva(capa);
-  }
-
-  /* ================= RENDER ================= */
-  const ssc = SSC_DATA[sscPeriodo];
+  const conActividad = percepcion.filter((p) => p.eventos > 0);
+  const alertas = percepcion.filter((p) => p.en_alerta > 0);
 
   return (
-    <div className="panel-seguridad">
-      {/* Barra propia */}
-      <div className="vg-breadcrumb">Datos abiertos / Temas / Seguridad</div>
-      <div className="vg-header-row">
-        <h1 className="vg-title">SEGURIDAD</h1>
-        <div className="vg-actions">
-          <button className="vg-btn">Generar ficha</button>
-          <button className="vg-btn">Exportar</button>
-          <div className="vg-usuario"><div className="vg-usuario-dot"></div>USUARIO</div>
-          <div className="vg-logo-fg">FUERZA<br /><span className="vg-logo-fg-text">GAM</span></div>
+    <div className="sg-panel">
+      {/* ===== Encabezado ===== */}
+      <div className="sg-head">
+        <div className="sg-head-info">
+          <div className="sg-eyebrow">
+            MONITOREO ESTRATÉGICO<span className="sg-eyebrow-sep"> / </span><span className="sg-eyebrow-2">SEGURIDAD</span>
+          </div>
+          <h1 className="sg-titulo">Seguridad ciudadana</h1>
+          <p className="sg-sub">Reportes ciudadanos y percepción por subcategoría. {municipio?.nombre}.</p>
+        </div>
+        <div className="sg-head-acciones">
+          <button className="sg-accion" onClick={() => setMetodologia((v) => !v)}>Metodología</button>
+          <button className="sg-accion">Exportar datos</button>
+          <button className="sg-accion sg-accion-primaria">Generar informe</button>
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="vg-tabs">
-        {TABS.map((t) => (
-          <button key={t.key} className={"vg-tab" + (tab === t.key ? " active" : "")} onClick={() => setTab(t.key)}>
-            {t.label}
-          </button>
-        ))}
-        <div className="vg-search"></div>
-      </div>
-
-      {/* Subheader */}
-      <div className="vg-subheader">
-        <div className="vg-subheader-text">{fechaSubheader()}</div>
-        <div className="vg-en-vivo">DATOS EN VIVO</div>
-      </div>
-
-      {tab !== "general" ? (
-        <div className="vg-pendiente">
-          <p>La vista «{TABS.find((t) => t.key === tab)?.label}» está pendiente de construir en la próxima iteración.</p>
-          <button className="vg-btn" onClick={() => setTab("general")}>← Volver a Vista general</button>
-        </div>
-      ) : (
-        <div className="vg-main-v2">
-          {/* ===== REJILLA 2×2 DE LOS 4 MONITOREOS ===== */}
-          <div className="vg-rejilla-monitoreos">
-            <MonitoreoIncidencia
-              ssc={ssc}
-              periodo={sscPeriodo}
-              setPeriodo={setSscPeriodo}
-              onDetalle={abrirDetalle}
-            />
-            <MonitoreoGestion
-              datos={GESTION}
-              periodo={gestionPeriodo}
-              setPeriodo={setGestionPeriodo}
-              onDetalle={abrirDetalle}
-            />
-            <MonitoreoEncuestas
-              datos={ENCUESTAS}
-              periodo={encuestasPeriodo}
-              setPeriodo={setEncuestasPeriodo}
-              onDetalle={abrirDetalle}
-            />
-            <MonitoreoPercepcion
-              datos={PERCEPCION[percepPeriodo]}
-              periodo={percepPeriodo}
-              setPeriodo={setPercepPeriodo}
-              onDetalle={(capa) => abrirDetalle("percepcion", capa)}
-            />
-          </div>
-
-          {/* ===== MAPA TERRITORIAL (transversal, debajo) ===== */}
-          <div className="vg-right vg-right-full">
-            <div className="vg-capas-row">
-              {[
-                { capa: "ciudadana", label: "Seguridad ciudadana", num: VG.total_2025, detail: "Capa operativa SSC" },
-                { capa: "redes", label: "Redes sociales", num: S.resumen_redes.total, detail: "Cuentas X, FB, influencers" },
-                { capa: "medios", label: "Medios", num: S.resumen_medios.total, detail: "Directorio curado" },
-              ].map((c) => (
-                <button key={c.capa} className={"vg-capa-btn" + (!dropdownValue && capaActiva === c.capa ? " active" : "")} onClick={() => seleccionarCapa(c.capa)}>
-                  {c.label}
-                  <span className="capa-num">{typeof c.num === "number" ? c.num.toLocaleString("es-MX") : c.num}</span>
-                  <span className="vg-capa-detail">{c.detail}</span>
-                  <span className="vg-detalle-btn" role="link" title={`Detalle de ${c.label} (pendiente)`} style={{ cursor: "pointer" }}
-                    onClick={(ev) => { ev.stopPropagation(); }}>Ver detalle →</span>
-                </button>
-              ))}
-            </div>
-
-            <div className="vg-mapa-wrap">
-              <div id="vg-leaflet-map" ref={mapEl}></div>
-            </div>
-
-            <select className="vg-dropdown" value={dropdownValue} onChange={(e) => setDropdownValue(e.target.value)}>
-              <option value="">SELECCIONA UNA OPCIÓN DE CAPAS</option>
-              <option value="sectores">Sectores SSC (8)</option>
-              <option value="cuadrantes">Cuadrantes (98)</option>
-              <option value="subcat_alta">Subcategorías de alto impacto</option>
-              <option value="hot">Hotspots por sentimiento negativo</option>
-            </select>
-            <div style={{ fontSize: 11, color: "#9a948e", textAlign: "right", marginTop: 4 }}>Mapa · capas v2 · build 05-jun-2026</div>
-          </div>
+      {metodologia && (
+        <div className="sg-metodologia">
+          <b>Metodología ·</b> cada variable se clasifica en rojo, ámbar o verde según su nivel de atención;
+          el panel presenta información, no sugiere decisiones. La incidencia oficial (SESNSP) se integrará
+          cuando se carguen los datos; hoy se muestra la percepción ciudadana real.
         </div>
       )}
 
-      {/* ===== MODAL DETALLE (histórico, legado) ===== */}
-      {modal && <ModalDetalle tipo={modal} periodo={modalPeriodo} setPeriodo={setModalPeriodo} onClose={() => setModal(null)} />}
+      {/* ===== KPIs ===== */}
+      <div className="sg-kpis">
+        {kpis.map((k, i) => (
+          <div key={i} className="sg-kpi" style={{ borderLeftColor: k.accent }}>
+            <span className="sg-kpi-v">{k.v}</span>
+            <div className="sg-kpi-lbl">
+              {k.lbl}
+              {k.ia && <span className="sg-ia">IA</span>}
+            </div>
+            <div className="sg-kpi-sub" style={{ color: k.subFg }}>{k.sub}</div>
+          </div>
+        ))}
+      </div>
 
-      {/* ===== MODAL DETALLE CENTRAL (placeholder por monitoreo) ===== */}
-      {detalle && <ModalPlaceholder detalle={detalle} onClose={() => setDetalle(null)} />}
+      {/* ===== Pestañas ===== */}
+      <div className="sg-tabs">
+        {TABS.map((t) => (
+          <button
+            key={t}
+            className={"sg-tab" + (tab === t ? " activo" : "")}
+            onClick={() => setTab(t)}
+          >
+            {t}
+          </button>
+        ))}
+        <span className="sg-envivo"><span className="sg-envivo-dot" />EN VIVO</span>
+      </div>
+
+      {/* ===== Contenido según pestaña ===== */}
+      {tab === "Resumen" && (
+        <>
+          <SeccionSubcategorias titulo="Desglose por subcategoría" filas={conActividad.length ? conActividad : percepcion.slice(0, 6)} incidenciaPendiente={incidenciaPendiente} />
+          <SeccionAlertas alertas={alertas} />
+        </>
+      )}
+
+      {tab === "Desglose" && (
+        <SeccionSubcategorias titulo="Todas las subcategorías" filas={percepcion} incidenciaPendiente={incidenciaPendiente} />
+      )}
+
+      {(tab === "Comparativo" || tab === "Histórico") && (
+        <div className="sg-pendiente">
+          <div className="sg-pendiente-titulo">{tab} · pendiente de datos</div>
+          <p>
+            Esta vista requiere la serie de incidencia oficial (SESNSP), que aún no se ha cargado
+            en <code>core.incidencia_oficial</code>. La estructura ya está lista; en cuanto haya
+            datos, {tab.toLowerCase()} se activa automáticamente.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
 
-/* ===== Modal placeholder de detalle por monitoreo =====
-   Recibe { monitoreo, capa }. Hoy muestra "en construcción".
-   Mañana: rellenar el contenido por 'monitoreo' (un case por bloque),
-   sin tocar los bloques ni los botones. */
-const DETALLE_TITULOS = {
-  incidencia: "Incidencia delictiva",
-  gestion: "Gestión gubernamental",
-  encuestas: "Percepción por encuestas",
-  percepcion: "Percepción mediática y digital",
-};
-function ModalPlaceholder({ detalle, onClose }) {
-  const { monitoreo, capa } = detalle;
-  const titulo = DETALLE_TITULOS[monitoreo] || monitoreo;
-  const sub = capa ? (capa === "redes" ? "Redes sociales" : "Medios") : null;
+function SeccionSubcategorias({ titulo, filas, incidenciaPendiente }) {
   return (
-    <div className="vg-modal" style={{ display: "flex" }}>
-      <div className="vg-modal-backdrop" onClick={onClose}></div>
-      <div className="vg-modal-content">
-        <div className="vg-modal-header">
-          <div>
-            <div className="vg-modal-label">Detalle{sub ? " · " + sub : ""}</div>
-            <h2>{titulo}</h2>
-          </div>
-          <button className="vg-modal-close" onClick={onClose}>×</button>
-        </div>
-        <div className="vg-modal-body">
-          <div className="vg-detalle-construccion">
-            <p>La vista de detalle de <strong>{titulo}</strong>{sub ? <> (<strong>{sub}</strong>)</> : null} está pendiente de construir.</p>
-            <p style={{ color: "var(--gam-ink-soft)", fontSize: 13 }}>Aquí irá el desglose completo, series históricas y tablas de este monitoreo.</p>
-            <button className="vg-btn" onClick={onClose}>Cerrar</button>
-          </div>
-        </div>
+    <div className="sg-seccion">
+      <div className="sg-seccion-label">{titulo.toUpperCase()}</div>
+      <div className="sg-grid">
+        {filas.map((f) => {
+          const niv = NIVEL[f.nivel] || NIVEL.neutral;
+          return (
+            <div key={f.subcategoria_id} className="sg-card">
+              <div className="sg-card-top">
+                <span className="sg-card-nombre">{f.nombre}</span>
+                <span className="sg-card-nivel" style={{ color: niv.fg }}>
+                  <span className="sg-card-dot" style={{ background: niv.fg }} />{niv.txt}
+                </span>
+              </div>
+              <div className="sg-card-cifra">
+                {/* Casos = incidencia oficial: pendiente. Se muestra menciones como cifra real. */}
+                <span className="sg-card-num">{f.menciones}</span>
+                <span className="sg-card-unidad">menciones</span>
+                {f.h24 > 0 && <span className="sg-card-h24">+{f.h24} · 24h</span>}
+              </div>
+              <div className="sg-card-pie">
+                <span className="sg-card-incidencia">
+                  {incidenciaPendiente ? "incidencia: — pendiente SESNSP" : `incidencia: ${f.incidencia ?? "—"}`}
+                </span>
+                {f.en_alerta > 0 && <span className="sg-card-alerta">{f.en_alerta} en alerta</span>}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
 }
 
-/* ===== Modal de detalle histórico (gráfico + tabla) ===== */
-function ModalDetalle({ tipo, periodo, setPeriodo, onClose }) {
-  const n = periodo === "dia" ? 1 : periodo === "semana" ? 7 : 30;
-  const datos = VG_HISTORICO.slice(-n);
-  const campoY = tipo === "ssc" ? "casos_op" : "publicaciones_med";
-  const colorBarra = tipo === "ssc" ? "#9D1C2E" : "#1B3A6B";
-  const tituloGrafico = tipo === "ssc" ? "Total de casos" : "Publicaciones mediáticas";
-  const maxVal = Math.max(...datos.map((d) => d[campoY]), 1);
-  const svgH = 200, svgW = Math.max(640, datos.length * 22);
-  const paso = (svgW - 50) / Math.max(datos.length, 1);
-
+function SeccionAlertas({ alertas }) {
   return (
-    <div className={"vg-modal" + (tipo === "med" ? " vg-modal-mediatico" : "")} style={{ display: "flex" }}>
-      <div className="vg-modal-backdrop" onClick={onClose}></div>
-      <div className="vg-modal-content">
-        <div className="vg-modal-header">
-          <div>
-            <div className="vg-modal-label">{tipo === "ssc" ? "Capa operativa · SSC / Fuerza GAM" : "Capa percepción · Medios + Redes"}</div>
-            <h2>{tipo === "ssc" ? "Detalle Seguridad Ciudadana" : "Detalle Resumen Mediático"}</h2>
-          </div>
-          <button className="vg-modal-close" onClick={onClose}>×</button>
-        </div>
-        <div className="vg-modal-body">
-          <div className="vg-modal-tabs">
-            {[["dia", "Día"], ["semana", "Semana (7d)"], ["mes", "Mes (30d)"]].map(([p, lbl]) => (
-              <button key={p} className={"vg-modal-tab" + (periodo === p ? " active" : "")} onClick={() => setPeriodo(p)}>{lbl}</button>
-            ))}
-          </div>
-          <div className="vg-grafico-hist">
-            <svg viewBox={`0 0 ${svgW} ${svgH}`} width="100%" preserveAspectRatio="xMinYMid meet" style={{ height: 200 }}>
-              <line x1="30" y1={svgH - 30} x2={svgW - 10} y2={svgH - 30} stroke="#E5DFD8" strokeWidth="1" />
-              {datos.map((d, i) => {
-                const x = 30 + i * paso;
-                const w = Math.max(8, paso - 4);
-                const h = (d[campoY] / maxVal) * (svgH - 60);
-                const y = svgH - 30 - h;
-                const mostrarLabel = n <= 7 || i % Math.max(1, Math.ceil(n / 10)) === 0;
-                return (
-                  <g key={i}>
-                    <rect x={x} y={y} width={w} height={h} fill={colorBarra} rx="2" />
-                    {mostrarLabel && <text x={x + w / 2} y={svgH - 12} textAnchor="middle" fontSize="9" fill="#5A5550" fontFamily="monospace">{d.dia}</text>}
-                  </g>
-                );
-              })}
-              <g transform="translate(30, 10)">
-                <rect width="10" height="10" fill={colorBarra} /><text x="14" y="9" fontSize="10" fill="#5A5550">{tituloGrafico}</text>
-              </g>
-            </svg>
-          </div>
-          <div>
-            <table className="modal-historico-tabla">
-              <thead>
-                {tipo === "ssc" ? (
-                  <tr><th>Día</th><th className="num">Casos</th><th className="num">Publicaciones</th><th className="num">Sent. neg</th></tr>
-                ) : (
-                  <tr><th>Día</th><th className="num">Publicaciones</th><th className="num">Casos op</th><th className="num">Sent. neg</th><th className="num">% Atención</th></tr>
-                )}
-              </thead>
-              <tbody>
-                {[...datos].reverse().map((d, i) => tipo === "ssc" ? (
-                  <tr key={i}><td>{d.dia}</td><td className="num"><strong>{d.casos_op}</strong></td><td className="num">{d.publicaciones_med}</td><td className="num">{d.sentimiento_negativo_pct}%</td></tr>
-                ) : (
-                  <tr key={i}><td>{d.dia}</td><td className="num"><strong>{d.publicaciones_med}</strong></td><td className="num">{d.casos_op}</td><td className="num">{d.sentimiento_negativo_pct}%</td><td className="num">{d.atencion_mediatica_pct}%</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+    <div className="sg-seccion">
+      <div className="sg-seccion-head">
+        <div className="sg-seccion-label">ALERTAS PRIORITARIAS</div>
       </div>
+      {alertas.length === 0 ? (
+        <div className="sg-sin-alertas">Sin subcategorías en alerta (rojo o naranja) en los últimos 30 días.</div>
+      ) : (
+        <div className="sg-grid">
+          {alertas.map((a) => (
+            <div key={a.subcategoria_id} className="sg-alerta-card">
+              <div className="sg-alerta-nombre">{a.nombre}</div>
+              <div className="sg-alerta-meta">{a.en_alerta} evento(s) en alerta · {a.menciones} menciones</div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

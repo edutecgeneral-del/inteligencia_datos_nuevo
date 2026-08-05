@@ -1,0 +1,156 @@
+/* ===== Login — pantalla de acceso del rediseño =====
+   Bloque (marca + formulario) CENTRADO sobre la textura guinda de fondo,
+   como el prototipo. Usa tokens de identidad.css v2. */
+
+.login-root {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #fff;
+  font-family: var(--font-login, 'Poppins', system-ui, sans-serif);
+}
+
+/* Textura guinda de fondo, cubre toda la pantalla. */
+.login-textura {
+  position: absolute;
+  inset: 0;
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  z-index: 0;
+}
+
+/* Tarjeta central con marca + formulario, sobre panel claro semitransparente. */
+.login-panel {
+  position: relative;
+  z-index: 1;
+  width: min(460px, calc(100% - 40px));
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(2px);
+  border: 1px solid var(--gam-border, #e5dfd8);
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  padding: clamp(32px, 5vw, 48px);
+  box-sizing: border-box;
+}
+
+.login-marca {
+  width: clamp(220px, 70%, 320px);
+  height: auto;
+  display: block;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+/* Campo tipo píldora con botón circular a la derecha. */
+.login-campo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 58px;
+  border: 1px solid var(--gam-ink, #1a1614);
+  border-radius: 20px;
+  background: #fff;
+  overflow: hidden;
+}
+.login-campo input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0 18px 0 22px;
+  font-family: var(--font-login, 'Poppins', sans-serif);
+  font-size: 18px;
+  font-weight: 400;
+  color: #000;
+}
+.login-campo input::placeholder { color: var(--gam-ink-mute, #b7ada2); }
+
+.login-campo-icono {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: var(--gam-guinda-login, #a32135);
+  border: 1px solid var(--gam-ink, #1a1614);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: -1px;
+}
+
+.login-error {
+  font-family: var(--font-body, 'Inter', sans-serif);
+  font-size: 13px;
+  color: var(--sem-critico, #b1252b);
+  background: var(--sem-critico-bg, #f9e5e6);
+  border-radius: 8px;
+  padding: 10px 14px;
+  text-align: center;
+}
+
+.login-botones {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.login-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 6px 0 24px;
+  border: none;
+  border-radius: 28px;
+  background: var(--gam-guinda-login, #a32135);
+  color: #fff;
+  font-family: var(--font-login, 'Poppins', sans-serif);
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.login-btn:hover:not(:disabled) { background: var(--gam-guinda-login-dark, #7e1626); }
+.login-btn:disabled { opacity: 0.7; cursor: default; }
+.login-btn span:first-child { flex: 1; text-align: left; }
+
+.login-btn-icono {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #fff;
+  color: #111;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.login-btn-icono svg { width: 20px; height: 20px; }
+
+/* "registrarme" secundario (sin conectar). */
+.login-btn-registro {
+  background: var(--gam-ink-3, #8a7f76);
+}
+.login-btn-registro:hover:not(:disabled) { background: var(--gam-ink, #453e3a); }
+
+@media (max-width: 520px) {
+  .login-botones { flex-direction: column; }
+}
