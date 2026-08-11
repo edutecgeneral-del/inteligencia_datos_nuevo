@@ -1,42 +1,48 @@
 // App.jsx — Shell del rediseño GAM (sin sidebar).
 //
-// Orquesta dos cosas: la SESIÓN (login propio, cookie httpOnly) y la NAVEGACIÓN
-// por estado (no hay react-router). El flujo es:
+// Orquesta la SESIÓN (login propio, cookie httpOnly) y la NAVEGACIÓN por estado
+// (sin react-router). Tras autenticar, RUTEA POR TIPO DE USUARIO (usuario.sistema):
 //
-//   cargar → verifica /api/auth/me
-//     sin sesión  → <Login>
-//     con sesión  → <Home> (tarjetas de pilares desde core.pilares)
-//                     ↳ clic en pilar implementado → su tablero
+//   'gestion'  → <Home> (pilares de core.pilares) → tablero del pilar
+//   'campanas' → <HomeCampanas> (módulos de core.modulos_electorales) → panel del módulo
 //
-// Los pilares y su estado (navegable o no) vienen de la base vía /api/pilares:
-// agregar un pilar nuevo no requiere tocar este archivo.
+// Todo dinámico desde la base: pilares, módulos y su estado navegable vienen de
+// endpoints; agregar uno no requiere tocar este archivo.
 import { useState, useEffect } from "react";
 import Login from "./Login";
 import Home from "./Home";
+import HomeCampanas from "./HomeCampanas";
 import PanelSeguridad from "./PanelSeguridad";
 import PanelProteccionCivil from "./PanelProteccionCivil";
 import PanelServiciosUrbanos from "./PanelServiciosUrbanos";
 import "./identidad.css";
+import PanelDiagnostico from "./PanelDiagnostico";
+import PanelEstrategia from "./PanelEstrategia";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
-// Mapea la clave del pilar (de la base) a su componente de tablero.
-// Cuando un pilar nuevo tenga tablero, se agrega aquí su clave -> componente.
+// GESTIÓN: mapea la clave del pilar a su tablero.
 const TABLEROS = {
-  seguridad:        PanelSeguridad,
-  proteccion_civil: PanelProteccionCivil,
+  seguridad:         PanelSeguridad,
+  proteccion_civil:  PanelProteccionCivil,
   servicios_urbanos: PanelServiciosUrbanos,
+};
+
+// CAMPAÑAS: mapea la clave del módulo a su panel.
+// Se agrega aquí cada módulo del tablero electoral conforme se construye.
+const PANELES_CAMPANAS = {
+  diagnostico: PanelDiagnostico,
+  estrategia:  PanelEstrategia,
 };
 
 export default function App() {
   const [usuario, setUsuario] = useState(null);
   const [verificando, setVerificando] = useState(true);
 
-  // Navegación: qué se está viendo. 'home' o la clave de un pilar.
+  // Navegación por estado. 'home' o la clave de un pilar/módulo.
   const [vista, setVista] = useState("home");
-  const [pilarActivo, setPilarActivo] = useState(null); // objeto pilar completo
+  const [activo, setActivo] = useState(null); // pilar o módulo completo
 
-  // Al cargar, ¿hay sesión válida? (la cookie viaja sola con credentials:include)
   useEffect(() => {
     fetch(`${API}/api/auth/me`, { credentials: "include" })
       .then((r) => r.json())
@@ -51,19 +57,19 @@ export default function App() {
     } catch { /* aunque falle la red, limpiamos el estado local */ }
     setUsuario(null);
     setVista("home");
-    setPilarActivo(null);
+    setActivo(null);
   }
 
-  function abrirPilar(pilar) {
-    // Solo navegan los pilares con tablero implementado.
-    if (!pilar?.navegable) return;
-    setPilarActivo(pilar);
-    setVista(pilar.clave);
+  function abrir(item) {
+    // Solo navegan los que tienen panel/tablero implementado (navegable).
+    if (!item?.navegable) return;
+    setActivo(item);
+    setVista(item.clave);
   }
 
   function irHome() {
     setVista("home");
-    setPilarActivo(null);
+    setActivo(null);
   }
 
   // ---- render ----
@@ -76,39 +82,49 @@ export default function App() {
     return <Login onLogin={setUsuario} />;
   }
 
+  const esCampanas = usuario.sistema === "campanas";
+
+  // Home según el sistema del usuario.
   if (vista === "home") {
-    return <Home usuario={usuario} onAbrirPilar={abrirPilar} onCerrarSesion={cerrarSesion} />;
+    return esCampanas
+      ? <HomeCampanas usuario={usuario} onAbrirModulo={abrir} onCerrarSesion={cerrarSesion} />
+      : <Home usuario={usuario} onAbrirPilar={abrir} onCerrarSesion={cerrarSesion} />;
   }
 
-  // Vista de tablero: resuelve el componente por la clave del pilar activo.
-  const Tablero = pilarActivo ? TABLEROS[pilarActivo.clave] : null;
+  // Vista de detalle: resuelve el componente por la clave, según el sistema.
+  const Detalle = activo
+    ? (esCampanas ? PANELES_CAMPANAS[activo.clave] : TABLEROS[activo.clave])
+    : null;
+
+  const etiquetaVacia = esCampanas
+    ? "Este módulo aún no tiene panel disponible."
+    : "Este pilar aún no tiene tablero disponible.";
 
   return (
     <div className="app-tablero">
       <TableroHeader
-        pilar={pilarActivo}
+        item={activo}
         usuario={usuario}
         onInicio={irHome}
         onCerrarSesion={cerrarSesion}
       />
       <div className="app-tablero-cuerpo">
-        {Tablero
-          ? <Tablero municipioId={usuario.municipio_id} />
-          : <div className="app-vacio">Este pilar aún no tiene tablero disponible.</div>}
+        {Detalle
+          ? <Detalle municipioId={usuario.municipio_id} usuario={usuario} />
+          : <div className="app-vacio">{etiquetaVacia}</div>}
       </div>
     </div>
   );
 }
 
 // Barra superior del tablero: migas de pan + usuario + cerrar sesión.
-// Reemplaza al sidebar del shell anterior.
-function TableroHeader({ pilar, usuario, onInicio, onCerrarSesion }) {
+function TableroHeader({ item, usuario, onInicio, onCerrarSesion }) {
   return (
     <header className="app-topbar">
       <nav className="app-migas">
         <button className="app-miga-link" onClick={onInicio}>INICIO</button>
         <span className="app-miga-sep">/</span>
-        <span className="app-miga-actual">{(pilar?.nombre || "").toUpperCase()}</span>
+        <span className="app-miga-actual">{(item?.nombre || "").toUpperCase()}</span>
       </nav>
       <div className="app-topbar-derecha">
         <span className="app-usuario">{usuario?.nombre || usuario?.usuario}</span>

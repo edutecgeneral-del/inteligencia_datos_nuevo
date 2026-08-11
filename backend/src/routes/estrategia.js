@@ -1,0 +1,128 @@
+// routes/estrategia.js
+// Módulo Estrategia (eje 2 del Tablero Electoral).
+// Capa 1: lectura del lienzo. Capa 2: guardar tarjeta + historial de versiones.
+import { Router } from "express";
+import { pool, SCHEMA } from "../db.js";
+import { requiereAuth, requiereRol } from "../middleware/auth.js";
+
+const router = Router();
+
+// GET /api/estrategia?municipio=1  → lienzo completo (lectura, requiere sesión)
+router.get("/estrategia", requiereAuth, async (req, res) => {
+  const municipioId = parseInt(req.query.municipio, 10) || req.usuario?.municipio_id || 1;
+  try {
+    const r = await pool.query(`SELECT ${SCHEMA}.estrategia_config($1) AS config`, [municipioId]);
+    if (!r.rows.length || !r.rows[0].config) {
+      return res.status(404).json({ ok: false, error: "Municipio sin configuración" });
+    }
+    res.json(r.rows[0].config);
+  } catch (err) {
+    console.error("✗ GET /api/estrategia:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// PUT /api/estrategia/:clave  → guardar contenido de una tarjeta (solo admin)
+// body: { contenido: {...}, municipio?: N }
+// Guarda y registra versión en una operación (core.estrategia_guardar).
+router.put("/estrategia/:clave", requiereAuth, requiereRol("admin"), async (req, res) => {
+  const clave = req.params.clave;
+  const municipioId = parseInt(req.body?.municipio, 10) || req.usuario?.municipio_id || 1;
+  const contenido = req.body?.contenido;
+
+  if (contenido == null || typeof contenido !== "object" || Array.isArray(contenido)) {
+    return res.status(400).json({ ok: false, error: "contenido debe ser un objeto" });
+  }
+
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.estrategia_guardar($1, $2, $3::jsonb, $4) AS resultado`,
+      [municipioId, clave, JSON.stringify(contenido), req.usuario?.id ?? null]
+    );
+    const resultado = r.rows[0]?.resultado;
+    if (!resultado?.ok) {
+      return res.status(400).json(resultado || { ok: false, error: "No se pudo guardar" });
+    }
+    res.json(resultado);
+  } catch (err) {
+    console.error("✗ PUT /api/estrategia:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// GET /api/estrategia/:clave/versiones?municipio=1  → historial (solo admin)
+router.get("/estrategia/:clave/versiones", requiereAuth, requiereRol("admin"), async (req, res) => {
+  const clave = req.params.clave;
+  const municipioId = parseInt(req.query.municipio, 10) || req.usuario?.municipio_id || 1;
+  try {
+    const r = await pool.query(
+      `SELECT v.id, v.contenido, v.creado_en,
+              u.nombre AS autor_nombre, u.usuario AS autor_usuario
+       FROM ${SCHEMA}.estrategia_versiones v
+       JOIN ${SCHEMA}.estrategia_tarjetas t ON t.id = v.tarjeta_id
+       LEFT JOIN ${SCHEMA}.usuarios u ON u.id = v.autor_id
+       WHERE t.municipio_id = $1 AND t.clave = $2
+       ORDER BY v.creado_en DESC
+       LIMIT 50`,
+      [municipioId, clave]
+    );
+    res.json({ ok: true, versiones: r.rows });
+  } catch (err) {
+    console.error("✗ GET /api/estrategia/versiones:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ─────────────── mapa conceptual (Estrategia General) ───────────────
+
+// GET /api/estrategia-mapa?municipio=1  → nodos, aristas y evidencias (lectura)
+router.get("/estrategia-mapa", requiereAuth, async (req, res) => {
+  const municipioId = parseInt(req.query.municipio, 10) || req.usuario?.municipio_id || 1;
+  try {
+    const r = await pool.query(`SELECT ${SCHEMA}.estrategia_mapa_config($1) AS mapa`, [municipioId]);
+    res.json(r.rows[0]?.mapa || { nodos: [], aristas: [] });
+  } catch (err) {
+    console.error("✗ GET /api/estrategia-mapa:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// PUT /api/estrategia-mapa/posicion  → guardar posición de un nodo (solo admin)
+// body: { clave, x, y, municipio? }
+router.put("/estrategia-mapa/posicion", requiereAuth, requiereRol("admin"), async (req, res) => {
+  const { clave, x, y } = req.body || {};
+  const municipioId = parseInt(req.body?.municipio, 10) || req.usuario?.municipio_id || 1;
+  if (!clave || typeof x !== "number" || typeof y !== "number") {
+    return res.status(400).json({ ok: false, error: "clave, x, y son obligatorios (x/y numéricos)" });
+  }
+  try {
+    // Al mover, deja de ser posición semilla (ya es decisión del equipo).
+    await pool.query(
+      `INSERT INTO ${SCHEMA}.estrategia_nodos_pos (municipio_id, clave, x, y, es_semilla, actualizado_en)
+       VALUES ($1, $2, $3, $4, false, now())
+       ON CONFLICT (municipio_id, clave) DO UPDATE
+         SET x = EXCLUDED.x, y = EXCLUDED.y, es_semilla = false, actualizado_en = now()`,
+      [municipioId, clave, x, y]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("✗ PUT /api/estrategia-mapa/posicion:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ─────────────── mapa coroplético de Relato Territorial ───────────────
+
+// GET /api/estrategia/relato-mapa?municipio=1  → GeoJSON de secciones con tipo de votante
+router.get("/estrategia/relato-mapa", requiereAuth, async (req, res) => {
+  const municipioId = parseInt(req.query.municipio, 10) || req.usuario?.municipio_id || 1;
+  try {
+    const r = await pool.query(`SELECT ${SCHEMA}.estrategia_relato_mapa($1) AS mapa`, [municipioId]);
+    res.json(r.rows[0]?.mapa || { type: "FeatureCollection", features: [] });
+  } catch (err) {
+    console.error("✗ GET /api/estrategia/relato-mapa:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+export default router;

@@ -1,0 +1,2554 @@
+{
+  "fuente": "INE — SIGE — Base Geográfica Digital (Shapefile)",
+  "marco_corte": "BGD_15_diciembre_2025",
+  "paquete": "09 CIUDAD DE MEXICO.7z",
+  "inspeccionado_utc": "2026-08-08T00:45:33.593754+00:00",
+  "shapefiles": [
+    {
+      "archivo_shp": "ADOQUIN.shp",
+      "registros": 1711,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Polygon"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 3,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "float64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "CONTROL": "1.0",
+        "Geometry1_": "1=X=PgBa"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/ADOQUIN.shp"
+    },
+    {
+      "archivo_shp": "AEROPUERTO.shp",
+      "registros": 1,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 6,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "TIPO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "DE LA CD DE MEXICO BENITO JUAREZ",
+        "TIPO": "1",
+        "CONTROL": "1",
+        "Geometry1_": "1=X=PH4G<r;>",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/AEROPUERTO.shp"
+    },
+    {
+      "archivo_shp": "AUTOPISTA.shp",
+      "registros": 15,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "LineString"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 6,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONDICION",
+          "tipo": "int32"
+        },
+        {
+          "campo": "VELOCIDAD_",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "MEXICO - PUEBLA",
+        "CONDICION": "2",
+        "VELOCIDAD_": "80",
+        "CONTROL": "2",
+        "Geometry1_": "1=X=Pf"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/AUTOPISTA.shp"
+    },
+    {
+      "archivo_shp": "BRECHA.shp",
+      "registros": 12,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "LineString"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 6,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONDICION",
+          "tipo": "int32"
+        },
+        {
+          "campo": "VELOCIDAD_",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "S/N",
+        "CONDICION": "3",
+        "VELOCIDAD_": "5",
+        "CONTROL": "4",
+        "Geometry1_": "1=X=oZ.>"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/BRECHA.shp"
+    },
+    {
+      "archivo_shp": "CABECERA_MUNICIPAL.shp",
+      "error": "'DataFrame' object has no attribute 'dtype'"
+    },
+    {
+      "archivo_shp": "CAPITAL.shp",
+      "error": "'DataFrame' object has no attribute 'dtype'"
+    },
+    {
+      "archivo_shp": "CEMENTERIO.shp",
+      "registros": 127,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "JARDIN",
+        "CONTROL": "62",
+        "Geometry1_": "1=X=oYDjSM_>",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/CEMENTERIO.shp"
+    },
+    {
+      "archivo_shp": "CENTRAL_AUTOBUS.shp",
+      "registros": 4,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "SAN LAZARO VIA TAPO",
+        "CONTROL": "1",
+        "Geometry1_": "1=X=PH]8i?y-",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/CENTRAL_AUTOBUS.shp"
+    },
+    {
+      "archivo_shp": "CENTRO_COMERCIAL.shp",
+      "registros": 530,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "BODEGA COMERCIAL MEXICANA",
+        "CONTROL": "184",
+        "Geometry1_": "1=X=oEPUQ_?p",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/CENTRO_COMERCIAL.shp"
+    },
+    {
+      "archivo_shp": "CENTRO_CULTURAL.shp",
+      "registros": 1093,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "CASA DE LA CULTURA DE AZCAPOTZALCO",
+        "CONTROL": "1",
+        "Geometry1_": "1=X=oTil<^g>",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/CENTRO_CULTURAL.shp"
+    },
+    {
+      "archivo_shp": "CENTRO_RECREATIVO.shp",
+      "registros": 455,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "AGUASCALIENTES",
+        "CONTROL": "1",
+        "Geometry1_": "1=X=PH.c^1?>",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/CENTRO_RECREATIVO.shp"
+    },
+    {
+      "archivo_shp": "COLONIA.shp",
+      "registros": 2543,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Polygon",
+        "nan"
+      ],
+      "geometrias_invalidas": 35,
+      "geometrias_vacias": 0,
+      "num_campos": 9,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "ENTIDAD",
+          "tipo": "int32"
+        },
+        {
+          "campo": "MUNICIPIO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CLASIFICAC",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CP",
+          "tipo": "int64"
+        },
+        {
+          "campo": "OTROS_CP",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {
+        "ENTIDAD": {
+          "valores_distintos": 1,
+          "muestra": [
+            "9"
+          ]
+        },
+        "MUNICIPIO": {
+          "valores_distintos": 16,
+          "muestra": [
+            "13",
+            "7",
+            "11",
+            "5",
+            "4"
+          ]
+        }
+      },
+      "fila_muestra": {
+        "ID": "1",
+        "ENTIDAD": "9",
+        "MUNICIPIO": "13",
+        "NOMBRE": "ACUEDUCTO SIGLO 21",
+        "CLASIFICAC": "3",
+        "CP": "16200",
+        "OTROS_CP": "nan",
+        "CONTROL": "2013",
+        "Geometry1_": "1=X=Pmh"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/COLONIA.shp"
+    },
+    {
+      "archivo_shp": "COLONIA_PUNTUAL.shp",
+      "registros": 467,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 10,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "ENTIDAD",
+          "tipo": "int32"
+        },
+        {
+          "campo": "MUNICIPIO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CLASIFICAC",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CP",
+          "tipo": "int64"
+        },
+        {
+          "campo": "OTROS_CP",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {
+        "ENTIDAD": {
+          "valores_distintos": 1,
+          "muestra": [
+            "9"
+          ]
+        },
+        "MUNICIPIO": {
+          "valores_distintos": 14,
+          "muestra": [
+            "2",
+            "5",
+            "16",
+            "11",
+            "9"
+          ]
+        }
+      },
+      "fila_muestra": {
+        "ID": "1",
+        "ENTIDAD": "9",
+        "MUNICIPIO": "2",
+        "NOMBRE": "COBRE DE MEXICO",
+        "CLASIFICAC": "3",
+        "CP": "2840",
+        "OTROS_CP": "nan",
+        "CONTROL": "3561",
+        "Geometry1_": "1=X=oTOO,<6-",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/COLONIA_PUNTUAL.shp"
+    },
+    {
+      "archivo_shp": "DISTRITO_FEDERAL.shp",
+      "registros": 22,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Polygon"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "id",
+          "tipo": "float64"
+        },
+        {
+          "campo": "entidad",
+          "tipo": "int64"
+        },
+        {
+          "campo": "tipo",
+          "tipo": "int64"
+        },
+        {
+          "campo": "distrito_f",
+          "tipo": "int64"
+        },
+        {
+          "campo": "control",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {
+        "entidad": {
+          "valores_distintos": 1,
+          "muestra": [
+            "9"
+          ]
+        },
+        "distrito_f": {
+          "valores_distintos": 22,
+          "muestra": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ]
+        }
+      },
+      "fila_muestra": {
+        "id": "1.0",
+        "entidad": "9",
+        "tipo": "7",
+        "distrito_f": "1",
+        "control": "73.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/DISTRITO_FEDERAL.shp"
+    },
+    {
+      "archivo_shp": "DISTRITO_LOCAL.shp",
+      "registros": 33,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Polygon"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 3,
+      "campos": [
+        {
+          "campo": "id",
+          "tipo": "int64"
+        },
+        {
+          "campo": "entidad",
+          "tipo": "int64"
+        },
+        {
+          "campo": "distrito_l",
+          "tipo": "int64"
+        }
+      ],
+      "columnas_clave_detectadas": {
+        "entidad": {
+          "valores_distintos": 1,
+          "muestra": [
+            "9"
+          ]
+        },
+        "distrito_l": {
+          "valores_distintos": 33,
+          "muestra": [
+            "16",
+            "14",
+            "10",
+            "7",
+            "1"
+          ]
+        }
+      },
+      "fila_muestra": {
+        "id": "16",
+        "entidad": "9",
+        "distrito_l": "16"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/DISTRITO_LOCAL.shp"
+    },
+    {
+      "archivo_shp": "EDIFICIO.shp",
+      "registros": 24939,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 7,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "DIRECCION",
+          "tipo": "str"
+        },
+        {
+          "campo": "ENTRADA",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "A",
+        "DIRECCION": "SANTA ROSA 36",
+        "ENTRADA": "nan",
+        "CONTROL": "44051",
+        "Geometry1_": "1=X=oyz*El*-",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/EDIFICIO.shp"
+    },
+    {
+      "archivo_shp": "ENTIDAD.shp",
+      "registros": 1,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Polygon"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 6,
+      "campos": [
+        {
+          "campo": "id",
+          "tipo": "float64"
+        },
+        {
+          "campo": "entidad",
+          "tipo": "int64"
+        },
+        {
+          "campo": "nombre",
+          "tipo": "str"
+        },
+        {
+          "campo": "circunscri",
+          "tipo": "int64"
+        },
+        {
+          "campo": "crc",
+          "tipo": "int64"
+        },
+        {
+          "campo": "control",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {
+        "entidad": {
+          "valores_distintos": 1,
+          "muestra": [
+            "9"
+          ]
+        }
+      },
+      "fila_muestra": {
+        "id": "1.0",
+        "entidad": "9",
+        "nombre": "CIUDAD DE MEXICO",
+        "circunscri": "4",
+        "crc": "1",
+        "control": "1.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/ENTIDAD.shp"
+    },
+    {
+      "archivo_shp": "ESCUELA.shp",
+      "registros": 7089,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 6,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "TIPO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "128 JOSE MARIA LUIS MORA",
+        "TIPO": "3",
+        "CONTROL": "59",
+        "Geometry1_": "1=X=PHD4zbW-",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/ESCUELA.shp"
+    },
+    {
+      "archivo_shp": "FERROCARRIL.shp",
+      "registros": 54,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "LineString",
+        "nan"
+      ],
+      "geometrias_invalidas": 3,
+      "geometrias_vacias": 0,
+      "num_campos": 7,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE_EST",
+          "tipo": "str"
+        },
+        {
+          "campo": "NOMBRE_VIA",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONDICION",
+          "tipo": "int32"
+        },
+        {
+          "campo": "OBSERVACIO",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE_EST": "PANTACO",
+        "NOMBRE_VIA": "FERROCARRIL CENTRAL",
+        "CONDICION": "2",
+        "OBSERVACIO": "SOLO CARGA",
+        "CONTROL": "62",
+        "Geometry1_": "1=X=oT"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/FERROCARRIL.shp"
+    },
+    {
+      "archivo_shp": "HOSPITAL.shp",
+      "registros": 965,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "BALBUENA",
+        "CONTROL": "11",
+        "Geometry1_": "1=X=PH]WirB>",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/HOSPITAL.shp"
+    },
+    {
+      "archivo_shp": "IGLESIA.shp",
+      "registros": 2650,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "ADVENTISTA DEL 7MO DIA EMMANUEL LOMAS DEL PEDREGAL",
+        "CONTROL": "5400",
+        "Geometry1_": "1=X=PLtcGltp",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/IGLESIA.shp"
+    },
+    {
+      "archivo_shp": "INSTALACIONES_BANCARIAS.shp",
+      "registros": 1185,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "SANTANDER",
+        "CONTROL": "293",
+        "Geometry1_": "1=X=oU9+D:Df",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/INSTALACIONES_BANCARIAS.shp"
+    },
+    {
+      "archivo_shp": "INSTALACIONES_DEPORTIVAS.shp",
+      "registros": 615,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "CENTRO DEPORTIVO CEYLAN",
+        "CONTROL": "51",
+        "Geometry1_": "1=X=oTr1g_Tp",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/INSTALACIONES_DEPORTIVAS.shp"
+    },
+    {
+      "archivo_shp": "LAGOS.shp",
+      "registros": 657,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Polygon",
+        "nan"
+      ],
+      "geometrias_invalidas": 609,
+      "geometrias_vacias": 0,
+      "num_campos": 6,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "TIPO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "STATUS",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "SAN JUAN DE ARAGON",
+        "TIPO": "5",
+        "STATUS": "1",
+        "CONTROL": "2",
+        "Geometry1_": "1=X=Pgp"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/LAGOS.shp"
+    },
+    {
+      "archivo_shp": "LIMITE_INTERNACIONAL.shp",
+      "registros": 1,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "LineString"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 3,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "CONTROL": "6",
+        "Geometry1_": "1=X"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/LIMITE_INTERNACIONAL.shp"
+    },
+    {
+      "archivo_shp": "LIMITE_LOCALIDAD.shp",
+      "registros": 25,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "MultiPolygon",
+        "Polygon"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 9,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "ENTIDAD",
+          "tipo": "int32"
+        },
+        {
+          "campo": "MUNICIPIO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "LOCALIDAD",
+          "tipo": "int32"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "TIPO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CABECERA",
+          "tipo": "float64"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {
+        "ENTIDAD": {
+          "valores_distintos": 1,
+          "muestra": [
+            "9"
+          ]
+        },
+        "MUNICIPIO": {
+          "valores_distintos": 16,
+          "muestra": [
+            "9",
+            "11",
+            "13",
+            "5",
+            "6"
+          ]
+        }
+      },
+      "fila_muestra": {
+        "ID": "1",
+        "ENTIDAD": "9",
+        "MUNICIPIO": "9",
+        "LOCALIDAD": "83",
+        "NOMBRE": "EL CARMEN",
+        "TIPO": "4",
+        "CABECERA": "nan",
+        "CONTROL": "47",
+        "Geometry1_": "1=XJ;)p"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/LIMITE_LOCALIDAD.shp"
+    },
+    {
+      "archivo_shp": "LINEA_METRO_L.shp",
+      "error": "fread(135) failed on DBF file."
+    },
+    {
+      "archivo_shp": "LINEA_METRO_P.shp",
+      "registros": 1163,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point",
+        "nan"
+      ],
+      "geometrias_invalidas": 471,
+      "geometrias_vacias": 0,
+      "num_campos": 7,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE_EST",
+          "tipo": "str"
+        },
+        {
+          "campo": "LINEA",
+          "tipo": "str"
+        },
+        {
+          "campo": "ESTACIONES",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE_EST": "MIXCALCO",
+        "LINEA": "4MB",
+        "ESTACIONES": "MIXCALCO-F.F. C.C. DE CINTURA",
+        "CONTROL": "2982",
+        "Geometry1_": "1=X=PH,R-",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/LINEA_METRO_P.shp"
+    },
+    {
+      "archivo_shp": "LOCALIDAD.shp",
+      "registros": 209,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 14,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "ENTIDAD",
+          "tipo": "int32"
+        },
+        {
+          "campo": "MUNICIPIO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "SECCION",
+          "tipo": "int32"
+        },
+        {
+          "campo": "LOCALIDAD",
+          "tipo": "int32"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "TIPO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CABECERA",
+          "tipo": "float64"
+        },
+        {
+          "campo": "STATUS",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "DISTRITO_L",
+          "tipo": "int32"
+        },
+        {
+          "campo": "DISTRITO_F",
+          "tipo": "int32"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {
+        "ENTIDAD": {
+          "valores_distintos": 1,
+          "muestra": [
+            "9"
+          ]
+        },
+        "MUNICIPIO": {
+          "valores_distintos": 6,
+          "muestra": [
+            "4",
+            "13",
+            "12",
+            "9",
+            "11"
+          ]
+        },
+        "SECCION": {
+          "valores_distintos": 55,
+          "muestra": [
+            "805",
+            "4260",
+            "3994",
+            "3984",
+            "3976"
+          ]
+        },
+        "DISTRITO_L": {
+          "valores_distintos": 6,
+          "muestra": [
+            "20",
+            "25",
+            "16",
+            "7",
+            "8"
+          ]
+        },
+        "DISTRITO_F": {
+          "valores_distintos": 5,
+          "muestra": [
+            "17",
+            "21",
+            "5",
+            "9",
+            "6"
+          ]
+        }
+      },
+      "fila_muestra": {
+        "ID": "1",
+        "ENTIDAD": "9",
+        "MUNICIPIO": "4",
+        "SECCION": "805",
+        "LOCALIDAD": "5",
+        "NOMBRE": "PUERTO LAS CRUCES",
+        "TIPO": "4",
+        "CABECERA": "nan",
+        "STATUS": "1",
+        "CONTROL": "23",
+        "Geometry1_": "1=X=oX)creJf",
+        "DISTRITO_L": "20",
+        "DISTRITO_F": "17",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/LOCALIDAD.shp"
+    },
+    {
+      "archivo_shp": "MANCHA_URBANA.shp",
+      "registros": 2,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Polygon"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "ENTIDAD",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE_MAN",
+          "tipo": "str"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {
+        "ENTIDAD": {
+          "valores_distintos": 1,
+          "muestra": [
+            "9"
+          ]
+        }
+      },
+      "fila_muestra": {
+        "ID": "1",
+        "ENTIDAD": "9",
+        "CONTROL": "5",
+        "NOMBRE_MAN": "CIUDAD DE MEXICO",
+        "Geometry1_": "1=XJ:9-"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/MANCHA_URBANA.shp"
+    },
+    {
+      "archivo_shp": "MANZANA.shp",
+      "registros": 78475,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Polygon"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 13,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "ENTIDAD",
+          "tipo": "int32"
+        },
+        {
+          "campo": "MUNICIPIO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "SECCION",
+          "tipo": "int32"
+        },
+        {
+          "campo": "LOCALIDAD",
+          "tipo": "int32"
+        },
+        {
+          "campo": "MANZANA",
+          "tipo": "int32"
+        },
+        {
+          "campo": "STATUS",
+          "tipo": "int32"
+        },
+        {
+          "campo": "DISPERSO",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "float64"
+        },
+        {
+          "campo": "CASO_CAPTU",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "DISTRITO_L",
+          "tipo": "int32"
+        },
+        {
+          "campo": "DISTRITO_F",
+          "tipo": "int32"
+        }
+      ],
+      "columnas_clave_detectadas": {
+        "ENTIDAD": {
+          "valores_distintos": 1,
+          "muestra": [
+            "9"
+          ]
+        },
+        "MUNICIPIO": {
+          "valores_distintos": 16,
+          "muestra": [
+            "2",
+            "13",
+            "3",
+            "5",
+            "14"
+          ]
+        },
+        "SECCION": {
+          "valores_distintos": 5589,
+          "muestra": [
+            "11",
+            "12",
+            "13",
+            "16",
+            "17"
+          ]
+        },
+        "DISTRITO_L": {
+          "valores_distintos": 33,
+          "muestra": [
+            "5",
+            "3",
+            "25",
+            "30",
+            "26"
+          ]
+        },
+        "DISTRITO_F": {
+          "valores_distintos": 22,
+          "muestra": [
+            "3",
+            "21",
+            "19",
+            "8",
+            "1"
+          ]
+        }
+      },
+      "fila_muestra": {
+        "ID": "1",
+        "ENTIDAD": "9",
+        "MUNICIPIO": "2",
+        "SECCION": "11",
+        "LOCALIDAD": "1",
+        "MANZANA": "16",
+        "STATUS": "2",
+        "DISPERSO": "nan",
+        "CONTROL": "nan",
+        "CASO_CAPTU": "1",
+        "Geometry1_": "1=X=oTrf",
+        "DISTRITO_L": "5",
+        "DISTRITO_F": "3"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/MANZANA.shp"
+    },
+    {
+      "archivo_shp": "MERCADO.shp",
+      "registros": 546,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "GABRIEL HERNANDEZ",
+        "CONTROL": "104",
+        "Geometry1_": "1=X=Pg+SHn\\p",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/MERCADO.shp"
+    },
+    {
+      "archivo_shp": "MODULO.shp",
+      "registros": 28,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 19,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "MODULO",
+          "tipo": "int64"
+        },
+        {
+          "campo": "ENTIDAD",
+          "tipo": "int32"
+        },
+        {
+          "campo": "DISTRITO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "MUNICIPIO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "SECCION",
+          "tipo": "int32"
+        },
+        {
+          "campo": "LOCALIDAD",
+          "tipo": "int32"
+        },
+        {
+          "campo": "TIPO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "DOMICILIO",
+          "tipo": "str"
+        },
+        {
+          "campo": "DIAS_ATENC",
+          "tipo": "str"
+        },
+        {
+          "campo": "HORARIO",
+          "tipo": "str"
+        },
+        {
+          "campo": "REFERENCIA",
+          "tipo": "str"
+        },
+        {
+          "campo": "COD_POSTAL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "OBSERVACIO",
+          "tipo": "str"
+        },
+        {
+          "campo": "IMAGEN",
+          "tipo": "str"
+        },
+        {
+          "campo": "MANZANA",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {
+        "ENTIDAD": {
+          "valores_distintos": 1,
+          "muestra": [
+            "9"
+          ]
+        },
+        "DISTRITO": {
+          "valores_distintos": 21,
+          "muestra": [
+            "14",
+            "15",
+            "18",
+            "22",
+            "19"
+          ]
+        },
+        "MUNICIPIO": {
+          "valores_distintos": 16,
+          "muestra": [
+            "12",
+            "14",
+            "7",
+            "8",
+            "3"
+          ]
+        },
+        "SECCION": {
+          "valores_distintos": 28,
+          "muestra": [
+            "3809",
+            "4301",
+            "2006",
+            "2609",
+            "2452"
+          ]
+        }
+      },
+      "fila_muestra": {
+        "ID": "1",
+        "MODULO": "91451",
+        "ENTIDAD": "9",
+        "DISTRITO": "14",
+        "MUNICIPIO": "12",
+        "SECCION": "3809",
+        "LOCALIDAD": "1",
+        "TIPO": "1",
+        "DOMICILIO": "AV TIZIMIN No 258  COL HEROES DE PADIERNA",
+        "DIAS_ATENC": "LUNES A VIENES",
+        "HORARIO": "8:00 A 20:00 HRS",
+        "REFERENCIA": "PLAZA COMERCIAL TORRES ENTRE HOPELCHEN Y YOBAIN",
+        "COD_POSTAL": "14200",
+        "OBSERVACIO": "nan",
+        "IMAGEN": "nan",
+        "MANZANA": "11",
+        "CONTROL": "33",
+        "Geometry1_": "1=X=oZ8,O**p",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/MODULO.shp"
+    },
+    {
+      "archivo_shp": "MUNICIPIO.shp",
+      "registros": 16,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Polygon"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "id",
+          "tipo": "float64"
+        },
+        {
+          "campo": "entidad",
+          "tipo": "int64"
+        },
+        {
+          "campo": "municipio",
+          "tipo": "int64"
+        },
+        {
+          "campo": "nombre",
+          "tipo": "str"
+        },
+        {
+          "campo": "control",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {
+        "entidad": {
+          "valores_distintos": 1,
+          "muestra": [
+            "9"
+          ]
+        },
+        "municipio": {
+          "valores_distintos": 16,
+          "muestra": [
+            "10",
+            "2",
+            "14",
+            "3",
+            "4"
+          ]
+        }
+      },
+      "fila_muestra": {
+        "id": "1.0",
+        "entidad": "9",
+        "municipio": "10",
+        "nombre": "ALVARO OBREGON",
+        "control": "12.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/MUNICIPIO.shp"
+    },
+    {
+      "archivo_shp": "OFICINA_GUBERNAMENTAL.shp",
+      "registros": 821,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "SEPOMEX",
+        "CONTROL": "7",
+        "Geometry1_": "1=X=oTr:EWcf",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/OFICINA_GUBERNAMENTAL.shp"
+    },
+    {
+      "archivo_shp": "OFICINA_MUNICIPAL.shp",
+      "registros": 402,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "CONTROL VEHICULAR",
+        "CONTROL": "96",
+        "Geometry1_": "1=X=ouL^,Z+>",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/OFICINA_MUNICIPAL.shp"
+    },
+    {
+      "archivo_shp": "PASTO.shp",
+      "registros": 11106,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Polygon"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 3,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "CONTROL": "6",
+        "Geometry1_": "1=X=oTp"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/PASTO.shp"
+    },
+    {
+      "archivo_shp": "PAVIMENTADA.shp",
+      "registros": 3,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "LineString"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 6,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONDICION",
+          "tipo": "int32"
+        },
+        {
+          "campo": "VELOCIDAD_",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "TLACATECPAC",
+        "CONDICION": "6",
+        "VELOCIDAD_": "20",
+        "CONTROL": "1",
+        "Geometry1_": "1=XJ;)5"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/PAVIMENTADA.shp"
+    },
+    {
+      "archivo_shp": "PLAZA_MONUMENTO.shp",
+      "registros": 729,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Point"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        },
+        {
+          "campo": "GMRotation",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "CHAPLIN",
+        "CONTROL": "1",
+        "Geometry1_": "1=X=PgMchDXf",
+        "GMRotation": "0.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/PLAZA_MONUMENTO.shp"
+    },
+    {
+      "archivo_shp": "PUENTE.shp",
+      "registros": 1820,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Polygon"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 5,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "TIPO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "OBSERVACIO",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "float64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "TIPO": "3",
+        "OBSERVACIO": "PEATONAL AEREO",
+        "CONTROL": "20.0",
+        "Geometry1_": "1=X=oTLa"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/PUENTE.shp"
+    },
+    {
+      "archivo_shp": "RASGO_COMPLEMENTARIO_A.shp",
+      "registros": 10203,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Polygon",
+        "nan"
+      ],
+      "geometrias_invalidas": 5240,
+      "geometrias_vacias": 0,
+      "num_campos": 4,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "DESCRIPCIO",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "float64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "DESCRIPCIO": "BARDA U H",
+        "CONTROL": "145.0",
+        "Geometry1_": "1=X=ou:"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/RASGO_COMPLEMENTARIO_A.shp"
+    },
+    {
+      "archivo_shp": "RASGO_COMPLEMENTARIO_L.shp",
+      "registros": 10203,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "LineString",
+        "nan"
+      ],
+      "geometrias_invalidas": 5390,
+      "geometrias_vacias": 0,
+      "num_campos": 4,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "DESCRIPCIO",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "float64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "DESCRIPCIO": "BARDA U H",
+        "CONTROL": "145.0",
+        "Geometry1_": "1=X=ou:"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/RASGO_COMPLEMENTARIO_L.shp"
+    },
+    {
+      "archivo_shp": "RIOS.shp",
+      "registros": 657,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "LineString",
+        "nan"
+      ],
+      "geometrias_invalidas": 161,
+      "geometrias_vacias": 0,
+      "num_campos": 6,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "TIPO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "STATUS",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "SAN JUAN DE ARAGON",
+        "TIPO": "5",
+        "STATUS": "1",
+        "CONTROL": "2",
+        "Geometry1_": "1=X=Pgp"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/RIOS.shp"
+    },
+    {
+      "archivo_shp": "SECCION.shp",
+      "registros": 5589,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "Polygon"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 8,
+      "campos": [
+        {
+          "campo": "id",
+          "tipo": "float64"
+        },
+        {
+          "campo": "entidad",
+          "tipo": "int64"
+        },
+        {
+          "campo": "distrito_f",
+          "tipo": "int64"
+        },
+        {
+          "campo": "distrito_l",
+          "tipo": "int64"
+        },
+        {
+          "campo": "municipio",
+          "tipo": "int64"
+        },
+        {
+          "campo": "seccion",
+          "tipo": "int64"
+        },
+        {
+          "campo": "tipo",
+          "tipo": "int64"
+        },
+        {
+          "campo": "control",
+          "tipo": "float64"
+        }
+      ],
+      "columnas_clave_detectadas": {
+        "entidad": {
+          "valores_distintos": 1,
+          "muestra": [
+            "9"
+          ]
+        },
+        "distrito_f": {
+          "valores_distintos": 22,
+          "muestra": [
+            "1",
+            "13",
+            "2",
+            "4",
+            "12"
+          ]
+        },
+        "distrito_l": {
+          "valores_distintos": 33,
+          "muestra": [
+            "1",
+            "15",
+            "2",
+            "4",
+            "9"
+          ]
+        },
+        "municipio": {
+          "valores_distintos": 16,
+          "muestra": [
+            "5",
+            "6",
+            "15",
+            "7",
+            "2"
+          ]
+        },
+        "seccion": {
+          "valores_distintos": 5589,
+          "muestra": [
+            "821",
+            "822",
+            "823",
+            "824",
+            "1760"
+          ]
+        }
+      },
+      "fila_muestra": {
+        "id": "1.0",
+        "entidad": "9",
+        "distrito_f": "1",
+        "distrito_l": "1",
+        "municipio": "5",
+        "seccion": "821",
+        "tipo": "2",
+        "control": "1749.0"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/SECCION.shp"
+    },
+    {
+      "archivo_shp": "TERRACERIA.shp",
+      "registros": 407,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "LineString"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 6,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONDICION",
+          "tipo": "int32"
+        },
+        {
+          "campo": "VELOCIDAD_",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "RIO AMECAMECA",
+        "CONDICION": "3",
+        "VELOCIDAD_": "10",
+        "CONTROL": "4",
+        "Geometry1_": "1=X=PMx"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/TERRACERIA.shp"
+    },
+    {
+      "archivo_shp": "VEREDA.shp",
+      "registros": 58,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "LineString"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 6,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CONDICION",
+          "tipo": "int32"
+        },
+        {
+          "campo": "VELOCIDAD_",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "CAM ANTIGUO AL AJUSCO",
+        "CONDICION": "3",
+        "VELOCIDAD_": "5",
+        "CONTROL": "8",
+        "Geometry1_": "1=XJ:7`"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/VEREDA.shp"
+    },
+    {
+      "archivo_shp": "VIALIDAD.shp",
+      "registros": 71078,
+      "crs": "EPSG:32614",
+      "epsg": 32614,
+      "necesita_reproyeccion_wgs84": true,
+      "tipos_geometria": [
+        "LineString"
+      ],
+      "geometrias_invalidas": 0,
+      "geometrias_vacias": 0,
+      "num_campos": 8,
+      "campos": [
+        {
+          "campo": "ID",
+          "tipo": "int64"
+        },
+        {
+          "campo": "NOMBRE",
+          "tipo": "str"
+        },
+        {
+          "campo": "CATEGORIA",
+          "tipo": "int32"
+        },
+        {
+          "campo": "TIPO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "SENTIDO",
+          "tipo": "int32"
+        },
+        {
+          "campo": "VELOCIDAD_",
+          "tipo": "int32"
+        },
+        {
+          "campo": "CONTROL",
+          "tipo": "int64"
+        },
+        {
+          "campo": "Geometry1_",
+          "tipo": "str"
+        }
+      ],
+      "columnas_clave_detectadas": {},
+      "fila_muestra": {
+        "ID": "1",
+        "NOMBRE": "7 MARTINIANO GUERRERO (AND 7 MARTINIANO GUERRERO)",
+        "CATEGORIA": "3",
+        "TIPO": "6",
+        "SENTIDO": "0",
+        "VELOCIDAD_": "5",
+        "CONTROL": "21334",
+        "Geometry1_": "1=X=PlB>"
+      },
+      "ruta_relativa": "09 CIUDAD DE MEXICO/VIALIDAD.shp"
+    },
+    {
+      "archivo_shp": "VOCAL_DISTRITAL_DEL_RFE.shp",
+      "error": "'DataFrame' object has no attribute 'dtype'"
+    },
+    {
+      "archivo_shp": "VOCAL_EJECUTIVO_DISTRITAL.shp",
+      "error": "'DataFrame' object has no attribute 'dtype'"
+    },
+    {
+      "archivo_shp": "VOCAL_EJECUTIVO_ESTATAL.shp",
+      "error": "'DataFrame' object has no attribute 'dtype'"
+    },
+    {
+      "archivo_shp": "VOCAL_ESTATAL_DEL_RFE.shp",
+      "error": "'DataFrame' object has no attribute 'dtype'"
+    }
+  ]
+}

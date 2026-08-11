@@ -29,6 +29,7 @@ const publico = (u) => ({
   email: u.email,
   rol: u.rol,
   municipio_id: u.municipio_id,
+  sistema: u.sistema,
   activo: u.activo,
   ultimo_acceso: u.ultimo_acceso,
 });
@@ -143,7 +144,7 @@ router.get("/auth/usuarios", requiereAuth, requiereRol("admin"), async (req, res
 });
 
 router.post("/auth/usuarios", requiereAuth, requiereRol("admin"), async (req, res) => {
-  const { usuario, password, nombre = null, email = null, rol = "usuario" } = req.body || {};
+  const { usuario, password, nombre = null, email = null, rol = "usuario", sistema = "gestion" } = req.body || {};
 
   if (!usuario || !password) {
     return res.status(400).json({ ok: false, error: "Usuario y contraseña son obligatorios" });
@@ -154,14 +155,17 @@ router.post("/auth/usuarios", requiereAuth, requiereRol("admin"), async (req, re
   if (!["admin", "usuario"].includes(rol)) {
     return res.status(400).json({ ok: false, error: "Rol no válido" });
   }
+  if (!["gestion", "campanas"].includes(sistema)) {
+    return res.status(400).json({ ok: false, error: "Sistema no válido" });
+  }
 
   try {
     const hash = await hashPassword(password);
     const municipioId = parseInt(req.body?.municipio_id, 10) || req.usuario.municipio_id || 1;
     const r = await pool.query(
-      `INSERT INTO ${SCHEMA}.usuarios (usuario, nombre, email, password_hash, rol, municipio_id)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [usuario.trim(), nombre, email, hash, rol, municipioId]
+      `INSERT INTO ${SCHEMA}.usuarios (usuario, nombre, email, password_hash, rol, municipio_id, sistema)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [usuario.trim(), nombre, email, hash, rol, municipioId, sistema]
     );
     res.status(201).json({ ok: true, usuario: publico(r.rows[0]) });
   } catch (err) {

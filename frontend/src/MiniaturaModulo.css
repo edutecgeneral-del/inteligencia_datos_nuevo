@@ -1,0 +1,64 @@
+/* ===== Miniaturas de panel dentro de las tarjetas del home de campañas ===== */
+.mm-scroll {
+  position: absolute; inset: 0;
+  transform: translateY(0);
+  transition: transform 2.4s cubic-bezier(.33, 0, .2, 1);
+}
+/* El deslizamiento al hover lo dispara la tarjeta (.hc-card:hover .mm-scroll) */
+
+.mm-captura { overflow: hidden; }
+.mm-img { width: 100%; display: block; }
+
+/* Mini-panel ilustrado */
+.mm-panel {
+  padding: 12px 13px; background: #fff; min-height: 280px;
+  font-family: var(--font-body, 'Inter', sans-serif);
+}
+.mm-top {
+  display: flex; align-items: center; gap: 6px;
+  padding-bottom: 9px; border-bottom: .5px solid var(--gam-border, #e5dfd8); margin-bottom: 10px;
+}
+.mm-logo { width: 11px; height: 11px; border-radius: 3px; }
+.mm-ttl {
+  font-size: 9px; font-weight: 700; color: var(--gam-ink-3, #8a7f76);
+  text-transform: uppercase; letter-spacing: .04em;
+}
+.mm-row { display: flex; align-items: center; gap: 7px; margin: 7px 0; }
+.mm-bar { height: 9px; border-radius: 3px; }
+.mm-num { font-family: var(--font-mono, monospace); font-size: 9px; color: var(--gam-ink-3, #8a7f76); margin-left: auto; }
+.mm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 11px 0; }
+.mm-grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 10px 0; }
+.mm-cell { height: 26px; border-radius: 4px; background: var(--gam-bg-card-2, #f5f1ea); }
+
+/* Territorio */
+.mm-mapzone { position: relative; height: 120px; border-radius: 6px; background: var(--gam-bg-card-2, #f5f1ea); overflow: hidden; margin: 4px 0 8px; }
+.mm-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; transform: translate(-50%, -50%); }
+.mm-dot.big { width: 13px; height: 13px; }
+.mm-legend { display: flex; gap: 6px; }
+.mm-legend span { height: 6px; flex: 1; border-radius: 3px; }
+
+/* Digital */
+.mm-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 11px; }
+.mm-kpi { background: var(--gam-bg-card-2, #f5f1ea); border-radius: 5px; padding: 7px 6px; }
+.mm-kpi b { font-family: var(--font-mono, monospace); font-size: 12px; display: block; color: var(--gam-ink, #1a1614); }
+.mm-kpi i { display: block; height: 3px; width: 60%; margin-top: 4px; border-radius: 2px; }
+.mm-chart { display: flex; align-items: flex-end; gap: 4px; height: 52px; margin: 8px 0 12px; }
+.mm-chart span { flex: 1; border-radius: 3px 3px 0 0; opacity: .85; }
+
+/* Estrategia */
+.mm-quote { border-left: 2px solid; padding-left: 8px; margin: 4px 0 11px; display: flex; flex-direction: column; gap: 5px; }
+.mm-line { height: 7px; border-radius: 3px; display: block; }
+
+/* Mediático */
+.mm-headline { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.mm-thumb { width: 34px; height: 26px; border-radius: 4px; flex: none; }
+.mm-hl-lines { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+
+/* Control legal */
+.mm-status { display: flex; align-items: center; gap: 7px; margin: 8px 0; }
+.mm-status-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+/* Agenda */
+.mm-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 6px; }
+.mm-day { aspect-ratio: 1; border-radius: 3px; background: var(--gam-bg-card-2, #f5f1ea); display: block;
+  font-size: 0; }

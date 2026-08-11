@@ -1,0 +1,105 @@
+/* ===== Resúmenes especializados de tarjetas de Estrategia (documento §1.1) ===== */
+/* Complementa PanelEstrategia.css con los visuales por tipo de tarjeta. */
+
+.rt-wrap { position: relative; }
+.rt-semilla {
+  position: absolute; top: -6px; right: 0;
+  font-family: var(--font-mono, monospace); font-size: 8px; text-transform: uppercase; letter-spacing: .05em;
+  background: var(--sem-riesgo-bg, #fbf0e0); color: var(--sem-riesgo, #c17817);
+  padding: 2px 7px; border-radius: 999px;
+}
+.rt-texto { font-size: 12.5px; color: var(--gam-ink-soft, #453e3a); line-height: 1.5; margin: 8px 0 0; }
+
+/* Chips (tipo de problema, atributos) */
+.rt-chip {
+  display: inline-block; font-size: 11px; font-weight: 600; text-transform: capitalize;
+  background: var(--ident-primario, #9d1c2e); color: #fff; padding: 4px 11px; border-radius: 999px;
+}
+.rt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rt-chip-suave {
+  font-size: 11px; font-weight: 500; background: var(--gam-bg-card-2, #f5f1ea); color: var(--gam-ink-soft, #453e3a);
+  padding: 4px 10px; border-radius: 999px;
+}
+
+/* Narrativa Visual: paleta */
+.rt-paleta { display: flex; gap: 8px; }
+.rt-swatch {
+  width: 64px; height: 46px; border-radius: 8px; position: relative; border: 1px solid rgba(0,0,0,.08);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.rt-swatch-hex {
+  font-family: var(--font-mono, monospace); font-size: 8px; color: #fff; background: rgba(0,0,0,.35);
+  padding: 1px 4px; border-radius: 4px; margin-bottom: 4px;
+}
+
+/* Posicionamiento: mini diagrama de ejes */
+.rt-ejes { width: 120px; height: 120px; margin: 4px auto 0; }
+.rt-ejes-svg { width: 100%; height: 100%; }
+.rt-eje { stroke: var(--gam-border-strong, #c8bfb4); stroke-width: 0.02; }
+.rt-cand { fill: var(--gam-ink-mute, #b7ada2); }
+.rt-cand-yo { fill: var(--ident-primario, #9d1c2e); }
+.rt-ejes-lbl { display: flex; justify-content: space-between; font-family: var(--font-mono, monospace); font-size: 9px; color: var(--gam-ink-3, #8a7f76); margin-top: 4px; }
+.rt-ejes-lbl span { max-width: 48%; }
+
+/* Propuestas: número grande */
+.rt-propuestas { display: flex; align-items: baseline; gap: 8px; }
+.rt-prop-num { font-family: var(--font-mono, monospace); font-weight: 700; font-size: 32px; color: var(--ident-primario, #9d1c2e); line-height: 1; }
+.rt-prop-lbl { font-size: 12.5px; color: var(--gam-ink-3, #8a7f76); }
+
+/* Audiencias: barras horizontales */
+.rt-barras { display: flex; flex-direction: column; gap: 7px; }
+.rt-barra-fila { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
+.rt-barra-lbl { font-size: 11.5px; color: var(--gam-ink-soft, #453e3a); grid-column: 1 / -1; margin-bottom: -3px; }
+.rt-barra-track { grid-column: 1; height: 9px; background: var(--gam-bg-card-2, #f5f1ea); border-radius: 5px; overflow: hidden; }
+.rt-barra-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--ident-primario, #9d1c2e), var(--ident-acento, #F08217)); border-radius: 5px; }
+.rt-barra-val { grid-column: 2; font-family: var(--font-mono, monospace); font-size: 11px; color: var(--gam-ink-3, #8a7f76); }
+
+/* Canales: iconos con semáforo */
+.rt-canales { display: flex; flex-wrap: wrap; gap: 12px; }
+.rt-canal { display: flex; align-items: center; gap: 6px; }
+.rt-canal-dot { width: 9px; height: 9px; border-radius: 50%; }
+.rt-dot-verde { background: var(--sem-estable, #2d7a3e); }
+.rt-dot-amarillo { background: var(--sem-riesgo, #c17817); }
+.rt-canal-nombre { font-size: 12px; color: var(--gam-ink-soft, #453e3a); }
+
+/* Relato Territorial: cobertura + tipo de votante */
+.rt-cobertura { display: flex; align-items: baseline; gap: 8px; }
+.rt-cob-num { font-family: var(--font-mono, monospace); font-weight: 700; font-size: 28px; color: var(--ident-primario, #9d1c2e); line-height: 1; }
+.rt-cob-lbl { font-size: 11.5px; color: var(--gam-ink-3, #8a7f76); }
+.rt-cob-detalle { color: var(--gam-ink-mute, #b7ada2); }
+.rt-voto { margin-top: 12px; }
+.rt-voto-titulo { font-family: var(--font-mono, monospace); font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: var(--gam-ink-3, #8a7f76); margin-bottom: 6px; }
+.rt-voto-barra { display: flex; height: 14px; border-radius: 5px; overflow: hidden; background: var(--gam-bg-card-2, #f5f1ea); }
+.rt-voto-barra span { display: block; height: 100%; }
+.rt-voto-duro { background: var(--sem-estable, #2d7a3e); }
+.rt-voto-blando { background: var(--sem-riesgo, #c17817); }
+.rt-voto-imp { background: var(--gam-border-strong, #c8bfb4); }
+.rt-voto-leyenda { display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+.rt-voto-leyenda span { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--gam-ink-soft, #453e3a); }
+.rt-voto-leyenda i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+
+/* Relato Territorial: contenedor del mini-mapa */
+.rt-mapa { margin-top: 12px; }
+
+/* Estrategia General */
+.rt-eg-nota { font-size: 11.5px; color: var(--gam-ink-mute, #b7ada2); font-style: italic; margin-top: 8px; padding: 8px 10px; background: var(--gam-bg-card, #fbfaf8); border-radius: 8px; }
+
+/* Genérico */
+.et-resumen-generico { font-size: 12.5px; color: var(--gam-ink-soft, #453e3a); }
+.et-rg-fila { margin: 4px 0; }
+
+/* ===== Botón "Ver mapa conceptual" en el pie de Estrategia General ===== */
+/* Variante secundaria del botón editar, mismo lenguaje visual del sistema. */
+.et-card-mapa {
+  appearance: none; cursor: pointer; font-family: inherit;
+  font-size: 12px; font-weight: 600;
+  padding: 7px 14px; border-radius: 8px;
+  background: transparent;
+  color: var(--ident-primario, var(--gam-guinda, #9d1c2e));
+  border: 1px solid var(--ident-primario, var(--gam-guinda, #9d1c2e));
+  transition: background .15s ease, color .15s ease;
+}
+.et-card-mapa:hover {
+  background: var(--ident-primario, var(--gam-guinda, #9d1c2e));
+  color: #fff;
+}

@@ -1,0 +1,14 @@
+{
+  "fuente": "INE — Sistema de Información Geográfica Electoral (SIGE)",
+  "producto": "BGD (Base Geográfica Digital) — Shapefile",
+  "entidad_clave": "09",
+  "entidad_nombre": "Ciudad de México",
+  "marco_corte": "BGD_15_diciembre_2025",
+  "archivo": "09 CIUDAD DE MEXICO.7z",
+  "url_indice": "https://cartografia.ine.mx/sige8/api/bases/?entidad=09&formato=Shapefile&producto=bgd",
+  "url_archivo": "https://cartografia.ine.mx/mapoteca/BGD_15_diciembre_2025/04%20SHAPEFILE_EXTERNOS%20SIN%20NUMEXT/09%20CIUDAD%20DE%20MEXICO.7z",
+  "tamano_bytes": 25182045,
+  "sha256": "e433d0ed305389531fa4a6ff7a3a00153207247e559d7fab5836a8bbeefc29e7",
+  "descargado_utc": "2026-08-08T00:06:40.223821+00:00",
+  "ruta_local": "data/raw/BGD_15_diciembre_2025/09 CIUDAD DE MEXICO.7z"
+}

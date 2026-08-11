@@ -1,0 +1,78 @@
+/* ===== Editor de tarjeta (panel de detalle, Capa 2) ===== */
+.ed-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(26,22,20,.42); backdrop-filter: blur(3px);
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 5vh 20px; overflow-y: auto;
+  animation: edFade .18s ease;
+}
+@keyframes edFade { from { opacity: 0; } to { opacity: 1; } }
+
+.ed-panel {
+  width: 100%; max-width: 560px; background: #fff; border-radius: 16px;
+  box-shadow: 0 24px 70px rgba(0,0,0,.28); overflow: hidden;
+  animation: edSubir .22s cubic-bezier(.22,1,.36,1);
+}
+@keyframes edSubir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+
+.ed-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  padding: 22px 24px 0;
+}
+.ed-eyebrow { font-family: var(--font-mono, monospace); font-size: 9.5px; letter-spacing: .14em; color: var(--ident-primario, var(--gam-guinda, #9d1c2e)); }
+.ed-titulo { font-family: var(--font-display, 'Fraunces', Georgia, serif); font-size: 24px; font-weight: 500; margin: 8px 0 0; }
+.ed-cerrar {
+  appearance: none; background: none; border: none; cursor: pointer;
+  font-size: 18px; color: var(--gam-ink-mute, #b7ada2); line-height: 1; padding: 4px;
+}
+.ed-cerrar:hover { color: var(--gam-ink, #1a1614); }
+.ed-desc { padding: 8px 24px 0; font-size: 13px; color: var(--gam-ink-3, #8a7f76); line-height: 1.5; }
+
+.ed-form { padding: 20px 24px 4px; }
+.ed-sin-campos { padding: 24px; text-align: center; color: var(--gam-ink-mute, #b7ada2); font-size: 13px; }
+
+.ed-campo { margin-bottom: 18px; }
+.ed-label {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12.5px; font-weight: 600; color: var(--gam-ink-soft, #453e3a); margin-bottom: 6px;
+}
+.ed-contador { font-family: var(--font-mono, monospace); font-size: 10px; color: var(--gam-ink-3, #8a7f76); font-weight: 400; }
+.ed-contador-mal { color: var(--sem-critico, #b1252b); }
+
+.ed-input, .ed-textarea, .ed-select {
+  width: 100%; box-sizing: border-box; font-family: inherit; font-size: 13.5px;
+  border: 1px solid var(--gam-border-strong, #c8bfb4); border-radius: 8px;
+  padding: 9px 12px; color: var(--gam-ink, #1a1614); background: #fff;
+}
+.ed-input:focus, .ed-textarea:focus, .ed-select:focus { outline: none; border-color: var(--ident-primario, var(--gam-guinda, #9d1c2e)); }
+.ed-textarea { resize: vertical; line-height: 1.5; }
+.ed-input-lema { font-family: var(--font-display, 'Fraunces', Georgia, serif); font-size: 17px; font-style: italic; }
+.ed-input-mal { border-color: var(--sem-critico, #b1252b); }
+.ed-ayuda { font-size: 11px; color: var(--gam-ink-mute, #b7ada2); margin-top: 5px; }
+
+.ed-color-fila { display: flex; gap: 10px; align-items: center; }
+.ed-color { width: 46px; height: 38px; border: 1px solid var(--gam-border-strong, #c8bfb4); border-radius: 8px; padding: 2px; cursor: pointer; background: #fff; }
+.ed-color-hex { flex: 1; font-family: var(--font-mono, monospace); }
+
+.ed-error { margin: 0 24px; padding: 10px 12px; background: var(--sem-critico-bg, #f9e5e6); color: var(--sem-critico, #b1252b); border-radius: 8px; font-size: 12.5px; }
+
+.ed-pie { display: flex; justify-content: flex-end; gap: 10px; padding: 18px 24px 22px; }
+.ed-btn-cancelar, .ed-btn-guardar {
+  appearance: none; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600;
+  padding: 9px 18px; border-radius: 9px; border: 1px solid transparent;
+}
+.ed-btn-cancelar { background: none; border-color: var(--gam-border-strong, #c8bfb4); color: var(--gam-ink-soft, #453e3a); }
+.ed-btn-cancelar:hover:not(:disabled) { background: var(--gam-bg-card-2, #f5f1ea); }
+.ed-btn-guardar { background: var(--ident-primario, var(--gam-guinda, #9d1c2e)); color: #fff; }
+.ed-btn-guardar:hover:not(:disabled) { filter: brightness(.94); }
+.ed-btn-guardar:disabled, .ed-btn-cancelar:disabled { opacity: .55; cursor: default; }
+
+/* Aviso para campos con datos estructurados (editor especializado pendiente) */
+.ed-complejo {
+  font-size: 12px; color: var(--gam-ink-3, #8a7f76); font-style: italic;
+  background: var(--gam-bg-card-2, #f5f1ea); border: 1px dashed var(--gam-border-strong, #c8bfb4);
+  border-radius: 8px; padding: 10px 12px;
+}
+ 
+
+@media (max-width: 560px) { .ed-panel { max-width: 100%; } }
