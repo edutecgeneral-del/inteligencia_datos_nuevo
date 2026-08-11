@@ -1,0 +1,110 @@
+/* ===== Panel Redes ("Radiografía Digital") — componente 2.4 del Diagnóstico ===== */
+/* Tokens heredan de identidad.css del cliente (fallback a valores del mockup).
+   Nada hardcodeado salvo los colores de TONO (status universal). */
+.rd-panel {
+  --rd-ink:        var(--gam-ink, #1a1614);
+  --rd-ink-soft:   var(--gam-ink-soft, #453e3a);
+  --rd-ink-mute:   var(--gam-ink-mute, #8a8178);
+  --rd-surface:    var(--gam-surface, #ffffff);
+  --rd-surface-2:  var(--gam-surface-2, #faf8f5);
+  --rd-border:     var(--gam-border, #e5dfd8);
+  --rd-acento:     var(--gam-guinda, #9d1c2e);
+  --rd-grid:       #e1e0d9;
+  --rd-axis:       #c3c2b7;
+  /* tono (status) */
+  --rd-pos: #0ca30c;
+  --rd-neu: #b4b2a9;
+  --rd-neg: #d03b3b;
+
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  color: var(--rd-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1100px;
+}
+
+.rd-loader, .rd-error { padding: 40px; text-align: center; color: var(--rd-ink-mute); font-size: 14px; }
+.rd-error { color: var(--rd-neg); }
+
+/* estado vacío */
+.rd-vacio { padding: 48px 24px; text-align: center; }
+.rd-vacio-icono { font-size: 32px; color: var(--rd-ink-mute); }
+.rd-vacio-titulo { font-family: var(--font-display, 'Fraunces', serif); font-size: 20px; margin: 8px 0 4px; color: var(--rd-ink); }
+.rd-vacio-texto { font-size: 14px; color: var(--rd-ink-mute); max-width: 460px; margin: 0 auto; line-height: 1.5; }
+
+/* ===== encabezado ===== */
+.rd-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.rd-titulo { font-family: var(--font-display, 'Fraunces', serif); font-size: 22px; margin: 0; color: var(--rd-ink); font-weight: 500; }
+.rd-sub { font-size: 13.5px; color: var(--rd-ink-mute); margin: 4px 0 0; }
+.rd-sub strong { font-weight: 600; }
+.rd-plataformas { display: flex; gap: 8px; flex-wrap: wrap; }
+.rd-plat-chip { font-size: 12px; color: var(--rd-ink-soft); background: var(--rd-surface-2); border: 0.5px solid var(--rd-border); border-radius: 999px; padding: 4px 10px; }
+.rd-plat-chip b { color: var(--rd-ink); }
+
+/* ===== 1. pulso ===== */
+.rd-pulso { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.rd-card { background: var(--rd-surface); border: 0.5px solid var(--rd-border); border-radius: 12px; padding: 18px 20px; }
+.rd-card-lbl { font-size: 12.5px; color: var(--rd-ink-mute); margin-bottom: 8px; }
+.rd-vol-num { font-family: var(--font-display, 'Fraunces', serif); font-size: 44px; font-weight: 500; line-height: 1; color: var(--rd-ink); }
+.rd-vol-meta { font-size: 12.5px; color: var(--rd-ink-mute); margin-top: 8px; }
+
+/* semáforo de tono */
+.rd-semaforo { display: flex; align-items: center; gap: 16px; }
+.rd-semaforo-luces { display: flex; flex-direction: column; gap: 6px; }
+.rd-luz { width: 26px; height: 26px; border-radius: 50%; transition: opacity .2s; }
+.rd-semaforo-tono { font-family: var(--font-display, 'Fraunces', serif); font-size: 26px; font-weight: 500; line-height: 1.1; }
+.rd-semaforo-frase { font-size: 12.5px; color: var(--rd-ink-soft); margin-top: 3px; line-height: 1.35; }
+
+/* ===== secciones ===== */
+.rd-seccion { background: var(--rd-surface); border: 0.5px solid var(--rd-border); border-radius: 12px; padding: 20px 22px; }
+.rd-seccion-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.rd-seccion-tit { font-size: 15px; font-weight: 600; margin: 0; color: var(--rd-ink); }
+.rd-seccion-nota { font-size: 12px; color: var(--rd-ink-mute); }
+
+/* leyenda */
+.rd-leyenda { display: flex; gap: 14px; }
+.rd-leyenda-it { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--rd-ink-mute); }
+.rd-leyenda-pt { width: 10px; height: 10px; border-radius: 2px; }
+
+/* ===== 3. temas ===== */
+.rd-temas { display: flex; flex-direction: column; gap: 12px; }
+.rd-tema-fila { display: grid; grid-template-columns: 160px 1fr auto; align-items: center; gap: 12px; }
+.rd-tema-lbl { font-size: 13px; color: var(--rd-ink-soft); display: flex; align-items: center; gap: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-tema-punto { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.rd-tema-track { height: 12px; background: var(--rd-surface-2); border-radius: 6px; overflow: hidden; }
+.rd-tema-fill { height: 100%; border-radius: 6px; transition: width .3s; }
+.rd-tema-meta { display: flex; align-items: baseline; gap: 10px; min-width: 130px; justify-content: flex-end; }
+.rd-tema-score { font-size: 14px; font-weight: 600; color: var(--rd-ink); font-variant-numeric: tabular-nums; }
+.rd-tema-neg { font-size: 11px; color: var(--rd-neg); font-variant-numeric: tabular-nums; }
+.rd-tema-neg i { font-style: normal; opacity: .75; }
+
+/* ===== 4. cuentas ===== */
+.rd-cuentas { display: flex; flex-direction: column; }
+.rd-cuenta-fila { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 0.5px solid var(--rd-border); }
+.rd-cuenta-fila:last-child { border-bottom: none; }
+.rd-cuenta-rank { font-size: 13px; color: var(--rd-ink-mute); text-align: center; font-variant-numeric: tabular-nums; }
+.rd-cuenta-autor { font-size: 14px; font-weight: 500; color: var(--rd-ink); }
+.rd-cuenta-plat { font-size: 12px; color: var(--rd-ink-mute); margin-top: 1px; }
+.rd-cuenta-nums { text-align: right; }
+.rd-cuenta-eng { font-size: 14px; font-weight: 600; color: var(--rd-ink); font-variant-numeric: tabular-nums; }
+.rd-cuenta-eng-lbl { font-size: 11px; color: var(--rd-ink-mute); }
+
+/* gráfico wrapper */
+.rd-grafico { width: 100%; }
+
+.rd-pie { font-size: 11.5px; color: var(--rd-ink-mute); margin: 0; text-align: right; }
+
+/* ===== modo noche (hereda si el cliente lo activa) ===== */
+@media (prefers-color-scheme: dark) {
+  .rd-panel {
+    --rd-ink: var(--gam-ink, #f0ece7);
+    --rd-ink-soft: var(--gam-ink-soft, #c9c2ba);
+    --rd-ink-mute: var(--gam-ink-mute, #8a8178);
+    --rd-surface: var(--gam-surface, #1a1817);
+    --rd-surface-2: var(--gam-surface-2, #232120);
+    --rd-border: var(--gam-border, #33302d);
+    --rd-grid: #2c2c2a;
+    --rd-axis: #383835;
+  }
+}
