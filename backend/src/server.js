@@ -13,13 +13,10 @@ import identidadRouter from "./routes/identidad.js";
 import modulosElectoralesRouter from "./routes/modulos-electorales.js";
 import authRouter from "./routes/auth.js";
 import pilaresRouter from "./routes/pilares.js";
-<<<<<<< Updated upstream
 import diagnosticoRouter from "./routes/diagnostico.js";
 import estrategiaRouter from "./routes/estrategia.js";
 import electoralRouter from "./routes/electoral.js";
 import encuestasRouter from "./routes/encuestas.js";
-=======
->>>>>>> Stashed changes
 import seguridadRouter from "./routes/seguridad.js";
 
 
@@ -44,15 +41,12 @@ app.use("/api", authRouter); // --- autenticación ---
 app.use("/api", serviciosUrbanosRouter); 
 app.use("/api", proteccionCivilRouter);
 app.use("/api", pilaresRouter);
-<<<<<<< Updated upstream
 app.use("/api", identidadRouter);
 app.use("/api", modulosElectoralesRouter);
 app.use("/api", diagnosticoRouter);
 app.use("/api", estrategiaRouter);
 app.use("/api", electoralRouter);
 app.use("/api", encuestasRouter);
-=======
->>>>>>> Stashed changes
 app.use("/api", seguridadRouter);
 
 // --- Healthcheck: confirma que el servidor y la BD responden ---
