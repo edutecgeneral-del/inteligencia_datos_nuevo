@@ -17,6 +17,7 @@ import diagnosticoRouter from "./routes/diagnostico.js";
 import estrategiaRouter from "./routes/estrategia.js";
 import electoralRouter from "./routes/electoral.js";
 import encuestasRouter from "./routes/encuestas.js";
+import redesRouter from "./routes/redes.js";
 
 import { pool, SCHEMA } from "./db.js";
 import coloniasRouter from "./routes/colonias.js";
@@ -45,6 +46,7 @@ app.use("/api", diagnosticoRouter);
 app.use("/api", estrategiaRouter);
 app.use("/api", electoralRouter);
 app.use("/api", encuestasRouter);
+app.use("/api", redesRouter);
 
 // --- Healthcheck: confirma que el servidor y la BD responden ---
 app.get("/api/health", async (req, res) => {

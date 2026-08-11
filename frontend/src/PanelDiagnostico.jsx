@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import "./PanelDiagnostico.css";
 import PanelAnalisisElectoral from "./PanelAnalisisElectoral";
 import PanelEncuestas from "./PanelEncuestas";
+import PanelRedes from "./PanelRedes";
 
 /*
  * PanelDiagnostico — primer módulo del Tablero Electoral (sistema de campañas).
@@ -98,6 +99,16 @@ function Componente({ comp, ambitoId }) {
     return (
       <div className="dg-comp dg-comp-encuestas">
         <PanelEncuestas ambitoId={ambitoId} />
+      </div>
+    );
+  }
+
+  // El componente 2.4 (Redes / "Radiografía Digital") con datos: monta el panel
+  // completo de redes (pulso del candidato, semáforo de tono, temas, cuentas).
+  if (comp.clave === "redes" && comp.disponible) {
+    return (
+      <div className="dg-comp dg-comp-redes">
+        <PanelRedes ambitoId={ambitoId} />
       </div>
     );
   }
