@@ -152,3 +152,64 @@ export function BarrasHorizontales({ items = [], destacado = () => false, sufijo
     </div>
   );
 }
+
+/* ============================================================
+ * FichasCandidato — intención de voto por candidato en fichas.
+ * Cada ficha: % grande, nombre (de la base), partido, y flecha de
+ * tendencia (delta vs. corte anterior). El postulante se resalta.
+ * props: { candidatos: [{nombre, partido, color, pct, delta, es_postulante}] }
+ * ============================================================ */
+export function FichasCandidato({ candidatos = [] }) {
+  return (
+    <div className="enc-fichas">
+      {candidatos.map((c, k) => (
+        <div className={"enc-ficha" + (c.es_postulante ? " postulante" : "")} key={k}
+             style={c.es_postulante ? { borderColor: c.color } : undefined}>
+          <div className="enc-ficha-top">
+            <span className="enc-ficha-pct" style={{ color: c.color }}>
+              {Number(c.pct).toFixed(1)}<span className="enc-ficha-simb">%</span>
+            </span>
+            {c.delta != null && (
+              <span className={"enc-ficha-delta " + (c.delta > 0 ? "sube" : c.delta < 0 ? "baja" : "igual")}>
+                {c.delta > 0 ? "▲" : c.delta < 0 ? "▼" : "="} {Math.abs(c.delta).toFixed(1)}
+              </span>
+            )}
+          </div>
+          <div className="enc-ficha-nom" title={c.nombre}>{c.nombre}</div>
+          {c.partido && <div className="enc-ficha-part">{c.partido}</div>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ============================================================
+ * EstatusPostulante — nombre del candidato cliente + punto semáforo.
+ * El color del punto sale del estatus calculado en la base; la leyenda
+ * se arma con los rangos que vienen del JSON (nada hardcodeado).
+ * props: { postulante: {nombre, pct, estatus}, rangos: [{clave,color,etiqueta}] }
+ * ============================================================ */
+export function EstatusPostulante({ postulante, rangos = [] }) {
+  if (!postulante) return null;
+  const rango = rangos.find((r) => r.clave === postulante.estatus);
+  const color = rango?.color || "#b4b2a9";
+  return (
+    <div className="enc-estatus">
+      <div className="enc-estatus-id">
+        <span className="enc-estatus-punto" style={{ background: color }}
+              title={rango?.etiqueta || ""} />
+        <span className="enc-estatus-nom">{postulante.nombre}</span>
+        <span className="enc-estatus-pct">{Number(postulante.pct).toFixed(1)}%</span>
+        {rango && <span className="enc-estatus-tag" style={{ color }}>{rango.etiqueta}</span>}
+      </div>
+      <div className="enc-estatus-leyenda">
+        {rangos.map((r) => (
+          <span className="enc-estatus-ley-it" key={r.clave}>
+            <span className="enc-estatus-ley-pt" style={{ background: r.color }} />
+            {r.etiqueta}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}

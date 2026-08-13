@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import "./PanelEncuestas.css";
-import { GraficoTracking, BarrasHorizontales } from "./graficosEncuestas";
+import { GraficoTracking, BarrasHorizontales, FichasCandidato, EstatusPostulante } from "./graficosEncuestas";
 
 /*
  * PanelEncuestas — componente 2.2 del Diagnóstico (sistema de campañas).
@@ -88,8 +88,29 @@ function Contenido({ data }) {
 
   return (
     <div className="enc-panel">
-      {/* ====== 1. INTENCIÓN DE VOTO — protagonista ====== */}
-      <section className="enc-seccion enc-destacada">
+      {/* ====== 1. INTENCIÓN DE VOTO POR CANDIDATO (fichas) — lo primero ====== */}
+      {data.intencion?.candidatos?.length > 0 && (
+        <section className="enc-seccion enc-destacada">
+          {/* estatus del candidato cliente: nombre + punto semáforo + leyenda */}
+          <EstatusPostulante
+            postulante={data.intencion.postulante}
+            rangos={data.estatus_rangos || []}
+          />
+          <div className="enc-seccion-head">
+            <h3 className="enc-seccion-t">Intención de voto</h3>
+            <span className="enc-seccion-fuente">
+              {data.intencion.encuesta?.casa} · {fechaLarga(data.intencion.encuesta?.fecha_fin)}
+              {data.intencion.encuesta?.muestra_n ? ` · n=${data.intencion.encuesta.muestra_n}` : ""}
+              {data.intencion.encuesta?.margen_error ? ` · ±${data.intencion.encuesta.margen_error}%` : ""}
+              {data.intencion.encuesta?.tiene_previa ? " · ▲▼ vs. corte anterior" : ""}
+            </span>
+          </div>
+          <FichasCandidato candidatos={data.intencion.candidatos} />
+        </section>
+      )}
+
+      {/* ====== 2. TRACKING DE INTENCIÓN DE VOTO (móvil 7d) — lo segundo ====== */}
+      <section className="enc-seccion">
         <div className="enc-hero">
           <div className="enc-hero-num">
             <span className="enc-hero-cifra">
@@ -102,7 +123,7 @@ function Contenido({ data }) {
             )}
           </div>
           <div className="enc-hero-meta">
-            <div className="enc-hero-t">Intención de voto{postulante ? ` · ${postulante.nombre}` : ""}</div>
+            <div className="enc-hero-t">Tracking de intención{postulante ? ` · ${postulante.nombre}` : ""}</div>
             <div className="enc-hero-s">Promedio móvil 7 días{ultimoVoto ? ` · al ${fechaLarga(ultimoVoto.fecha)}` : ""}</div>
           </div>
         </div>
@@ -116,24 +137,6 @@ function Contenido({ data }) {
 
         <LeyendaTracking color={postulante?.color || "#2a78d6"} />
       </section>
-
-      {/* ====== 2. CÓMO VA CADA CANDIDATO (último corte) ====== */}
-      {data.intencion?.candidatos?.length > 0 && (
-        <section className="enc-seccion">
-          <div className="enc-seccion-head">
-            <h3 className="enc-seccion-t">Intención de voto</h3>
-            <span className="enc-seccion-fuente">
-              {data.intencion.encuesta?.casa} · {fechaLarga(data.intencion.encuesta?.fecha_fin)}
-              {data.intencion.encuesta?.muestra_n ? ` · n=${data.intencion.encuesta.muestra_n}` : ""}
-              {data.intencion.encuesta?.margen_error ? ` · ±${data.intencion.encuesta.margen_error}%` : ""}
-            </span>
-          </div>
-          <BarrasHorizontales
-            items={data.intencion.candidatos}
-            destacado={(c) => c.es_postulante}
-          />
-        </section>
-      )}
 
       {/* ====== 3. APROBACIÓN (móvil 30d) ====== */}
       {trackAprob.length > 0 && (

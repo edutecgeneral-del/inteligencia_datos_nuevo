@@ -18,6 +18,8 @@ import PanelServiciosUrbanos from "./PanelServiciosUrbanos";
 import "./identidad.css";
 import PanelDiagnostico from "./PanelDiagnostico";
 import PanelEstrategia from "./PanelEstrategia";
+import PanelDigital from "./PanelDigital"
+import PanelTerritorio from "./PanelTerritorio.jsx";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
@@ -33,6 +35,8 @@ const TABLEROS = {
 const PANELES_CAMPANAS = {
   diagnostico: PanelDiagnostico,
   estrategia:  PanelEstrategia,
+  digital: PanelDigital,
+   territorio: PanelTerritorio,
 };
 
 export default function App() {

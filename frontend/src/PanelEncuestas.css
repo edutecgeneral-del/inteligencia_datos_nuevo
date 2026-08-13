@@ -16,6 +16,7 @@
 
   font-family: var(--font-body, 'Inter', system-ui, sans-serif);
   color: var(--enc-ink);
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -136,3 +137,32 @@
   .enc-barra-fila { grid-template-columns: 120px 1fr 48px; gap: 8px; }
   .enc-hero-cifra { font-size: 38px; }
 }
+
+/* ===== estatus del postulante (semáforo del candidato cliente) ===== */
+.enc-estatus { margin-bottom: 16px; }
+.enc-estatus-id { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.enc-estatus-punto { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 3px rgba(0,0,0,.04); }
+.enc-estatus-nom { font-family: var(--font-display, 'Fraunces', serif); font-size: 18px; font-weight: 500; color: var(--enc-ink); }
+.enc-estatus-pct { font-size: 15px; font-weight: 600; color: var(--enc-ink-soft); font-variant-numeric: tabular-nums; }
+.enc-estatus-tag { font-size: 12.5px; font-weight: 600; }
+.enc-estatus-leyenda { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+.enc-estatus-ley-it { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--enc-ink-mute); }
+.enc-estatus-ley-pt { width: 9px; height: 9px; border-radius: 50%; }
+
+/* ===== fichas de candidato ===== */
+.enc-fichas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.enc-ficha { background: var(--enc-surface); border: 0.5px solid var(--enc-border); border-radius: 12px; padding: 16px 18px; }
+.enc-ficha.postulante { border-width: 2px; background: var(--enc-surface); }
+.enc-ficha-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.enc-ficha-pct { font-family: var(--font-display, 'Fraunces', serif); font-size: 32px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+.enc-ficha-simb { font-size: 18px; }
+.enc-ficha-delta { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.enc-ficha-delta.sube { color: var(--sem-green, #0ca30c); }
+.enc-ficha-delta.baja { color: var(--sem-red, #d03b3b); }
+.enc-ficha-delta.igual { color: var(--enc-ink-mute); }
+.enc-ficha-nom {
+  font-size: 13.5px; font-weight: 600; color: var(--enc-ink); margin-top: 10px; line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  min-height: calc(13.5px * 1.25 * 2); /* siempre 2 líneas de alto: fichas parejas */
+}
+.enc-ficha-part { font-size: 11.5px; color: var(--enc-ink-mute); margin-top: 2px; }
