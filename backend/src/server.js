@@ -15,11 +15,14 @@ import authRouter from "./routes/auth.js";
 import pilaresRouter from "./routes/pilares.js";
 import diagnosticoRouter from "./routes/diagnostico.js";
 import estrategiaRouter from "./routes/estrategia.js";
+import seguridadRouter from "./routes/seguridad.js";
 import electoralRouter from "./routes/electoral.js";
 import encuestasRouter from "./routes/encuestas.js";
 import seguridadRouter from "./routes/seguridad.js";
 
 import redesRouter from "./routes/redes.js";
+import digitalRouter from "./routes/digital.js";
+import territorioRouter from "./routes/territorio.js";
 
 import { pool, SCHEMA } from "./db.js";
 import coloniasRouter from "./routes/colonias.js";
@@ -32,7 +35,7 @@ const PORT = process.env.PORT || 3001;
 app.use(helmet());
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || "http://localhost:5173",
+    origin: process.env.CORS_ORIGIN || "http://localhost:5174",
     credentials: true,
   })
 );
@@ -46,10 +49,13 @@ app.use("/api", identidadRouter);
 app.use("/api", modulosElectoralesRouter);
 app.use("/api", diagnosticoRouter);
 app.use("/api", estrategiaRouter);
+app.use("/api", seguridadRouter);
 app.use("/api", electoralRouter);
 app.use("/api", encuestasRouter);
 app.use("/api", seguridadRouter);
 app.use("/api", redesRouter);
+app.use("/api", digitalRouter);
+app.use("/api", territorioRouter);
 
 // --- Healthcheck: confirma que el servidor y la BD responden ---
 app.get("/api/health", async (req, res) => {
