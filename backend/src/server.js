@@ -18,7 +18,6 @@ import estrategiaRouter from "./routes/estrategia.js";
 import seguridadRouter from "./routes/seguridad.js";
 import electoralRouter from "./routes/electoral.js";
 import encuestasRouter from "./routes/encuestas.js";
-import seguridadRouter from "./routes/seguridad.js";
 
 import redesRouter from "./routes/redes.js";
 import digitalRouter from "./routes/digital.js";
@@ -52,7 +51,6 @@ app.use("/api", estrategiaRouter);
 app.use("/api", seguridadRouter);
 app.use("/api", electoralRouter);
 app.use("/api", encuestasRouter);
-app.use("/api", seguridadRouter);
 app.use("/api", redesRouter);
 app.use("/api", digitalRouter);
 app.use("/api", territorioRouter);
