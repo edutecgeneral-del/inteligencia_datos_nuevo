@@ -18,6 +18,7 @@ import estrategiaRouter from "./routes/estrategia.js";
 import seguridadRouter from "./routes/seguridad.js";
 import electoralRouter from "./routes/electoral.js";
 import encuestasRouter from "./routes/encuestas.js";
+import geoportalRouter from "./routes/geoportal.js";    
 
 import redesRouter from "./routes/redes.js";
 import digitalRouter from "./routes/digital.js";
@@ -54,6 +55,7 @@ app.use("/api", encuestasRouter);
 app.use("/api", redesRouter);
 app.use("/api", digitalRouter);
 app.use("/api", territorioRouter);
+app.use("/api", geoportalRouter);   
 
 // --- Healthcheck: confirma que el servidor y la BD responden ---
 app.get("/api/health", async (req, res) => {

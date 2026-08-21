@@ -1,0 +1,207 @@
+// MOTOR del geoportal. No conoce ninguna capa concreta: recibe el estado de capas
+// (encendidas, estilo, orden, filtro) y pinta desde los descriptores del registro.
+//
+// Diseño robusto (evita el "no se ve nada al entrar" y el "no se apaga"):
+//  - la CARGA de datos es async y guarda en estado (dispara re-render al llegar);
+//  - el PINTADO es 100% SÍNCRONO y se re-ejecuta cuando cambian mapa/datos/estado, así
+//    que tras cada corrida el mapa refleja EXACTAMENTE estadoCapas (sin carreras async).
+import { useEffect, useRef, useState } from 'react';
+import { useLeaflet } from './useLeaflet.js';
+import { CAPAS, construirBandas, bandaDe, colorContinuo } from './registroCapas.js';
+
+const CENTRO_MX = [19.35, -99.14];
+const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/geoportal';
+
+export default function GeoportalMapa({
+  ambito, estadoCapas, orden, filtroSeccion, filtroUt, onTooltip, onMeta,
+}) {
+  const L = useLeaflet();
+  const contenedorRef = useRef(null);
+  const mapaRef = useRef(null);
+  const capasLeaflet = useRef({});          // capaId -> L.GeoJSON en el mapa
+  const tipRef = useRef(null);              // tooltip ÚNICO compartido
+  const [mapaListo, setMapaListo] = useState(false);
+  const [datos, setDatos] = useState({});   // endpoint -> geojson (en estado: re-pinta al llegar)
+
+  const onTooltipRef = useRef(onTooltip);
+  useEffect(() => { onTooltipRef.current = onTooltip; }, [onTooltip]);
+  const onMetaRef = useRef(onMeta);
+  useEffect(() => { onMetaRef.current = onMeta; }, [onMeta]);
+
+  // ── Inicializar el mapa una sola vez ──
+  useEffect(() => {
+    if (!L || mapaRef.current || !contenedorRef.current) return;
+    const mapa = L.map(contenedorRef.current, { zoomControl: true, attributionControl: true })
+      .setView(CENTRO_MX, 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '© OpenStreetMap',
+    }).addTo(mapa);
+    tipRef.current = L.tooltip({ direction: 'top', offset: [0, -6], opacity: 1, className: 'gp-tt-wrap' });
+    mapaRef.current = mapa;
+
+    // El mapa suele crearse antes de que su contenedor (dentro del panel/tabs del tablero)
+    // tenga su tamaño final → Leaflet lo ve con altura 0 y "no se ve nada". invalidateSize
+    // en cuanto hay layout, y un ResizeObserver para cualquier cambio de tamaño posterior.
+    const invalidar = () => { try { mapa.invalidateSize(false); } catch {} };
+    const raf = requestAnimationFrame(invalidar);
+    const t = setTimeout(invalidar, 200);
+    let ro;
+    if (typeof ResizeObserver !== 'undefined' && contenedorRef.current) {
+      ro = new ResizeObserver(() => invalidar());
+      ro.observe(contenedorRef.current);
+    }
+
+    setMapaListo(true);                     // ← dispara el primer pintado
+    return () => {
+      cancelAnimationFrame(raf); clearTimeout(t); if (ro) ro.disconnect();
+      mapa.remove(); mapaRef.current = null; tipRef.current = null; setMapaListo(false);
+    };
+  }, [L]);
+
+  // ── CARGA (async): baja el geojson de cada endpoint que alguna capa activa necesita ──
+  useEffect(() => {
+    let vivo = true;
+    const endpointsActivos = [...new Set(
+      CAPAS.filter((c) => (estadoCapas[c.id] || {}).activa).map((c) => c.endpoint)
+    )];
+    endpointsActivos.forEach(async (endpoint) => {
+      if (datos[endpoint]) return;          // ya en cache
+      let gj;
+      try {
+        const ep = endpoint.replace('/api/geoportal', '');
+        const url = `${API}${ep}${ambito != null ? `?ambito=${ambito}` : ''}`;
+        const r = await fetch(url, { credentials: 'include' });
+        gj = await r.json();
+      } catch { gj = { type: 'FeatureCollection', features: [] }; }
+      if (!vivo) return;
+      if (onMetaRef.current) onMetaRef.current(endpoint, gj.meta || null);
+      setDatos((prev) => (prev[endpoint] ? prev : { ...prev, [endpoint]: gj }));
+    });
+    return () => { vivo = false; };
+  }, [ambito, estadoCapas, datos]);
+
+  // Si cambia el ámbito, el cache anterior ya no aplica.
+  useEffect(() => { setDatos({}); }, [ambito]);
+
+  // ── PINTADO (síncrono): deja el mapa consistente con estadoCapas en cada corrida ──
+  useEffect(() => {
+    const mapa = mapaRef.current;
+    if (!L || !mapaListo || !mapa) return;
+    let ajustar = null;
+
+    CAPAS.forEach((capa) => {
+      const est = estadoCapas[capa.id] || {};
+      const yaPintada = capasLeaflet.current[capa.id];
+      const geojson = datos[capa.endpoint];
+
+      // No activa (o sin datos aún): quitar del mapa si estaba y salir.
+      if (!est.activa || !geojson) {
+        if (yaPintada) { mapa.removeLayer(yaPintada); delete capasLeaflet.current[capa.id]; }
+        return;
+      }
+
+      // Filtro por sección / UT (varias posibles).
+      const pasaFiltro = (props) => {
+        if (capa.escala === 'seccion' && filtroSeccion?.length)
+          return filtroSeccion.map(String).includes(String(props.seccion));
+        if (capa.escala === 'ut' && filtroUt?.length)
+          return filtroUt.map((s) => s.toLowerCase()).includes((props.nombre || '').toLowerCase());
+        return true;
+      };
+      // Bandas (si la capa las usa): vienen precalculadas en el meta del geojson.
+      const bandas = capa.bandas ? construirBandas(capa.bandas, geojson.meta) : null;
+      // Rango del meta para capas CONTINUAS (participación): el color se interpola, sin filtro.
+      const rango = capa.continua
+        ? { min: geojson.meta?.[capa.continua.metaMin], max: geojson.meta?.[capa.continua.metaMax] }
+        : null;
+      const claveDe = (props) => {
+        if (bandas) return bandaDe(bandas, props[capa.bandas.campo]);
+        if (capa.categoria)
+          return capa.categoria.valorDe ? capa.categoria.valorDe(props) : props[capa.categoria.campo];
+        return null;
+      };
+      const pasaCategoria = (props) => {
+        if (capa.continua) return est.cats?.continuo !== false; // toggle único de la capa continua
+        if (!est.cats) return true;
+        const v = claveDe(props);
+        return v == null ? true : est.cats[v] !== false;
+      };
+      // Filtro por RANGO de valor (slider sobre la barra de gradiente): sólo se muestran los
+      // features cuyo valor cae en [lo, hi]. Los sin dato (null) siguen visibles en gris.
+      const pasaRango = (props) => {
+        if (!capa.continua || !est.rango) return true;
+        const v = props[capa.continua.campo];
+        if (v == null) return true;
+        return Number(v) >= est.rango.lo && Number(v) <= est.rango.hi;
+      };
+
+      // (Re)crear la capa con el estilo actual (idempotente).
+      if (yaPintada) mapa.removeLayer(yaPintada);
+      const capaL = L.geoJSON(geojson, {
+        filter: (f) => pasaFiltro(f.properties) && pasaCategoria(f.properties) && pasaRango(f.properties),
+        // PUNTOS: círculo coloreado (por la categoría/actividad del feature).
+        pointToLayer: (f, latlng) => {
+          const col = capa.categoria
+            ? (capa.categoria.color ? capa.categoria.color(claveDe(f.properties)) : (f.properties.color || '#555'))
+            : (f.properties.color || (capa.estilo && capa.estilo.fillColor) || '#2E86C1');
+          return L.circleMarker(latlng, {
+            radius: capa.radio || 5, color: '#fff', weight: 1, opacity: 1,
+            fillColor: col, fillOpacity: 0.9,
+          });
+        },
+        style: (f) => {
+          // PUNTOS: el estilo lo pone pointToLayer (circleMarker); style no aplica.
+          if (capa.geom === 'punto') return {};
+          // LÍNEAS: color/grosor de la capa (rutas).
+          if (capa.geom === 'linea') {
+            return { color: (capa.estilo && capa.estilo.color) || '#6C3483',
+                     weight: capa.estilo?.weight || 3, opacity: (est.opacidad ?? 0.9) };
+          }
+          if (capa.continua) {
+            return { color: '#ffffff', weight: 1, opacity: 1,
+                     fillColor: colorContinuo(f.properties[capa.continua.campo], rango.min, rango.max, capa.continua.rampa),
+                     fillOpacity: 0.8 };
+          }
+          if (bandas) {
+            const b = bandas.find((x) => x.clave === bandaDe(bandas, f.properties[capa.bandas.campo]));
+            return { color: '#ffffff', weight: 1, opacity: 1, fillColor: b ? b.color : '#bbb', fillOpacity: 0.8 };
+          }
+          if (capa.estiloPorFeature) return capa.estiloPorFeature(f.properties, est);
+          return {
+            color: capa.estilo.color, weight: capa.estilo.weight, opacity: (est.opacidad ?? 0.9),
+            fillColor: capa.estilo.fillColor,
+            fillOpacity: est.relleno === false ? 0 : (capa.estilo.fillOpacity * (est.opacidad ?? 1)),
+          };
+        },
+        onEachFeature: (feature, layer) => {
+          const tt = capa.tooltip(feature.properties);
+          const html = `<div class="gp-tt"><div class="gp-tt-h">${tt.titulo}</div>` +
+            tt.filas.map(([k, v]) => `<div class="gp-tt-r"><span>${k}</span><b>${v}</b></div>`).join('') +
+            `</div>`;
+          layer.on('mouseover mousemove', (e) => {
+            const t = tipRef.current; if (!t) return;
+            t.setContent(html).setLatLng(e.latlng);
+            if (!mapa.hasLayer(t)) t.addTo(mapa);
+          });
+          layer.on('mouseout', () => { const t = tipRef.current; if (t && mapa.hasLayer(t)) mapa.closeTooltip(t); });
+          layer.on('click', () => onTooltipRef.current && onTooltipRef.current(capa.id, feature.properties));
+        },
+      });
+      capaL.addTo(mapa);
+      capasLeaflet.current[capa.id] = capaL;
+      if (!ajustar && geojson.features?.length) ajustar = capaL;
+    });
+
+    // Ajuste de vista una sola vez (a la primera capa con features).
+    if (ajustar && !mapa._gpAjustado) {
+      try { mapa.invalidateSize(false); mapa.fitBounds(ajustar.getBounds(), { padding: [20, 20] }); mapa._gpAjustado = true; } catch {}
+    }
+    // Aplicar orden z (arriba en `orden` = al frente).
+    orden.forEach((capaId) => {
+      const cl = capasLeaflet.current[capaId];
+      if (cl && mapa.hasLayer(cl)) cl.bringToFront();
+    });
+  }, [L, mapaListo, datos, estadoCapas, orden, filtroSeccion, filtroUt]);
+
+  return <div ref={contenedorRef} className="gp-mapa" />;
+}

@@ -1,0 +1,229 @@
+/* Geoportal de Territorio — F1. Tokens --gam-* con fallback para encajar en el tablero. */
+.gp-root {
+  --gp-guinda: var(--gam-guinda, #7a1f2b);
+  --gp-tinta: var(--gam-tinta, #1f2733);
+  --gp-borde: var(--gam-borde, #e2e5ea);
+  --gp-panel: var(--gam-panel, #ffffff);
+  --gp-fondo: var(--gam-fondo, #f6f7f9);
+  --gp-tenue: var(--gam-tenue, #6b7280);
+  display: flex; flex-direction: column;
+  height: 100%; min-height: 560px;
+  font-family: var(--gam-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  color: var(--gp-tinta); background: var(--gp-fondo);
+}
+
+/* ── Filtros (arriba) ── */
+.gp-filtros { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px;
+  background: var(--gp-panel); border-bottom: 1px solid var(--gp-borde); }
+.gp-filtros-tog { border: 1px solid var(--gp-borde); background: var(--gp-fondo);
+  color: var(--gp-tinta); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+.gp-filtros-tog:hover { border-color: var(--gp-guinda); }
+.gp-filtros-campos { display: flex; gap: 16px; flex-wrap: wrap; }
+
+/* ── Typeahead ── */
+.gp-ta { min-width: 200px; }
+.gp-ta-lbl { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--gp-tenue); margin-bottom: 3px; }
+.gp-ta-box { position: relative; }
+/* Control tipo "tags": chips + input en la misma caja. */
+.gp-ta-control { display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  padding: 4px 6px; min-height: 34px; box-sizing: border-box;
+  border: 1px solid var(--gp-borde); border-radius: 8px; background: #fff; }
+.gp-ta-control:focus-within { border-color: var(--gp-guinda);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gp-guinda) 15%, transparent); }
+.gp-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
+  background: color-mix(in srgb, var(--gp-guinda) 12%, #fff); color: var(--gp-guinda);
+  border: 1px solid color-mix(in srgb, var(--gp-guinda) 30%, #fff);
+  border-radius: 999px; padding: 2px 6px 2px 8px; line-height: 1.4; }
+.gp-chip-x { border: none; background: none; color: inherit; font-size: 14px; line-height: 1;
+  cursor: pointer; padding: 0; }
+.gp-ta-input { flex: 1; min-width: 80px; border: none; outline: none; font-size: 13px;
+  background: transparent; padding: 3px 2px; }
+.gp-ta-clear { border: none; background: none; font-size: 11px; color: var(--gp-tenue);
+  cursor: pointer; text-decoration: underline; padding: 0 4px; }
+.gp-ta-lista { position: absolute; z-index: 1200; top: calc(100% + 2px); left: 0; right: 0;
+  margin: 0; padding: 4px; list-style: none; max-height: 240px; overflow: auto;
+  background: #fff; border: 1px solid var(--gp-borde); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.gp-ta-lista li { padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.gp-ta-lista li:hover { background: color-mix(in srgb, var(--gp-guinda) 10%, #fff); }
+
+/* ── Cuerpo: panel de capas + visor ── */
+.gp-cuerpo { flex: 1; display: flex; min-height: 0; position: relative; }
+
+.gp-capas { width: 300px; flex-shrink: 0; background: var(--gp-panel);
+  border-right: 1px solid var(--gp-borde); overflow-y: auto; position: relative; transition: width .18s; }
+.gp-capas-col { width: 34px; overflow: hidden; }
+.gp-capas-tog { position: sticky; top: 0; z-index: 2; width: 100%; text-align: left;
+  border: none; border-bottom: 1px solid var(--gp-borde); background: var(--gp-panel);
+  color: var(--gp-guinda); font-weight: 600; padding: 10px 12px; cursor: pointer; font-size: 13px; }
+.gp-capas-cont { padding: 8px 12px 20px; }
+
+.gp-grupo { margin-top: 12px; }
+.gp-grupo h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--gp-guinda); border-bottom: 1px solid var(--gp-borde); padding-bottom: 4px; }
+.gp-grupo-vacio h4 { color: var(--gp-tenue); }
+.gp-proximo { font-size: 12px; color: var(--gp-tenue); font-style: italic; margin: 2px 0 0; }
+
+.gp-capa { padding: 5px 0; border-bottom: 1px dashed var(--gp-borde); }
+.gp-capa-fila { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.gp-capa-nombre { flex: 1; font-size: 13px; line-height: 1.2; }
+.gp-capa { cursor: grab; }
+.gp-capa:active { cursor: grabbing; }
+.gp-capa-drag { color: var(--gp-tenue); font-size: 14px; line-height: 1; cursor: grab;
+  user-select: none; letter-spacing: -1px; }
+.gp-capa-ctrl { display: flex; flex-wrap: wrap; gap: 12px; padding: 6px 0 2px 26px; }
+.gp-ctrl-rel, .gp-ctrl-op { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gp-tenue); }
+.gp-ctrl-op input[type=range] { width: 84px; accent-color: var(--gp-guinda); }
+
+/* ── Leyenda ── */
+.gp-leyenda-h { cursor: pointer; user-select: none; }
+.gp-ley-item { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 3px 0; }
+.gp-ley-sw { width: 16px; height: 16px; border-radius: 4px; display: inline-block; flex-shrink: 0; }
+.gp-leyenda-vacia { font-size: 12px; color: var(--gp-tenue); margin: 2px 0 0; }
+
+/* ── Visor ── */
+.gp-visor { flex: 1; min-width: 0; position: relative; }
+.gp-mapa { position: absolute; inset: 0; }
+
+/* ── Tooltips del mapa ── */
+/* Sin transición: el tooltip único no debe animar su reposición (evita el "arrastre"). */
+.leaflet-tooltip.gp-tt-wrap { transition: none !important; }
+.gp-tt-wrap { background: #fff !important; border: 1px solid var(--gam-borde, #e2e5ea) !important;
+  box-shadow: 0 6px 20px rgba(0,0,0,.14) !important; border-radius: 8px !important;
+  padding: 0 !important; opacity: 1 !important; }
+.gp-tt { padding: 8px 10px; min-width: 190px; font-family: system-ui, sans-serif; }
+.gp-tt-h { font-weight: 700; font-size: 13px; color: var(--gam-guinda, #7a1f2b);
+  margin-bottom: 5px; border-bottom: 1px solid #eee; padding-bottom: 4px; }
+.gp-tt-r { display: flex; justify-content: space-between; gap: 14px; font-size: 12px; padding: 2px 0; }
+.gp-tt-r span { color: #6b7280; }
+.gp-tt-r b { color: #1f2733; font-weight: 600; }
+
+/* Responsivo: en pantallas chicas el panel se vuelve overlay. */
+@media (max-width: 720px) {
+  .gp-capas { position: absolute; z-index: 1100; height: 100%; box-shadow: 4px 0 16px rgba(0,0,0,.12); }
+  .gp-filtros-campos { flex-direction: column; gap: 8px; }
+}
+
+/* ── Leyenda + filtro por categoría (capas coropléticas, p. ej. tipo de votante) ── */
+.gp-cat-lista { display: flex; flex-direction: column; gap: 3px; padding: 6px 0 4px 26px; }
+.gp-cat-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gp-tinta);
+  cursor: pointer; }
+.gp-cat-sw { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0;
+  border: 1px solid rgba(0,0,0,.15); }
+
+/* ── Leyenda de gradiente (capas coropléticas continuas, p. ej. participación) ── */
+.gp-grad { padding: 6px 0 4px 26px; }
+.gp-grad-barra { height: 10px; border-radius: 4px; border: 1px solid rgba(0,0,0,.12); }
+.gp-grad-lbls { display: flex; justify-content: space-between; gap: 8px; margin-top: 3px;
+  font-size: 10.5px; color: var(--gp-tenue); }
+
+/* Slider de RANGO (dos manijas) superpuesto a la barra de gradiente */
+.gp-rango { position: relative; height: 18px; margin-top: -12px; }
+.gp-rango-activo { position: absolute; top: 3px; height: 10px; border-radius: 4px;
+  outline: 2px solid rgba(31,93,138,.9); outline-offset: -1px; pointer-events: none; }
+.gp-rango-in { position: absolute; top: 0; left: 0; width: 100%; margin: 0;
+  -webkit-appearance: none; appearance: none; background: transparent; pointer-events: none; }
+.gp-rango-in::-webkit-slider-thumb { -webkit-appearance: none; appearance: none;
+  width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #1F5D8A;
+  cursor: pointer; pointer-events: auto; box-shadow: 0 1px 3px rgba(0,0,0,.3); margin-top: 1px; }
+.gp-rango-in::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff;
+  border: 2px solid #1F5D8A; cursor: pointer; pointer-events: auto; }
+.gp-rango-in::-webkit-slider-runnable-track { background: transparent; }
+.gp-rango-in::-moz-range-track { background: transparent; }
+.gp-rango-val { display: flex; align-items: center; gap: 8px; margin-top: 4px;
+  font-size: 10.5px; color: var(--gp-texto); }
+.gp-rango-reset { font-size: 10px; padding: 1px 7px; border-radius: 10px; cursor: pointer;
+  border: 1px solid rgba(0,0,0,.18); background: #fff; color: var(--gp-tenue); }
+.gp-rango-reset:hover { color: var(--gp-texto); border-color: rgba(0,0,0,.3); }
+
+/* ── Filtros dentro del panel (reemplazan la barra superior) ── */
+.gp-filtros-b { background: var(--gp-fondo); border-radius: 8px; }
+.gp-filtros-h { cursor: pointer; user-select: none; }
+.gp-filtros-b .gp-filtros-campos { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+
+/* Capa base fija: marca en lugar de checkbox */
+.gp-capa-fija { color: var(--gp-guinda); font-size: 12px; width: 13px; text-align: center; }
+
+.gp-banda-cargando { font-size: 11px; color: var(--gp-tenue); margin: 4px 0 2px 26px; }
+
+/* Encabezado de grupo colapsable (base/electoral/promoción/movilización) */
+.gp-grupo-h { cursor: pointer; user-select: none; display: flex; justify-content: space-between; align-items: center; }
+
+/* Sólo el handle inicia el arrastre (así el slider de opacidad no mueve el cuadro) */
+.gp-capa-drag { cursor: grab; user-select: none; }
+.gp-capa-drag:active { cursor: grabbing; }
+
+/* ══════════ Panel derecho de PROMOCIÓN ══════════ */
+.pm-root { width: 300px; flex-shrink: 0; background: var(--gp-panel);
+  border-left: 1px solid var(--gp-borde); position: relative; overflow-y: auto; }
+.pm-root.pm-col { width: 26px; }
+.pm-tog { position: absolute; top: 8px; left: 4px; z-index: 2; width: 20px; height: 24px;
+  border: 1px solid var(--gp-borde); background: #fff; border-radius: 6px; cursor: pointer;
+  color: var(--gp-tenue); font-size: 14px; line-height: 1; }
+.pm-cont { padding: 12px 14px 20px 14px; }
+.pm-titulo { font-size: 14px; font-weight: 700; color: var(--gp-tinta); margin: 2px 0 12px 14px; }
+.pm-bloque { border: 1px solid var(--gp-borde); border-radius: 10px; padding: 12px; margin-bottom: 12px;
+  background: var(--gp-fondo); }
+.pm-vacio { color: var(--gp-tenue); font-size: 12px; padding: 8px; }
+
+/* barra de avance */
+.pm-barra { margin: 7px 0; }
+.pm-barra-top { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--gp-tinta);
+  margin-bottom: 3px; }
+.pm-barra-top b { font-weight: 700; }
+.pm-barra-meta { color: var(--gp-tenue); font-weight: 400; }
+.pm-barra-track { height: 8px; background: #e6e8ec; border-radius: 5px; overflow: hidden; }
+.pm-barra-fill { height: 100%; border-radius: 5px; transition: width .25s ease; }
+.pm-cob-pct { font-size: 10.5px; color: var(--gp-tenue); margin: 2px 0 8px; }
+
+/* KPIs */
+.pm-kpis { display: flex; gap: 6px; margin: 8px 0; }
+.pm-kpi { flex: 1; background: #fff; border: 1px solid var(--gp-borde); border-radius: 8px;
+  padding: 7px 4px; text-align: center; }
+.pm-kpi-n { font-size: 16px; font-weight: 700; color: var(--gp-tinta); }
+.pm-kpi-l { font-size: 9.5px; color: var(--gp-tenue); line-height: 1.15; margin-top: 2px; }
+
+.pm-sub { margin-top: 10px; }
+.pm-sub-h { font-size: 11px; font-weight: 700; color: var(--gp-tenue); text-transform: uppercase;
+  letter-spacing: .03em; margin-bottom: 4px; }
+
+/* detalle */
+.pm-detalle { border-color: #1F5D8A55; }
+.pm-detalle-h { font-size: 13px; font-weight: 700; color: var(--gp-tinta); margin-bottom: 8px; }
+.pm-lideres { font-size: 11px; color: var(--gp-tenue); margin: 4px 0 2px; }
+.pm-dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 11.5px; margin: 0; }
+.pm-dl dt { color: var(--gp-tenue); }
+.pm-dl dd { margin: 0; color: var(--gp-tinta); }
+
+/* foto + carrusel */
+.pm-foto-wrap { position: relative; margin-top: 10px; }
+.pm-foto { width: 100%; height: 130px; object-fit: cover; border-radius: 8px; cursor: pointer;
+  display: block; }
+.pm-foto-n { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.65); color: #fff;
+  font-size: 10.5px; padding: 2px 8px; border-radius: 10px; cursor: pointer; }
+.pm-modal { position: fixed; inset: 0; background: rgba(0,0,0,.82); z-index: 1000;
+  display: flex; align-items: center; justify-content: center; }
+.pm-modal-in { position: relative; max-width: 90vw; max-height: 88vh; }
+.pm-modal-img { max-width: 90vw; max-height: 88vh; border-radius: 8px; display: block; }
+.pm-modal-x { position: absolute; top: -14px; right: -14px; width: 34px; height: 34px; border-radius: 50%;
+  border: none; background: #fff; cursor: pointer; font-size: 15px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.pm-modal-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 42px; height: 42px;
+  border-radius: 50%; border: none; background: rgba(255,255,255,.9); cursor: pointer; font-size: 24px;
+  line-height: 1; color: #333; }
+.pm-prev { left: -52px; } .pm-next { right: -52px; }
+.pm-modal-cont { position: absolute; bottom: -26px; left: 0; right: 0; text-align: center; color: #fff;
+  font-size: 12px; }
+@media (max-width: 900px) { .pm-prev { left: 4px; } .pm-next { right: 4px; } }
+
+/* ── Movilización: cifra grande + semáforo ── */
+.pm-mov-cifra { text-align: center; padding: 4px 0 10px; }
+.pm-mov-n { font-size: 30px; font-weight: 800; color: var(--gp-tinta); line-height: 1; }
+.pm-mov-l { font-size: 11px; color: var(--gp-tenue); margin-top: 4px; }
+.pm-semaforo { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px;
+  background: #fff; border: 1px solid var(--gp-borde); margin-bottom: 10px; }
+.pm-sem-luz { width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+  box-shadow: 0 0 0 3px rgba(0,0,0,.06); }
+.pm-sem-txt { display: flex; flex-direction: column; font-size: 11px; }
+.pm-sem-txt b { color: var(--gp-tinta); font-size: 12px; }
+.pm-sem-txt span { color: var(--gp-tenue); }

@@ -25,3 +25,4 @@ ingesta/.env
 ingesta/*.log
 ingesta/.venv/
 ingesta/__pycache__/
+electoral/scripts/data/
