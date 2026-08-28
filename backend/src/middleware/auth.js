@@ -2,6 +2,7 @@
 // Protege los routers. Lee la cookie de sesión, verifica la firma y deja
 // los datos del usuario en req.usuario para el resto de la cadena.
 import { verificarToken, COOKIE_NOMBRE } from "../auth/token.js";
+import { pool, SCHEMA } from "../db.js";
 
 /** Extrae la cookie sin depender de cookie-parser. */
 function leerCookie(req, nombre) {
@@ -35,6 +36,7 @@ export function requiereAuth(req, res, next) {
 /**
  * Exige uno de los roles indicados. Se usa después de requiereAuth:
  *   router.get("/ruta", requiereAuth, requiereRol("admin"), handler)
+ * (Rol GLOBAL del usuario — se conserva para Gestión y la administración de usuarios.)
  */
 export function requiereRol(...roles) {
   return (req, res, next) => {
@@ -45,6 +47,53 @@ export function requiereRol(...roles) {
       return res.status(403).json({ ok: false, error: "Sin permisos para esta acción" });
     }
     next();
+  };
+}
+
+/**
+ * Autorización por CAMPAÑA para el panel de Campañas (modelo de roles nuevo).
+ * Se usa después de requiereAuth:
+ *   router.post("/ruta", requiereAuth, requierePermiso("editar"), handler)
+ *
+ * Resuelve el permiso EFECTIVO del usuario sobre la campaña ACTIVA (considera
+ * membresía directa, alcance de cliente y superusuario) vía core.usuario_permisos.
+ * La campaña activa se toma, en orden, de: header 'x-campana-id', query o body.
+ *
+ * Deja el contexto resuelto en req.contexto = { campana_id, rol_sistema, permisos, ambito_id, ... }.
+ *
+ * @param {string|null} permiso  clave requerida: 'capturar'|'consultar'|'editar'|'configurar'|'administrar'.
+ *                               Si es null, solo exige que el usuario tenga acceso a la campaña.
+ */
+export function requierePermiso(permiso = null) {
+  return async (req, res, next) => {
+    if (!req.usuario) {
+      return res.status(401).json({ ok: false, error: "No autenticado" });
+    }
+    const campanaId = parseInt(
+      req.headers["x-campana-id"] || req.query?.campana_id || req.body?.campana_id,
+      10
+    );
+    if (!campanaId) {
+      return res.status(400).json({ ok: false, error: "Falta la campaña activa" });
+    }
+    try {
+      const r = await pool.query(
+        `SELECT ${SCHEMA}.usuario_permisos($1, $2) AS ctx`,
+        [req.usuario.id, campanaId]
+      );
+      const ctx = r.rows[0]?.ctx;
+      if (!ctx?.tiene_acceso) {
+        return res.status(403).json({ ok: false, error: "Sin acceso a esta campaña" });
+      }
+      if (permiso && !ctx.permisos?.[permiso]) {
+        return res.status(403).json({ ok: false, error: "Sin permiso para esta acción" });
+      }
+      req.contexto = { campana_id: campanaId, ...ctx };
+      next();
+    } catch (err) {
+      console.error("✗ requierePermiso:", err.message);
+      res.status(500).json({ ok: false, error: "Error de autorización" });
+    }
   };
 }
 

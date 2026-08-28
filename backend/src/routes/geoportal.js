@@ -109,16 +109,21 @@ router.get("/geoportal/promocion-actividad/:id", requiereAuth, async (req, res) 
 });
 
 // ───────── MOVILIZACIÓN Y DEFENSA DEL VOTO ─────────
-// Capa coroplética "Votantes movilizados" (por la campaña activa del ámbito).
+// Se sirven EN VIVO (no snapshot) porque cambian con cada captura.
+// Coropleta por sección: cuenta puntos confirmados válidos (trae confirmados/meta/pct/semáforo).
 router.get("/geoportal/movilizacion-votantes", requiereAuth, (req, res) =>
-  servirCapaSnapshot(res, resolverAmbito(req), "movilizacion-votantes", "geoportal_movilizacion_seccion"));
+  servirCapaSnapshot(res, resolverAmbito(req), "movilizacion-votantes", "geoportal_movilizacion_seccion_build"));
 
-// Métricas del panel (total confirmados/contactados + semáforo).
+// Capa de PUNTOS: cada persona movilizada (con estatus y validez; inválidos van marcados para atenuar).
+router.get("/geoportal/movilizacion-puntos", requiereAuth, (req, res) =>
+  servirCapaSnapshot(res, resolverAmbito(req), "movilizacion-puntos", "geoportal_movilizacion_puntos_build"));
+
+// Resumen del ámbito para el panel (confirmados/contactados/transportados/inválidos + meta + semáforo).
 router.get("/geoportal/movilizacion-metricas", requiereAuth, async (req, res) => {
   const ambitoId = resolverAmbito(req);
   try {
     const r = await pool.query(
-      `SELECT ${SCHEMA}.territorio_movilizacion_metricas(${SCHEMA}.territorio_campana_activa($1)) AS m`, [ambitoId]);
+      `SELECT ${SCHEMA}.movilizacion_resumen_ambito(${SCHEMA}.territorio_campana_activa($1)) AS m`, [ambitoId]);
     res.json(r.rows[0].m);
   } catch (e) {
     console.error("geoportal/movilizacion-metricas", e);
@@ -126,18 +131,53 @@ router.get("/geoportal/movilizacion-metricas", requiereAuth, async (req, res) =>
   }
 });
 
-// Detalle por sección (contactados y confirmados).
+// Semáforo de una sección (al seleccionarla): meta, confirmados, faltan, pct, semáforo.
 router.get("/geoportal/movilizacion-seccion/:seccionId", requiereAuth, async (req, res) => {
   const ambitoId = resolverAmbito(req);
   const seccionId = parseInt(req.params.seccionId, 10);
   try {
     const r = await pool.query(
-      `SELECT ${SCHEMA}.territorio_movilizacion_seccion(${SCHEMA}.territorio_campana_activa($1), $2) AS s`,
+      `SELECT ${SCHEMA}.movilizacion_semaforo(${SCHEMA}.territorio_campana_activa($1), 'seccion', $2) AS s`,
       [ambitoId, seccionId]);
     res.json(r.rows[0].s);
   } catch (e) {
     console.error("geoportal/movilizacion-seccion", e);
     res.status(500).json({ error: "No se pudo cargar la sección de movilización." });
+  }
+});
+
+// Semáforo de una casilla (al seleccionarla): mismos umbrales, por casilla de una sección.
+router.get("/geoportal/movilizacion-casilla/:seccionId/:casilla", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const seccionId = parseInt(req.params.seccionId, 10);
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.movilizacion_semaforo(${SCHEMA}.territorio_campana_activa($1), 'casilla', $2, $3) AS s`,
+      [ambitoId, seccionId, req.params.casilla]);
+    res.json(r.rows[0].s);
+  } catch (e) {
+    console.error("geoportal/movilizacion-casilla", e);
+    res.status(500).json({ error: "No se pudo cargar la casilla de movilización." });
+  }
+});
+
+// Capa de CASILLAS (puntos reales del catálogo): coloreadas por su semáforo de movilización.
+router.get("/geoportal/movilizacion-casillas", requiereAuth, (req, res) =>
+  servirCapaSnapshot(res, resolverAmbito(req), "movilizacion-casillas", "geoportal_movilizacion_casillas_build"));
+
+// Capa BASE de casillas (referencia): puntos coloreados/filtrados por familia (básica/contigua/…).
+router.get("/geoportal/casillas-base", requiereAuth, (req, res) =>
+  servirCapaSnapshot(res, resolverAmbito(req), "casillas-base", "geoportal_casillas_base_build"));
+
+// Opciones de los filtros multiescala del ámbito (según ambito_escala): listas por escala.
+router.get("/geoportal/filtro-opciones", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  try {
+    const r = await pool.query(`SELECT ${SCHEMA}.geoportal_filtro_opciones($1) AS o`, [ambitoId]);
+    res.json(r.rows[0].o);
+  } catch (e) {
+    console.error("geoportal/filtro-opciones", e);
+    res.status(500).json({ error: "No se pudieron cargar las opciones de filtro." });
   }
 });
 

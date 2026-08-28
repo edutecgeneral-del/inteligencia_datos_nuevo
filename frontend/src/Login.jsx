@@ -9,7 +9,8 @@ import "./Login.css";
  * absolutas del prototipo.
  *
  * - "ingresar" autentica contra POST /api/auth/login (cookie httpOnly de sesión).
- *   Al tener éxito llama onLogin(usuario) para que App conmute a la vista home.
+ *   Al tener éxito llama onLogin(usuario, contexto) para que App conmute a la vista home.
+ *   El 'contexto' trae las membresías/roles del usuario (o null si aún no tiene).
  * - "registrarme" queda visible pero SIN conectar (decisión de producto: las altas
  *   las hace un admin). Para activarlo, cablear onRegistrar; para quitarlo, borrar
  *   el bloque marcado más abajo.
@@ -64,7 +65,7 @@ export default function Login({ onLogin }) {
         setError(data.error || "No se pudo iniciar sesión.");
         return;
       }
-      onLogin?.(data.usuario);
+      onLogin?.(data.usuario, data.contexto ?? null);
     } catch {
       setError("No hay conexión con el servidor. Inténtalo de nuevo.");
     } finally {

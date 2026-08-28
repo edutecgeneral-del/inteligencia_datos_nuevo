@@ -13,7 +13,8 @@ const CENTRO_MX = [19.35, -99.14];
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/geoportal';
 
 export default function GeoportalMapa({
-  ambito, estadoCapas, orden, filtroSeccion, filtroUt, onTooltip, onMeta,
+  ambito, estadoCapas, orden, filtros, onTooltip, onMeta, onConteos, onCruces, onResumen, onFilas,
+  fechaBrigadeo,
 }) {
   const L = useLeaflet();
   const contenedorRef = useRef(null);
@@ -27,6 +28,14 @@ export default function GeoportalMapa({
   useEffect(() => { onTooltipRef.current = onTooltip; }, [onTooltip]);
   const onMetaRef = useRef(onMeta);
   useEffect(() => { onMetaRef.current = onMeta; }, [onMeta]);
+  const onConteosRef = useRef(onConteos);
+  useEffect(() => { onConteosRef.current = onConteos; }, [onConteos]);
+  const onCrucesRef = useRef(onCruces);
+  useEffect(() => { onCrucesRef.current = onCruces; }, [onCruces]);
+  const onResumenRef = useRef(onResumen);
+  useEffect(() => { onResumenRef.current = onResumen; }, [onResumen]);
+  const onFilasRef = useRef(onFilas);
+  useEffect(() => { onFilasRef.current = onFilas; }, [onFilas]);
 
   // ── Inicializar el mapa una sola vez ──
   useEffect(() => {
@@ -61,24 +70,30 @@ export default function GeoportalMapa({
   // ── CARGA (async): baja el geojson de cada endpoint que alguna capa activa necesita ──
   useEffect(() => {
     let vivo = true;
-    const endpointsActivos = [...new Set(
-      CAPAS.filter((c) => (estadoCapas[c.id] || {}).activa).map((c) => c.endpoint)
-    )];
-    endpointsActivos.forEach(async (endpoint) => {
-      if (datos[endpoint]) return;          // ya en cache
+    // El brigadeo se filtra por fecha; su clave de cache incluye la fecha para refrescar al cambiarla.
+    const activos = CAPAS.filter((c) => (estadoCapas[c.id] || {}).activa);
+    const endpointsActivos = [...new Set(activos.map((c) =>
+      c.id === 'brigadeo_puntos' && fechaBrigadeo ? `${c.endpoint}?fecha=${fechaBrigadeo}` : c.endpoint
+    ))];
+    endpointsActivos.forEach(async (endpointClave) => {
+      if (datos[endpointClave]) return;          // ya en cache
       let gj;
       try {
+        // Separa el endpoint real de la query de fecha (si la trae).
+        const [endpoint, qFecha] = endpointClave.split('?fecha=');
         const ep = endpoint.replace('/api/geoportal', '');
-        const url = `${API}${ep}${ambito != null ? `?ambito=${ambito}` : ''}`;
+        const sep = ambito != null ? `?ambito=${ambito}` : '';
+        const fechaQ = qFecha ? `&fecha=${qFecha}` : '';
+        const url = `${API}${ep}${sep}${fechaQ}`;
         const r = await fetch(url, { credentials: 'include' });
         gj = await r.json();
       } catch { gj = { type: 'FeatureCollection', features: [] }; }
       if (!vivo) return;
-      if (onMetaRef.current) onMetaRef.current(endpoint, gj.meta || null);
-      setDatos((prev) => (prev[endpoint] ? prev : { ...prev, [endpoint]: gj }));
+      if (onMetaRef.current) onMetaRef.current(endpointClave, gj.meta || null);
+      setDatos((prev) => (prev[endpointClave] ? prev : { ...prev, [endpointClave]: gj }));
     });
     return () => { vivo = false; };
-  }, [ambito, estadoCapas, datos]);
+  }, [ambito, estadoCapas, datos, fechaBrigadeo]);
 
   // Si cambia el ámbito, el cache anterior ya no aplica.
   useEffect(() => { setDatos({}); }, [ambito]);
@@ -88,11 +103,17 @@ export default function GeoportalMapa({
     const mapa = mapaRef.current;
     if (!L || !mapaListo || !mapa) return;
     let ajustar = null;
+    const conteos = {};   // capaId -> { categoria: nº } (para las gráficas del panel)
+    const cruces = {};    // capaId -> { capturista: { categoria: nº } } (vista por brigadista)
+    const resumenes = {}; // capaId -> [ { __id, __nombre, ...campos } ] (top/bottom del panel)
+    const filasTabla = {}; // capaId -> [ propsCompletas ] (tabla de atributos, ya filtrado)
 
     CAPAS.forEach((capa) => {
       const est = estadoCapas[capa.id] || {};
       const yaPintada = capasLeaflet.current[capa.id];
-      const geojson = datos[capa.endpoint];
+      const claveCache = capa.id === 'brigadeo_puntos' && fechaBrigadeo
+        ? `${capa.endpoint}?fecha=${fechaBrigadeo}` : capa.endpoint;
+      const geojson = datos[claveCache];
 
       // No activa (o sin datos aún): quitar del mapa si estaba y salir.
       if (!est.activa || !geojson) {
@@ -100,12 +121,30 @@ export default function GeoportalMapa({
         return;
       }
 
-      // Filtro por sección / UT (varias posibles).
+      // Filtro MULTIESCALA. Regla: para cada escala con selección activa, si el feature POSEE
+      // esa clave debe coincidir (unión dentro de la escala); si no la posee, esa escala no lo
+      // excluye. Entre escalas distintas: intersección (todas deben pasar).
       const pasaFiltro = (props) => {
-        if (capa.escala === 'seccion' && filtroSeccion?.length)
-          return filtroSeccion.map(String).includes(String(props.seccion));
-        if (capa.escala === 'ut' && filtroUt?.length)
-          return filtroUt.map((s) => s.toLowerCase()).includes((props.nombre || '').toLowerCase());
+        const f = filtros || {};
+        const inc = (arr, val) => arr.map(String).includes(String(val));
+        // Distrito federal
+        if (f.distrito_federal?.length && props.distrito_f != null && !inc(f.distrito_federal, props.distrito_f)) return false;
+        // Distrito local
+        if (f.distrito_local?.length && props.distrito_l != null && !inc(f.distrito_local, props.distrito_l)) return false;
+        // Sección
+        if (f.seccion?.length && props.seccion != null && !inc(f.seccion, props.seccion)) return false;
+        // Casilla (sólo afecta a capas que tienen casilla; las demás la ignoran)
+        if (f.casilla?.length && props.casilla != null && !f.casilla.includes(props.casilla)) return false;
+        // UT-colonia: el feature trae un array `uts`, o `nombre` (capa de colonias). Pasa si intersecta.
+        if (f.ut_colonia?.length) {
+          const propias = Array.isArray(props.uts) ? props.uts : (props.nombre ? [props.nombre] : null);
+          if (propias && propias.length && !propias.some((u) => f.ut_colonia.includes(u))) return false;
+        }
+        // Zona territorial: el feature trae un array `zonas`. Pasa si intersecta.
+        if (f.zona_territorial?.length) {
+          const propias = Array.isArray(props.zonas) ? props.zonas : null;
+          if (propias && propias.length && !propias.some((z) => f.zona_territorial.includes(z))) return false;
+        }
         return true;
       };
       // Bandas (si la capa las usa): vienen precalculadas en el meta del geojson.
@@ -134,6 +173,54 @@ export default function GeoportalMapa({
         if (v == null) return true;
         return Number(v) >= est.rango.lo && Number(v) <= est.rango.hi;
       };
+
+      // Conteo por categoría (para las gráficas del panel): cuenta lo VISIBLE (pasa filtro),
+      // sin importar si una categoría está apagada en la leyenda.
+      if (capa.categoria) {
+        const cc = {};
+        geojson.features.forEach((f) => {
+          if (!pasaFiltro(f.properties)) return;
+          const v = claveDe(f.properties);
+          if (v == null) return;
+          cc[v] = (cc[v] || 0) + 1;
+        });
+        conteos[capa.id] = cc;
+      }
+
+      // Cruce por agente (capturista) × categoría, para la vista "Por brigadista" (respeta filtro).
+      if (capa.desglose && capa.categoria) {
+        const cx = {};
+        geojson.features.forEach((f) => {
+          if (!pasaFiltro(f.properties)) return;
+          const agente = f.properties[capa.desglose.agente] || 'Sin capturista';
+          const cat = claveDe(f.properties);
+          if (cat == null) return;
+          if (!cx[agente]) cx[agente] = {};
+          cx[agente][cat] = (cx[agente][cat] || 0) + 1;
+        });
+        cruces[capa.id] = cx;
+      }
+
+      // Filas para el panel de extremos (secciones/colonias): nombre + métricas, sólo lo filtrado.
+      if (capa.resumen) {
+        const filas = [];
+        geojson.features.forEach((f) => {
+          if (!pasaFiltro(f.properties)) return;
+          const p = f.properties;
+          const fila = { __id: capa.resumen.id ? capa.resumen.id(p) : (p.seccion_id ?? p.ut_id),
+                         __nombre: capa.resumen.nombre(p) };
+          capa.resumen.campos.forEach((c) => { fila[c] = p[c]; });
+          filas.push(fila);
+        });
+        resumenes[capa.id] = filas;
+      }
+
+      // Filas completas para la tabla de atributos (todas las properties, sólo lo filtrado).
+      {
+        const fs = [];
+        geojson.features.forEach((f) => { if (pasaFiltro(f.properties)) fs.push(f.properties); });
+        filasTabla[capa.id] = fs;
+      }
 
       // (Re)crear la capa con el estilo actual (idempotente).
       if (yaPintada) mapa.removeLayer(yaPintada);
@@ -201,7 +288,12 @@ export default function GeoportalMapa({
       const cl = capasLeaflet.current[capaId];
       if (cl && mapa.hasLayer(cl)) cl.bringToFront();
     });
-  }, [L, mapaListo, datos, estadoCapas, orden, filtroSeccion, filtroUt]);
+
+    if (onConteosRef.current) onConteosRef.current(conteos);
+    if (onCrucesRef.current) onCrucesRef.current(cruces);
+    if (onResumenRef.current) onResumenRef.current(resumenes);
+    if (onFilasRef.current) onFilasRef.current(filasTabla);
+  }, [L, mapaListo, datos, estadoCapas, orden, filtros, fechaBrigadeo]);
 
   return <div ref={contenedorRef} className="gp-mapa" />;
 }

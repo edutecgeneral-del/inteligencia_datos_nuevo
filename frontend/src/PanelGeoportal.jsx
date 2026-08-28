@@ -6,10 +6,30 @@ import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import GeoportalMapa from './GeoportalMapa.jsx';
 import PanelPromocion from './PanelPromocion.jsx';
 import PanelMovilizacion from './PanelMovilizacion.jsx';
+import PanelBrigadeo from './PanelBrigadeo.jsx';
+import CarruselFotos from './CarruselFotos.jsx';
+import GraficaPastel from './GraficaPastel.jsx';
+import GraficaCategorias from './GraficaCategorias.jsx';
+import GraficaBrigadistas from './GraficaBrigadistas.jsx';
+import GraficaExtremos from './GraficaExtremos.jsx';
+import TablaAtributos from './TablaAtributos.jsx';
 import { CAPAS, GRUPOS, capasDeGrupo } from './registroCapas.js';
 import './PanelGeoportal.css';
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/geoportal';
+
+// Catálogo de escalas de filtro: etiqueta + placeholder. El orden define cómo se apilan.
+const ESCALAS_FILTRO = {
+  distrito_federal: { etiqueta: 'Distrito federal', ph: 'Agrega distritos…' },
+  distrito_local:   { etiqueta: 'Distrito local',   ph: 'Agrega distritos…' },
+  zona_territorial: { etiqueta: 'Zona territorial', ph: 'Agrega zonas…' },
+  ut_colonia:       { etiqueta: 'UT-colonia',       ph: 'Agrega colonias…' },
+  seccion:          { etiqueta: 'Sección',          ph: 'Agrega secciones…' },
+  casilla:          { etiqueta: 'Casilla',          ph: 'Agrega casillas…' },
+};
+const ORDEN_ESCALAS = ['distrito_federal', 'distrito_local', 'zona_territorial', 'ut_colonia', 'seccion', 'casilla'];
+// Escalas que NO son filtro interno (son el propio ámbito o más grandes).
+const ESCALAS_EXCLUIDAS = ['municipio', 'entidad', 'pais', 'nacional'];
 
 export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
   const ambito = ambitoId ?? municipioId ?? null;
@@ -32,7 +52,7 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(true);
   // Cada grupo de capas (base/electoral/promoción/movilización) colapsable, todos abiertos al inicio.
   const [gruposAbiertos, setGruposAbiertos] = useState(() =>
-    Object.fromEntries(GRUPOS.map((g) => [g.id, true])));
+    Object.fromEntries(GRUPOS.map((g) => [g.id, false])));
   // Qué módulo muestra el panel derecho (el último de promoción/movilización que se expandió).
   const [moduloLateral, setModuloLateral] = useState('promocion');
   const toggleGrupo = useCallback((id) => setGruposAbiertos((p) => {
@@ -42,30 +62,43 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
   }), []);
 
   // Filtros MÚLTIPLES: arrays de secciones / colonias seleccionadas.
-  const [filtroSeccion, setFiltroSeccion] = useState([]);
-  const [filtroUt, setFiltroUt] = useState([]);
-  const [opciones, setOpciones] = useState({ secciones: [], uts: [] });
+  // Filtros MULTIESCALA: { escala: [valores] }. Opciones vienen de /filtro-opciones del ámbito.
+  const [filtros, setFiltros] = useState({});
+  const [opcionesFiltro, setOpcionesFiltro] = useState({ escalas: [] });
   const [metas, setMetas] = useState({});           // endpoint -> meta (rango precalculado)
   const [seleccion, setSeleccion] = useState(null);
+  // Conteos por categoría que emite el mapa (ya filtrados) → alimentan las gráficas.
+  const [conteos, setConteos] = useState({});
+  const [cruces, setCruces] = useState({});           // { capaId: { capturista: { cat: nº } } }
+  const [vistaPanel, setVistaPanel] = useState('resumen'); // 'resumen' | 'desglose'
+  const [graficaSel, setGraficaSel] = useState(null); // capa elegida cuando hay varias con gráfica
+  const [derechaColapsada, setDerechaColapsada] = useState(false); // colapsar el panel derecho
+  const recibirConteos = useCallback((c) => setConteos(c), []);
+  const recibirCruces = useCallback((c) => setCruces(c), []);
+  const [resumenes, setResumenes] = useState({}); // { capaId: [ {__id,__nombre,...} ] }
+  const recibirResumen = useCallback((r) => setResumenes(r), []);
+  const [filasTabla, setFilasTabla] = useState({}); // { capaId: [propsCompletas] }
+  const recibirFilas = useCallback((f) => setFilasTabla(f), []);
+  const [tablaAbierta, setTablaAbierta] = useState(false);
+  const [fechaBrigadeo, setFechaBrigadeo] = useState(null); // filtro de calendario del brigadeo
+  const [fotosAbiertas, setFotosAbiertas] = useState(null); // { fotos, titulo } o null
 
   const arrastrando = useRef(null);
 
-  // Opciones de los filtros (números de sección y nombres de UT del ámbito).
+  // Opciones de los filtros MULTIESCALA del ámbito (desde /filtro-opciones) + metas de bandas.
   useEffect(() => {
     let vivo = true;
     (async () => {
       try {
         const qs = ambito != null ? `?ambito=${ambito}` : '';
-        const [s, u] = await Promise.all([
+        const [s, u, fo] = await Promise.all([
           fetch(`${API}/seccion-base${qs}`, { credentials: 'include' }).then((r) => r.json()),
           fetch(`${API}/ut-base${qs}`, { credentials: 'include' }).then((r) => r.json()),
+          fetch(`${API}/filtro-opciones${qs}`, { credentials: 'include' }).then((r) => r.json()),
         ]);
         if (!vivo) return;
-        const secciones = (s.features || []).map((f) => String(f.properties.seccion))
-          .sort((a, b) => Number(a) - Number(b));
-        const uts = [...new Set((u.features || []).map((f) => f.properties.nombre))]
-          .filter(Boolean).sort();
-        setOpciones({ secciones, uts });
+        setOpcionesFiltro(fo && fo.escalas ? fo : { escalas: [] });
+        setFiltros({}); // al cambiar de ámbito, se limpian los filtros
         // Guardar el meta (rango + bandas precalculadas) desde ya: cuando el usuario
         // encienda una capa de bandas, la leyenda aparece al instante (sin "Calculando…").
         setMetas((prev) => ({
@@ -130,7 +163,8 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
             {panelAbierto ? '‹ Capas' : '›'}
           </button>
           {panelAbierto && (
-            <div className="gp-capas-cont">
+            <>
+            <div className="gp-capas-scroll">
               {GRUPOS.map((g) => {
                 const capas = capasDeGrupo(g.id)
                   .slice()
@@ -296,32 +330,34 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
                   </section>
                 );
               })}
+            </div>
 
-              {/* Filtros al final del panel, colapsables igual que los grupos. */}
-              <section className="gp-grupo gp-filtros-b">
+              {/* Filtros: bloque FIJO al pie del panel (no scrollea con las capas). */}
+              <section className="gp-grupo gp-filtros-b gp-filtros-fijos">
                 <h4 className="gp-grupo-h" onClick={() => setFiltrosAbiertos((v) => !v)}>
                   Filtros {filtrosAbiertos ? '▾' : '▸'}
                 </h4>
                 {filtrosAbiertos && (
                   <div className="gp-filtros-campos">
-                    <MultiTypeahead
-                      etiqueta="Sección"
-                      placeholder="Agrega secciones…"
-                      opciones={opciones.secciones}
-                      seleccion={filtroSeccion}
-                      onCambiar={setFiltroSeccion}
-                    />
-                    <MultiTypeahead
-                      etiqueta="UT-colonia"
-                      placeholder="Agrega colonias…"
-                      opciones={opciones.uts}
-                      seleccion={filtroUt}
-                      onCambiar={setFiltroUt}
-                    />
+                    {ORDEN_ESCALAS
+                      .filter((e) => (opcionesFiltro.escalas || []).includes(e) && !ESCALAS_EXCLUIDAS.includes(e))
+                      .map((e) => (
+                        <MultiTypeahead
+                          key={e}
+                          etiqueta={ESCALAS_FILTRO[e].etiqueta}
+                          placeholder={ESCALAS_FILTRO[e].ph}
+                          opciones={(opcionesFiltro[e] || []).map(String)}
+                          seleccion={filtros[e] || []}
+                          onCambiar={(sel) => setFiltros((p) => ({ ...p, [e]: sel }))}
+                        />
+                      ))}
+                    {ORDEN_ESCALAS.filter((e) => (opcionesFiltro.escalas || []).includes(e) && !ESCALAS_EXCLUIDAS.includes(e)).length === 0 && (
+                      <div className="gp-leyenda-vacia">Sin filtros disponibles para este ámbito.</div>
+                    )}
                   </div>
                 )}
               </section>
-            </div>
+            </>
           )}
         </aside>
 
@@ -331,25 +367,214 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
             ambito={ambito}
             estadoCapas={estadoCapas}
             orden={ordenZ}
-            filtroSeccion={filtroSeccion}
-            filtroUt={filtroUt}
+            filtros={filtros}
             onTooltip={alSeleccionar}
             onMeta={recibirMeta}
+            onConteos={recibirConteos}
+            onCruces={recibirCruces}
+            onResumen={recibirResumen}
+            onFilas={recibirFilas}
+            fechaBrigadeo={fechaBrigadeo}
           />
+          {/* VENTANA FLOTANTE: tabla de atributos de la capa dominante */}
+          {tablaAbierta && (() => {
+            const capaDom = ordenZ
+              .map((id) => CAPAS.find((c) => c.id === id))
+              .find((c) => c && estadoCapas[c.id]?.activa && gruposAbiertos[c.grupo]);
+            if (!capaDom) return null;
+            return (
+              <TablaAtributos
+                capa={capaDom}
+                filas={filasTabla[capaDom.id] || []}
+                onCerrar={() => setTablaAbierta(false)}
+              />
+            );
+          })()}
         </div>
 
-        {/* Panel derecho: muestra el módulo activo (promoción o movilización) según el grupo expandido */}
+        {/* Carrusel de fotos del punto de brigadeo seleccionado */}
+        {fotosAbiertas && (
+          <CarruselFotos
+            fotos={fotosAbiertas.fotos}
+            titulo={fotosAbiertas.titulo}
+            onCerrar={() => setFotosAbiertas(null)}
+          />
+        )}
+
+        {/* Panel derecho. Regla:
+            - Sólo cuentan los grupos DESPLEGADOS.
+            - Manda la capa ACTIVA que esté más arriba en el panel de capas: su grupo define
+              el contenido (datos generales del módulo ARRIBA + gráfica de la capa ABAJO).
+            - Si no hay capa activa pero un módulo (promoción/movilización) está desplegado,
+              se muestra ese módulo (comportamiento previo). Colapsable. */}
         {(() => {
-          const modActivo =
-            (moduloLateral === 'movilizacion' && gruposAbiertos.movilizacion) ? 'movilizacion'
-            : (moduloLateral === 'promocion' && gruposAbiertos.promocion) ? 'promocion'
-            : gruposAbiertos.movilizacion ? 'movilizacion'
-            : gruposAbiertos.promocion ? 'promocion' : null;
-          if (modActivo === 'movilizacion')
-            return <PanelMovilizacion ambito={ambito} seleccion={seleccion} abierto={true} />;
-          if (modActivo === 'promocion')
-            return <PanelPromocion ambito={ambito} seleccion={seleccion} abierto={true} />;
-          return null;
+          const unidadDe = (c) => {
+            if (!c) return 'elementos';
+            if (c.geom === 'poligono') return 'secciones';
+            if (c.id === 'movilizacion_puntos') return 'votantes';
+            if (c.id === 'movilizacion_casillas' || c.id === 'casillas_base') return 'casillas';
+            if (c.id === 'promocion_puntos') return 'actividades';
+            return 'elementos';
+          };
+
+          // Capa activa dominante: la más arriba en el orden del panel, entre grupos desplegados.
+          const capaDominante = orden
+            .map((id) => CAPAS.find((c) => c.id === id))
+            .find((c) => c && estadoCapas[c.id]?.activa && gruposAbiertos[c.grupo]);
+          let grupoActivo = capaDominante?.grupo || null;
+          // Sin capa activa: cae al módulo desplegado (promoción o movilización).
+          if (!grupoActivo)
+            grupoActivo = gruposAbiertos.promocion ? 'promocion'
+              : gruposAbiertos.movilizacion ? 'movilizacion' : null;
+          if (!grupoActivo) return null;
+
+          // Capas CON gráfica del grupo activo (en orden del panel); la [0] es la más arriba.
+          const capasGraficaGrupo = orden
+            .map((id) => CAPAS.find((c) => c.id === id))
+            .filter((c) => c && c.grupo === grupoActivo && c.categoria && estadoCapas[c.id]?.activa);
+          const capaGraf = capasGraficaGrupo.find((c) => c.id === graficaSel) || capasGraficaGrupo[0] || null;
+
+          return (
+            <aside className={`pm-root ${derechaColapsada ? 'pm-col' : ''}`}>
+              <button className="pm-tog" onClick={() => setDerechaColapsada((v) => !v)}
+                title={derechaColapsada ? 'Expandir' : 'Colapsar'}>
+                {derechaColapsada ? '‹' : '›'}
+              </button>
+              {!derechaColapsada && capaDominante?.id === 'brigadeo_puntos' && (
+                <div className="pm-cont">
+                  <PanelBrigadeo ambito={ambito} fecha={fechaBrigadeo} onFecha={setFechaBrigadeo} />
+                  {seleccion?.capaId === 'brigadeo_puntos' && (seleccion.props?.n_fotos > 0) && (
+                    <button className="pm-tabla-btn" title="Ver fotos del registro"
+                      onClick={() => setFotosAbiertas({
+                        fotos: seleccion.props.fotos || [],
+                        titulo: `Fotos · ${seleccion.props.brigadista || 'Visita'}`,
+                      })}>
+                      <span className="pm-tabla-ico">▦</span> Ver fotos ({seleccion.props.n_fotos})
+                    </button>
+                  )}
+                  <button className="pm-tabla-btn" title="Mostrar tabla de datos"
+                    onClick={() => setTablaAbierta(true)}>
+                    <span className="pm-tabla-ico">▤</span> Tabla de datos
+                  </button>
+                </div>
+              )}
+              {!derechaColapsada && capaDominante?.id !== 'brigadeo_puntos' && (
+                <div className="pm-cont">
+                  {/* DATOS GENERALES del módulo — siempre ARRIBA */}
+                  {grupoActivo === 'movilizacion' &&
+                    <PanelMovilizacion ambito={ambito} seleccion={seleccion} abierto={true} embebido />}
+                  {grupoActivo === 'promocion' && !capaDominante?.conocimiento &&
+                    <PanelPromocion ambito={ambito} seleccion={seleccion} abierto={true} embebido />}
+
+                  {/* PASTEL de conocimiento del candidato (ámbito o unidad seleccionada) */}
+                  {capaDominante?.conocimiento && (() => {
+                    const filas = filasTabla[capaDominante.id] || [];
+                    const selMismaCapa = seleccion?.capaId === capaDominante.id ? seleccion.props : null;
+                    let conoce, efectivos, alcance;
+                    if (selMismaCapa) {
+                      conoce = selMismaCapa.conocen || 0;
+                      efectivos = selMismaCapa.efectivos || 0;
+                      alcance = capaDominante.conocimiento.unidad === 'ut'
+                        ? (selMismaCapa.nombre || 'Colonia')
+                        : `Sección ${selMismaCapa.seccion}`;
+                    } else {
+                      conoce = filas.reduce((a, f) => a + (f.conocen || 0), 0);
+                      efectivos = filas.reduce((a, f) => a + (f.efectivos || 0), 0);
+                      alcance = 'Todo el ámbito (toca una unidad para ver su detalle)';
+                    }
+                    return (
+                      <GraficaPastel titulo="Conocimiento del candidato"
+                        alcance={alcance} conoce={conoce} efectivos={efectivos} />
+                    );
+                  })()}
+
+                  {/* PANEL DE EXTREMOS (secciones/colonias): cifras del ámbito + top/bottom */}
+                  {capaDominante?.resumen && (() => {
+                    const R = capaDominante.resumen;
+                    const filas = resumenes[capaDominante.id] || [];
+                    const n = filas.length;
+                    const lnTotal = filas.reduce((a, f) => a + (Number(f.lista_nominal) || 0), 0);
+                    const conLn = filas.filter((f) => f.lista_nominal != null && f.participacion != null);
+                    const sumLn = conLn.reduce((a, f) => a + Number(f.lista_nominal), 0);
+                    const partGeneral = sumLn > 0
+                      ? conLn.reduce((a, f) => a + f.participacion * f.lista_nominal, 0) / sumLn : null;
+                    const conPart = filas.filter((f) => f.participacion != null);
+                    const media = conPart.length
+                      ? conPart.reduce((a, f) => a + f.participacion, 0) / conPart.length : null;
+                    const capdel = R.unidad.charAt(0).toUpperCase() + R.unidad.slice(1);
+
+                    const cifras = R.vista === 'brecha'
+                      ? [{ valor: media != null ? `${media.toFixed(1)}%` : '—', etiqueta: 'Media del ámbito' }]
+                      : [
+                          { valor: n.toLocaleString('es-MX'), etiqueta: `${capdel}s` },
+                          { valor: lnTotal.toLocaleString('es-MX'), etiqueta: 'Lista nominal' },
+                          { valor: partGeneral != null ? `${partGeneral.toFixed(1)}%` : '—', etiqueta: 'Participación gral.' },
+                        ];
+                    const esBrecha = R.vista === 'brecha';
+                    return (
+                      <GraficaExtremos
+                        titulo={capaDominante.nombre}
+                        unidadNombre={R.unidad}
+                        cifras={cifras}
+                        filas={filas}
+                        campoValor={esBrecha ? 'brecha_participacion' : 'participacion'}
+                        formato="pct"
+                        etiquetaValor={esBrecha ? 'Brecha vs media' : 'Participación'}
+                        divergente={esBrecha}
+                      />
+                    );
+                  })()}
+
+                  {/* GRÁFICA de la capa activa — ABAJO */}
+                  {!capaDominante?.resumen && capaGraf && (
+                    <>
+                      {capasGraficaGrupo.length > 1 && (
+                        <div className="gc-sel">
+                          <label className="gc-sel-lbl">Gráfica de la capa</label>
+                          <select value={capaGraf.id} onChange={(e) => setGraficaSel(e.target.value)}>
+                            {capasGraficaGrupo.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                          </select>
+                        </div>
+                      )}
+                      {/* Capas con desglose ofrecen dos vistas: resumen por categoría / por agente */}
+                      {capaGraf.desglose && (
+                        <div className="gc-sel">
+                          <label className="gc-sel-lbl">Vista</label>
+                          <select value={vistaPanel} onChange={(e) => setVistaPanel(e.target.value)}>
+                            <option value="resumen">Resumen por categoría</option>
+                            <option value="desglose">Por {capaGraf.desglose.unidad}</option>
+                          </select>
+                        </div>
+                      )}
+                      {capaGraf.desglose && vistaPanel === 'desglose' ? (
+                        <GraficaBrigadistas
+                          titulo={capaGraf.nombre}
+                          unidad={capaGraf.desglose.unidad}
+                          cruce={cruces[capaGraf.id] || {}}
+                          categoria={capaGraf.categoria}
+                        />
+                      ) : (
+                        <GraficaCategorias
+                          titulo={capaGraf.nombre}
+                          unidad={unidadDe(capaGraf)}
+                          conteos={conteos[capaGraf.id] || {}}
+                          categoria={capaGraf.categoria}
+                        />
+                      )}
+                    </>
+                  )}
+
+                  {/* Botón: mostrar tabla de datos de la capa dominante */}
+                  {capaDominante && (
+                    <button className="pm-tabla-btn" title="Mostrar tabla de datos"
+                      onClick={() => setTablaAbierta(true)}>
+                      <span className="pm-tabla-ico">▤</span> Tabla de datos
+                    </button>
+                  )}
+                </div>
+              )}
+            </aside>
+          );
         })()}
       </div>
     </div>
@@ -363,8 +588,8 @@ function MultiTypeahead({ etiqueta, placeholder, opciones, seleccion, onCambiar 
   const coincidencias = useMemo(() => {
     const q = texto.trim().toLowerCase();
     const disponibles = opciones.filter((o) => !seleccion.includes(o));
-    if (!q) return disponibles.slice(0, 12);
-    return disponibles.filter((o) => o.toLowerCase().includes(q)).slice(0, 12);
+    if (!q) return disponibles;
+    return disponibles.filter((o) => o.toLowerCase().includes(q));
   }, [texto, opciones, seleccion]);
 
   const agregar = (o) => { onCambiar([...seleccion, o]); setTexto(''); };

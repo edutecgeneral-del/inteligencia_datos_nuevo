@@ -72,6 +72,37 @@ export function colorContinuo(valor, min, max, stops) {
 // Rampa secuencial blanco → rojo (para "más = rojo", p. ej. votantes movilizados).
 export const BR = [[255, 255, 255], [209, 64, 64]];
 
+// Paleta de la capa de puntos de movilización, por estatus del votante.
+// 'invalido' = punto marcado no válido por el coordinador (se pinta atenuado).
+export const ESTATUS_MOV = {
+  confirmado:   { etiqueta: 'Confirmado (ya votó)',   color: '#2e9e5b' },
+  transportado: { etiqueta: 'Transportado (en camino)', color: '#e0a52a' },
+  contactado:   { etiqueta: 'Contactado',             color: '#5b8def' },
+  invalido:     { etiqueta: 'Inválido',               color: '#bdbbb3' },
+};
+
+// Brigadeo puerta a puerta: efectivo vs no efectivo (para color y filtro de la capa).
+export const BRIGADEO_EFECTIVO = {
+  efectivo:    { etiqueta: 'Efectivo',    color: '#2e9e5b' }, // verde
+  no_efectivo: { etiqueta: 'No efectivo', color: '#d1434a' }, // rojo
+};
+
+// Semáforo de movilización por casilla (avance de confirmados vs meta de la casilla).
+export const SEMAFORO_MOV = {
+  verde:    { etiqueta: 'Verde (>80% de meta)',   color: '#2e9e5b' },
+  amarillo: { etiqueta: 'Amarillo (50–80%)',      color: '#e0a52a' },
+  rojo:     { etiqueta: 'Rojo (<50%)',            color: '#d1434a' },
+  sin_meta: { etiqueta: 'Sin meta',               color: '#bdbbb3' },
+};
+
+// Familias de casilla (capa base): normalizadas en la columna casilla_familia.
+export const FAMILIA_CASILLA = {
+  basica:         { etiqueta: 'Básica',         color: '#2b6cb0' },
+  contigua:       { etiqueta: 'Contigua',       color: '#38a169' },
+  extraordinaria: { etiqueta: 'Extraordinaria', color: '#dd6b20' },
+  especial:       { etiqueta: 'Especial',       color: '#805ad5' },
+};
+
 // Bandas de una capa: vienen PRECALCULADAS de la base en meta.bandas (una sola función
 // multiámbito las genera con sus cortes, color y etiqueta). El front sólo las lee y pinta.
 // Fallback local sólo si un endpoint viejo no las trae (no debería pasar).
@@ -130,6 +161,14 @@ export const CAPAS = [
     activaPorDefecto: true,
     // clave para el filtro typeahead de sección
     claveFiltro: (p) => String(p.seccion),
+    // Panel derecho (top/bottom + cifras del ámbito).
+    resumen: {
+      id: (p) => p.seccion_id,
+      nombre: (p) => `Sección ${p.seccion}`,
+      campos: ['lista_nominal', 'participacion', 'brecha_participacion'],
+      unidad: 'sección', unidadPlural: 'secciones',
+      vista: 'base', // cifras: nº + lista nominal + participación general; gráfica: participación
+    },
     // Contenido del tooltip, derivado de las properties del feature.
     tooltip: (p) => ({
       titulo: `Sección ${p.seccion}`,
@@ -144,6 +183,33 @@ export const CAPAS = [
     }),
   },
   {
+    id: 'casillas_base',
+    nombre: 'Casillas',
+    grupo: 'base',
+    escala: 'seccion',
+    geom: 'punto',
+    radio: 5,
+    endpoint: '/api/geoportal/casillas-base',
+    activaPorDefecto: false,
+    claveFiltro: (p) => String(p.seccion),
+    categoria: {
+      campo: 'familia',
+      valores: ['basica', 'contigua', 'extraordinaria', 'especial'],
+      etiqueta: (v) => (FAMILIA_CASILLA[v] || { etiqueta: v }).etiqueta,
+      color:    (v) => (FAMILIA_CASILLA[v] || { color: '#555' }).color,
+    },
+    tooltip: (p) => ({
+      titulo: `Casilla ${p.casilla}`,
+      filas: [
+        ['Tipo', p.tipo || '—'],
+        ['Sección', p.seccion != null ? String(p.seccion) : '—'],
+        ['Ubicación', p.ubicacion || '—'],
+        ['Lista nominal', p.lista_nominal != null ? num(p.lista_nominal) : '—'],
+        ['Urna electrónica', p.urna ? 'Sí' : 'No'],
+      ],
+    }),
+  },
+  {
     id: 'ut',
     nombre: 'Unidades territoriales (colonias)',
     grupo: 'base',
@@ -154,6 +220,13 @@ export const CAPAS = [
     estilo: estiloReferencia('#2f5d8a', '#2f5d8a'),
     activaPorDefecto: false,
     claveFiltro: (p) => p.nombre,
+    resumen: {
+      id: (p) => p.ut_id,
+      nombre: (p) => p.nombre,
+      campos: ['lista_nominal', 'participacion', 'brecha_participacion'],
+      unidad: 'colonia', unidadPlural: 'colonias',
+      vista: 'base',
+    },
     tooltip: (p) => ({
       titulo: p.nombre,
       filas: [
@@ -219,6 +292,13 @@ export const CAPAS = [
     endpoint: '/api/geoportal/seccion-base',
     activaPorDefecto: false,
     claveFiltro: (p) => String(p.seccion),
+    resumen: {
+      id: (p) => p.seccion_id,
+      nombre: (p) => `Sección ${p.seccion}`,
+      campos: ['participacion', 'brecha_participacion'],
+      unidad: 'sección', unidadPlural: 'secciones',
+      vista: 'brecha', // cifra: media del ámbito; gráfica: brecha (divergente)
+    },
     continua: { campo: 'brecha_participacion', metaMin: 'brecha_min', metaMax: 'brecha_max' },
     leyendaGradiente: {
       colores: ['#d14040', '#e0a52a', '#2e9e5b'],
@@ -247,6 +327,13 @@ export const CAPAS = [
     endpoint: '/api/geoportal/ut-base',
     activaPorDefecto: false,
     claveFiltro: (p) => p.nombre,
+    resumen: {
+      id: (p) => p.ut_id,
+      nombre: (p) => p.nombre,
+      campos: ['participacion', 'brecha_participacion'],
+      unidad: 'colonia', unidadPlural: 'colonias',
+      vista: 'brecha',
+    },
     continua: { campo: 'brecha_participacion', metaMin: 'brecha_min', metaMax: 'brecha_max' },
     leyendaGradiente: {
       colores: ['#d14040', '#e0a52a', '#2e9e5b'],
@@ -334,6 +421,60 @@ export const CAPAS = [
   },
 
   // ───────── PROMOCIÓN DEL VOTO ─────────
+  // Conocimiento del candidato por SECCIÓN (coropleta: % que conoce sobre diálogos efectivos).
+  {
+    id: 'conocimiento_seccion',
+    nombre: 'Conocimiento del candidato (sección)',
+    grupo: 'promocion',
+    escala: 'seccion',
+    geom: 'poligono',
+    endpoint: '/api/geoportal/conocimiento-seccion',
+    activaPorDefecto: false,
+    claveFiltro: (p) => String(p.seccion),
+    continua: { campo: 'pct', metaMin: 'pct_min', metaMax: 'pct_max',
+                rampa: RG },
+    leyendaGradiente: {
+      colores: ['#d1434a', '#e0a52a', '#2e9e5b'],
+      etiquetaMin: '0%', etiquetaMax: '100%', metaMin: 'pct_min', metaMax: 'pct_max',
+    },
+    conocimiento: { unidad: 'seccion' },
+    tooltip: (p) => ({
+      titulo: `Sección ${p.seccion}`,
+      filas: [
+        ['Conoce al candidato', p.pct != null ? `${p.pct}%` : 'Sin datos'],
+        ['Conocen', p.conocen != null ? String(p.conocen) : '—'],
+        ['Diálogos efectivos', p.efectivos != null ? String(p.efectivos) : '—'],
+      ],
+    }),
+  },
+
+  // Conocimiento del candidato por UT-COLONIA (colonia real por GPS de cada visita).
+  {
+    id: 'conocimiento_ut',
+    nombre: 'Conocimiento del candidato (UT-colonia)',
+    grupo: 'promocion',
+    escala: 'ut',
+    geom: 'poligono',
+    endpoint: '/api/geoportal/conocimiento-ut',
+    activaPorDefecto: false,
+    claveFiltro: (p) => p.nombre,
+    continua: { campo: 'pct', metaMin: 'pct_min', metaMax: 'pct_max',
+                rampa: RG },
+    leyendaGradiente: {
+      colores: ['#d1434a', '#e0a52a', '#2e9e5b'],
+      etiquetaMin: '0%', etiquetaMax: '100%', metaMin: 'pct_min', metaMax: 'pct_max',
+    },
+    conocimiento: { unidad: 'ut' },
+    tooltip: (p) => ({
+      titulo: p.nombre || 'Colonia',
+      filas: [
+        ['Conoce al candidato', p.pct != null ? `${p.pct}%` : 'Sin datos'],
+        ['Conocen', p.conocen != null ? String(p.conocen) : '—'],
+        ['Diálogos efectivos', p.efectivos != null ? String(p.efectivos) : '—'],
+      ],
+    }),
+  },
+
   // Cobertura por sección: coroplético continuo por nº de actividades (0 → rojo, más → verde).
   {
     id: 'promocion_cobertura',
@@ -377,7 +518,12 @@ export const CAPAS = [
       etiqueta: (v) => (ACTIVIDAD_PROMO[v] || { etiqueta: v }).etiqueta,
       color:    (v) => (ACTIVIDAD_PROMO[v] || { color: '#555' }).color,
     },
-    tooltip: (p) => ({
+    // Vista "Por brigadista": barras apiladas por capturista, segmentadas por tipo de actividad.
+    desglose: { agente: 'capturista', unidad: 'actividades' },
+    tooltip: (p) => {
+      // Etiqueta de la cantidad según la actividad (sólo se muestra cuando aporta, > 1).
+      const UNIDAD_ACT = { volanteo: 'Volantes', brigadeo: 'Contactos', entrega: 'Entregas' };
+      return {
       titulo: p.actividad_nombre || 'Actividad',
       filas: [
         ['Tipo', p.tipo || '—'],
@@ -385,9 +531,11 @@ export const CAPAS = [
         ['Colonia', p.colonia || '—'],
         ['Fecha', p.fecha || '—'],
         ['Brigada', p.lider_brigada || '—'],
+        ...(p.cantidad > 1 ? [[UNIDAD_ACT[p.actividad] || 'Cantidad', num(p.cantidad)]] : []),
         ...(p.n_fotos ? [['Fotos', String(p.n_fotos)]] : []),
       ],
-    }),
+      };
+    },
   },
 
   // Rutas de brigada: capa de líneas.
@@ -412,6 +560,37 @@ export const CAPAS = [
     }),
   },
 
+  // Brigadeo puerta a puerta: cada punto es una vivienda visitada / persona entrevistada.
+  {
+    id: 'brigadeo_puntos',
+    nombre: 'Brigadas (puntos)',
+    grupo: 'promocion',
+    escala: 'seccion',
+    geom: 'punto',
+    radio: 5,
+    endpoint: '/api/geoportal/brigadeo-puntos',
+    activaPorDefecto: false,
+    claveFiltro: (p) => String(p.seccion),
+    // Color y filtro por efectivo / no efectivo (derivado de 'efectivo' bool en las props).
+    categoria: {
+      campo: 'efectivo_cat',
+      valores: ['efectivo', 'no_efectivo'],
+      etiqueta: (v) => (BRIGADEO_EFECTIVO[v] || { etiqueta: v }).etiqueta,
+      color:    (v) => (BRIGADEO_EFECTIVO[v] || { color: '#555' }).color,
+    },
+    tooltip: (p) => ({
+      titulo: p.efectivo ? 'Diálogo efectivo' : 'No efectivo',
+      filas: [
+        ['Brigadista', p.brigadista || '—'],
+        ['Coordinador', p.coordinador || '—'],
+        ['N.º de brigada', p.num_brigada || '—'],
+        ['Diálogo', p.efectivo ? 'Efectivo' : 'No efectivo'],
+        ['Fecha', p.fecha || '—'],
+      ],
+    }),
+  },
+
+
   // ───────── MOVILIZACIÓN Y DEFENSA DEL VOTO ─────────
   // Votantes movilizados por sección: coroplético continuo por confirmados (más = rojo, menos = blanco).
   {
@@ -423,17 +602,82 @@ export const CAPAS = [
     endpoint: '/api/geoportal/movilizacion-votantes',
     activaPorDefecto: false,
     claveFiltro: (p) => String(p.seccion),
-    continua: { campo: 'confirmados', metaMin: 'min_conf', metaMax: 'max_conf', rampa: BR },
+    continua: { campo: 'confirmados', metaMin: 'min_conf', metaMax: 'max_conf', rampa: RG },
     leyendaGradiente: {
-      colores: ['#ffffff', '#d14040'],
+      colores: ['#d14040', '#e0a52a', '#2e9e5b'],
       etiquetaMin: 'Menos', etiquetaMax: 'Más',
       metaMin: 'min_conf', metaMax: 'max_conf',
     },
     tooltip: (p) => ({
       titulo: `Sección ${p.seccion}`,
       filas: [
-        ['Contactados', p.contactados != null ? num(p.contactados) : '—'],
         ['Confirmados', p.confirmados != null ? num(p.confirmados) : '—'],
+        ['Meta', p.meta != null ? num(p.meta) : '—'],
+        ['Avance', p.pct != null ? `${p.pct}%` : '—'],
+      ],
+    }),
+  },
+
+  // Votantes movilizados (PUNTOS): cada persona, coloreada por estatus; inválidos atenuados.
+  {
+    id: 'movilizacion_puntos',
+    nombre: 'Votantes (puntos)',
+    grupo: 'movilizacion',
+    escala: 'seccion',
+    geom: 'punto',
+    radio: 5,
+    endpoint: '/api/geoportal/movilizacion-puntos',
+    activaPorDefecto: false,
+    claveFiltro: (p) => String(p.seccion),
+    categoria: {
+      campo: 'clase',
+      valores: ['confirmado', 'transportado', 'contactado', 'invalido'],
+      etiqueta: (v) => (ESTATUS_MOV[v] || { etiqueta: v }).etiqueta,
+      color:    (v) => (ESTATUS_MOV[v] || { color: '#555' }).color,
+    },
+    // Vista "Por brigadista": barras apiladas por capturista, segmentadas por la categoría de arriba.
+    desglose: { agente: 'capturista', unidad: 'votantes' },
+    tooltip: (p) => ({
+      titulo: p.valido === false ? 'Punto inválido' : (ESTATUS_MOV[p.estatus]?.etiqueta || 'Votante'),
+      filas: [
+        ['Estatus', ESTATUS_MOV[p.estatus]?.etiqueta || p.estatus || '—'],
+        ['Brigadista', p.capturista || '—'],
+        ['Sección', p.seccion != null ? String(p.seccion) : '—'],
+        ['Casilla', p.casilla || '—'],
+        ...(p.valido === false ? [['Validez', 'Marcado inválido']] : []),
+      ],
+    }),
+  },
+
+  // Casillas (PUNTOS reales del catálogo INE): coloreadas por su semáforo de movilización.
+  {
+    id: 'movilizacion_casillas',
+    nombre: 'Casillas (semáforo)',
+    grupo: 'movilizacion',
+    escala: 'seccion',
+    geom: 'punto',
+    radio: 6,
+    endpoint: '/api/geoportal/movilizacion-casillas',
+    activaPorDefecto: false,
+    claveFiltro: (p) => String(p.seccion),
+    categoria: {
+      campo: 'semaforo',
+      valores: ['verde', 'amarillo', 'rojo', 'sin_meta'],
+      etiqueta: (v) => (SEMAFORO_MOV[v] || { etiqueta: v }).etiqueta,
+      color:    (v) => (SEMAFORO_MOV[v] || { color: '#555' }).color,
+    },
+    // Vista "Por responsable de casilla" (selector en el panel, como brigadistas en actividades).
+    desglose: { agente: 'responsable', unidad: 'responsable' },
+    tooltip: (p) => ({
+      titulo: `Casilla ${p.casilla}`,
+      filas: [
+        ['Tipo', p.tipo || '—'],
+        ['Sección', p.seccion != null ? String(p.seccion) : '—'],
+        ['Responsable', p.responsable || '—'],
+        ['Confirmados', p.confirmados != null ? String(p.confirmados) : '—'],
+        ['Meta', p.meta != null ? String(p.meta) : '—'],
+        ['Avance', p.pct != null ? `${p.pct}%` : '—'],
+        ['Ubicación', p.ubicacion || '—'],
       ],
     }),
   },

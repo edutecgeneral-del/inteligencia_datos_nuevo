@@ -1,0 +1,68 @@
+/* CapturaMovilizacion.css — mobile-first, un solo tono guinda para encajar en el tablero. */
+.cap-envo {
+  --g: var(--gam-guinda, #7a1f2b);
+  --bd: var(--gam-borde, #e2e5ea);
+  --tn: var(--gam-tenue, #6b7280);
+  max-width: 480px; margin: 0 auto; padding: 14px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2733;
+}
+.cap-cargando, .cap-vacio { color: var(--tn); padding: 24px; text-align: center; }
+.cap-error { background: #fdecec; color: #b3261e; border: 1px solid #f5c2c0;
+  border-radius: 10px; padding: 14px; text-align: center; }
+
+.cap-h { font-size: 18px; font-weight: 700; margin: 4px 0 2px; }
+.cap-sub { color: var(--tn); font-size: 13px; margin: 0 0 14px; }
+.cap-secs { display: flex; flex-direction: column; gap: 8px; }
+.cap-sec { padding: 14px; border: 1px solid var(--bd); border-radius: 12px; background: #fff;
+  font-size: 15px; font-weight: 600; cursor: pointer; text-align: left; }
+.cap-sec.ppal { border-color: var(--g); color: var(--g); }
+.cap-sec:active { transform: scale(.99); }
+
+.cap-barra { display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 10px; }
+.cap-jornada { font-size: 16px; font-weight: 700; color: var(--g); }
+.cap-contador { font-size: 12px; color: var(--tn); }
+.cap-cambiar { border: 1px solid var(--bd); background: #fff; border-radius: 8px;
+  padding: 6px 12px; font-size: 13px; cursor: pointer; }
+
+.cap-mapa { height: 220px; border-radius: 12px; overflow: hidden; border: 1px solid var(--bd); }
+
+.cap-acciones { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.cap-gps { flex: 1; background: var(--g); color: #fff; border: none; border-radius: 10px;
+  padding: 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cap-o { font-size: 12px; color: var(--tn); }
+
+.cap-geo { background: #f6f7f9; border: 1px solid var(--bd); border-radius: 10px;
+  padding: 10px 12px; margin-bottom: 8px; }
+.cap-geo-fila { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 0; }
+.cap-geo-fila span { color: var(--tn); }
+.cap-warn { color: #d1434a; }
+.cap-aviso { font-size: 12px; color: #8a5a00; background: #fff7e6; border: 1px solid #ffe1a6;
+  border-radius: 8px; padding: 8px; margin-top: 6px; }
+
+.cap-lbl { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--tn); margin: 12px 0 5px; }
+.cap-select { width: 100%; border: 1px solid var(--bd); border-radius: 10px; padding: 12px;
+  font-size: 14px; background: #fff; }
+
+.cap-estatus { display: flex; gap: 8px; }
+.cap-est { flex: 1; border: 1px solid var(--bd); background: #fff; border-radius: 10px;
+  padding: 11px 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+.cap-fotos { display: flex; gap: 8px; flex-wrap: wrap; }
+.cap-foto { position: relative; width: 76px; height: 76px; border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--bd); }
+.cap-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cap-foto button { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px;
+  border-radius: 50%; border: none; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; }
+.cap-foto-add { width: 76px; height: 76px; border: 2px dashed var(--bd); border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; font-size: 30px; color: var(--tn);
+  cursor: pointer; }
+
+.cap-msg { margin: 12px 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; text-align: center; }
+.cap-msg.ok { background: #e8f6ee; color: #1e7a44; border: 1px solid #b6e2c6; }
+.cap-msg.err { background: #fdecec; color: #b3261e; border: 1px solid #f5c2c0; }
+
+.cap-guardar { width: 100%; margin-top: 14px; background: var(--g); color: #fff; border: none;
+  border-radius: 12px; padding: 15px; font-size: 16px; font-weight: 700; cursor: pointer; }
+.cap-guardar:disabled { opacity: .5; cursor: not-allowed; }

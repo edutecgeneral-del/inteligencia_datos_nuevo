@@ -26,3 +26,4 @@ ingesta/*.log
 ingesta/.venv/
 ingesta/__pycache__/
 electoral/scripts/data/
+electoral/scripts/*.csv

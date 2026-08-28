@@ -3,9 +3,10 @@
 // importa pool/SCHEMA de db.js y devuelve JSON.
 //
 // Rutas (se montan bajo /api):
-//   POST /api/auth/login    { usuario, password }  -> cookie de sesión + datos del usuario
+//   POST /api/auth/login    { usuario, password }  -> cookie de sesión + datos del usuario + contexto
 //   POST /api/auth/logout                          -> borra la cookie
-//   GET  /api/auth/me                              -> usuario de la sesión actual
+//   GET  /api/auth/me                              -> usuario de la sesión actual + contexto
+//   GET  /api/auth/contexto                        -> relee el contexto (membresías/roles) sin re-login
 //   GET  /api/auth/usuarios        (admin)         -> lista de usuarios
 //   POST /api/auth/usuarios        (admin)         -> alta de usuario
 //   PATCH /api/auth/usuarios/:id   (admin)         -> activar/desactivar, cambiar rol o contraseña
@@ -30,9 +31,23 @@ const publico = (u) => ({
   rol: u.rol,
   municipio_id: u.municipio_id,
   sistema: u.sistema,
+  es_superusuario: u.es_superusuario,
   activo: u.activo,
   ultimo_acceso: u.ultimo_acceso,
 });
+
+// Contexto de roles/aislamiento del usuario (cliente, campañas, ámbito, perfil, permisos).
+// Resuelto en la base por core.usuario_contexto. Si algo falla, devuelve null y el front
+// cae al comportamiento por 'sistema' (compatibilidad con usuarios aún sin membresías).
+async function contextoDe(usuarioId) {
+  try {
+    const r = await pool.query(`SELECT ${SCHEMA}.usuario_contexto($1) AS c`, [usuarioId]);
+    return r.rows[0]?.c ?? null;
+  } catch (err) {
+    console.error("✗ contextoDe:", err.message);
+    return null;
+  }
+}
 
 // ───────────────────────── login ─────────────────────────
 router.post("/auth/login", async (req, res) => {
@@ -99,7 +114,7 @@ router.post("/auth/login", async (req, res) => {
 
     const token = emitirToken(u);
     res.cookie(COOKIE_NOMBRE, token, opcionesCookie());
-    res.json({ ok: true, usuario: publico(u) });
+    res.json({ ok: true, usuario: publico(u), contexto: await contextoDe(u.id) });
   } catch (err) {
     console.error("✗ /api/auth/login:", err.message);
     res.status(500).json({ ok: false, error: "Error al iniciar sesión" });
@@ -123,11 +138,19 @@ router.get("/auth/me", requiereAuth, async (req, res) => {
     if (!r.rows.length) {
       return res.status(401).json({ ok: false, error: "Sesión no válida" });
     }
-    res.json({ ok: true, usuario: publico(r.rows[0]) });
+    res.json({ ok: true, usuario: publico(r.rows[0]), contexto: await contextoDe(req.usuario.id) });
   } catch (err) {
     console.error("✗ /api/auth/me:", err.message);
     res.status(500).json({ ok: false, error: err.message });
   }
+});
+
+// ───────────────────── contexto (roles) ──────────────────
+// Relee las membresías/permisos del usuario sin rehacer login (p. ej. tras cambiar de campaña).
+router.get("/auth/contexto", requiereAuth, async (req, res) => {
+  const contexto = await contextoDe(req.usuario.id);
+  if (!contexto) return res.status(500).json({ ok: false, error: "No se pudo resolver el contexto" });
+  res.json({ ok: true, contexto });
 });
 
 // ─────────────── administración de usuarios ───────────────

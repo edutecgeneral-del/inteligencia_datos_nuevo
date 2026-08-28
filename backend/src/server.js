@@ -27,6 +27,10 @@ import territorioRouter from "./routes/territorio.js";
 import { pool, SCHEMA } from "./db.js";
 import coloniasRouter from "./routes/colonias.js";
 import dashboardRouter from "./routes/dashboard.js";
+import brigadeoRouter from "./routes/brigadeo.js";
+
+import capturaRouter from "./routes/captura.js";
+import { UPLOAD_DIR, UPLOAD_URL_BASE } from "./lib/fotos.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -39,7 +43,8 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
+//app.use(express.json());
+app.use(express.json({ limit: "12mb" }));
 app.use(morgan("dev"));
 app.use("/api", authRouter); // --- autenticación ---
 app.use("/api", serviciosUrbanosRouter); 
@@ -55,7 +60,13 @@ app.use("/api", encuestasRouter);
 app.use("/api", redesRouter);
 app.use("/api", digitalRouter);
 app.use("/api", territorioRouter);
-app.use("/api", geoportalRouter);   
+app.use("/api", geoportalRouter);  
+app.use("/api", brigadeoRouter); 
+
+app.use("/api", capturaRouter);
+if (UPLOAD_URL_BASE.startsWith("/")) {
+  app.use(UPLOAD_URL_BASE, express.static(UPLOAD_DIR));
+}
 
 // --- Healthcheck: confirma que el servidor y la BD responden ---
 app.get("/api/health", async (req, res) => {

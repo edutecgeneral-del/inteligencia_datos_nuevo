@@ -1,0 +1,15 @@
+/* PanelCaptura.css — pestañas del módulo de captura. */
+.pcap { --g: var(--gam-guinda, #7a1f2b); --bd: var(--gam-borde, #e2e5ea); --tn: var(--gam-tenue, #6b7280); }
+
+.pcap-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--bd);
+  padding: 0 8px; overflow-x: auto; }
+.pcap-tab { border: none; background: none; padding: 12px 16px; font-size: 14px; font-weight: 600;
+  color: var(--tn); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap;
+  display: flex; align-items: center; gap: 6px; }
+.pcap-tab.on { color: var(--g); border-bottom-color: var(--g); }
+.pcap-tab.deshab { opacity: .5; cursor: not-allowed; }
+.pcap-pronto { font-size: 9px; text-transform: uppercase; letter-spacing: .04em;
+  background: #eee; color: var(--tn); border-radius: 8px; padding: 1px 6px; }
+
+.pcap-cuerpo { padding: 8px 0; }
+.pcap-vacio { color: var(--tn); text-align: center; padding: 40px 16px; }

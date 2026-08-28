@@ -6,6 +6,11 @@
 //   'gestion'  → <Home> (pilares de core.pilares) → tablero del pilar
 //   'campanas' → <HomeCampanas> (módulos de core.modulos_electorales) → panel del módulo
 //
+// Además resuelve el CONTEXTO de roles (membresías: cliente, campaña, ámbito, perfil,
+// permisos) desde /auth/me y /auth/login. Hoy se propaga a los paneles; el enrutamiento
+// por rol y el selector de campaña se activan cuando existan las pantallas de captura y
+// usuarios con membresías. Mientras tanto, el ruteo por 'sistema' sigue igual (compat).
+//
 // Todo dinámico desde la base: pilares, módulos y su estado navegable vienen de
 // endpoints; agregar uno no requiere tocar este archivo.
 import { useState, useEffect } from "react";
@@ -21,6 +26,7 @@ import PanelEstrategia from "./PanelEstrategia";
 import PanelDigital from "./PanelDigital"
 import PanelGeoportal from "./PanelGeoportal.jsx";
 import PanelTerritorio from "./PanelTerritorio.jsx";
+import PanelCaptura from "./PanelCaptura.jsx";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
@@ -39,10 +45,12 @@ const PANELES_CAMPANAS = {
   digital: PanelDigital,
   // territorio: PanelTerritorio,
   territorio: PanelGeoportal,
+  captura: PanelCaptura,
 };
 
 export default function App() {
   const [usuario, setUsuario] = useState(null);
+  const [contexto, setContexto] = useState(null); // membresías/roles del usuario (o null)
   const [verificando, setVerificando] = useState(true);
 
   // Navegación por estado. 'home' o la clave de un pilar/módulo.
@@ -52,16 +60,25 @@ export default function App() {
   useEffect(() => {
     fetch(`${API}/api/auth/me`, { credentials: "include" })
       .then((r) => r.json())
-      .then((d) => setUsuario(d.ok ? d.usuario : null))
-      .catch(() => setUsuario(null))
+      .then((d) => {
+        if (d.ok) { setUsuario(d.usuario); setContexto(d.contexto ?? null); }
+        else { setUsuario(null); setContexto(null); }
+      })
+      .catch(() => { setUsuario(null); setContexto(null); })
       .finally(() => setVerificando(false));
   }, []);
+
+  function alIniciarSesion(u, ctx) {
+    setUsuario(u);
+    setContexto(ctx ?? null);
+  }
 
   async function cerrarSesion() {
     try {
       await fetch(`${API}/api/auth/logout`, { method: "POST", credentials: "include" });
     } catch { /* aunque falle la red, limpiamos el estado local */ }
     setUsuario(null);
+    setContexto(null);
     setVista("home");
     setActivo(null);
   }
@@ -85,7 +102,7 @@ export default function App() {
   }
 
   if (!usuario) {
-    return <Login onLogin={setUsuario} />;
+    return <Login onLogin={alIniciarSesion} />;
   }
 
   const esCampanas = usuario.sistema === "campanas";
@@ -93,7 +110,7 @@ export default function App() {
   // Home según el sistema del usuario.
   if (vista === "home") {
     return esCampanas
-      ? <HomeCampanas usuario={usuario} onAbrirModulo={abrir} onCerrarSesion={cerrarSesion} />
+      ? <HomeCampanas usuario={usuario} contexto={contexto} onAbrirModulo={abrir} onCerrarSesion={cerrarSesion} />
       : <Home usuario={usuario} onAbrirPilar={abrir} onCerrarSesion={cerrarSesion} />;
   }
 
@@ -116,7 +133,7 @@ export default function App() {
       />
       <div className="app-tablero-cuerpo">
         {Detalle
-          ? <Detalle municipioId={usuario.municipio_id} usuario={usuario} />
+          ? <Detalle municipioId={usuario.municipio_id} usuario={usuario} contexto={contexto} />
           : <div className="app-vacio">{etiquetaVacia}</div>}
       </div>
     </div>

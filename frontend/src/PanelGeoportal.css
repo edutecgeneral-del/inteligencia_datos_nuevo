@@ -25,7 +25,6 @@
 .gp-ta-lbl { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
   color: var(--gp-tenue); margin-bottom: 3px; }
 .gp-ta-box { position: relative; }
-/* Control tipo "tags": chips + input en la misma caja. */
 .gp-ta-control { display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
   padding: 4px 6px; min-height: 34px; box-sizing: border-box;
   border: 1px solid var(--gp-borde); border-radius: 8px; background: #fff; }
@@ -52,12 +51,18 @@
 .gp-cuerpo { flex: 1; display: flex; min-height: 0; position: relative; }
 
 .gp-capas { width: 300px; flex-shrink: 0; background: var(--gp-panel);
-  border-right: 1px solid var(--gp-borde); overflow-y: auto; position: relative; transition: width .18s; }
+  border-right: 1px solid var(--gp-borde); position: relative; transition: width .18s;
+  display: flex; flex-direction: column; min-height: 0; }
 .gp-capas-col { width: 34px; overflow: hidden; }
-.gp-capas-tog { position: sticky; top: 0; z-index: 2; width: 100%; text-align: left;
+.gp-capas-tog { flex-shrink: 0; z-index: 2; width: 100%; text-align: left;
   border: none; border-bottom: 1px solid var(--gp-borde); background: var(--gp-panel);
   color: var(--gp-guinda); font-weight: 600; padding: 10px 12px; cursor: pointer; font-size: 13px; }
 .gp-capas-cont { padding: 8px 12px 20px; }
+/* Zona de CAPAS: única que scrollea (los filtros quedan fijos abajo). */
+.gp-capas-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 12px 16px; }
+/* Filtros FIJOS al pie del panel. */
+.gp-filtros-fijos { flex-shrink: 0; margin: 0; border-top: 1px solid var(--gp-borde);
+  background: var(--gp-panel); padding: 8px 12px 12px; border-radius: 0; }
 
 .gp-grupo { margin-top: 12px; }
 .gp-grupo h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
@@ -87,7 +92,6 @@
 .gp-mapa { position: absolute; inset: 0; }
 
 /* ── Tooltips del mapa ── */
-/* Sin transición: el tooltip único no debe animar su reposición (evita el "arrastre"). */
 .leaflet-tooltip.gp-tt-wrap { transition: none !important; }
 .gp-tt-wrap { background: #fff !important; border: 1px solid var(--gam-borde, #e2e5ea) !important;
   box-shadow: 0 6px 20px rgba(0,0,0,.14) !important; border-radius: 8px !important;
@@ -105,20 +109,20 @@
   .gp-filtros-campos { flex-direction: column; gap: 8px; }
 }
 
-/* ── Leyenda + filtro por categoría (capas coropléticas, p. ej. tipo de votante) ── */
+/* ── Leyenda + filtro por categoría ── */
 .gp-cat-lista { display: flex; flex-direction: column; gap: 3px; padding: 6px 0 4px 26px; }
 .gp-cat-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gp-tinta);
   cursor: pointer; }
 .gp-cat-sw { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0;
   border: 1px solid rgba(0,0,0,.15); }
 
-/* ── Leyenda de gradiente (capas coropléticas continuas, p. ej. participación) ── */
+/* ── Leyenda de gradiente ── */
 .gp-grad { padding: 6px 0 4px 26px; }
 .gp-grad-barra { height: 10px; border-radius: 4px; border: 1px solid rgba(0,0,0,.12); }
 .gp-grad-lbls { display: flex; justify-content: space-between; gap: 8px; margin-top: 3px;
   font-size: 10.5px; color: var(--gp-tenue); }
 
-/* Slider de RANGO (dos manijas) superpuesto a la barra de gradiente */
+/* Slider de RANGO (dos manijas) */
 .gp-rango { position: relative; height: 18px; margin-top: -12px; }
 .gp-rango-activo { position: absolute; top: 3px; height: 10px; border-radius: 4px;
   outline: 2px solid rgba(31,93,138,.9); outline-offset: -1px; pointer-events: none; }
@@ -137,7 +141,7 @@
   border: 1px solid rgba(0,0,0,.18); background: #fff; color: var(--gp-tenue); }
 .gp-rango-reset:hover { color: var(--gp-texto); border-color: rgba(0,0,0,.3); }
 
-/* ── Filtros dentro del panel (reemplazan la barra superior) ── */
+/* ── Filtros dentro del panel ── */
 .gp-filtros-b { background: var(--gp-fondo); border-radius: 8px; }
 .gp-filtros-h { cursor: pointer; user-select: none; }
 .gp-filtros-b .gp-filtros-campos { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
@@ -147,14 +151,12 @@
 
 .gp-banda-cargando { font-size: 11px; color: var(--gp-tenue); margin: 4px 0 2px 26px; }
 
-/* Encabezado de grupo colapsable (base/electoral/promoción/movilización) */
 .gp-grupo-h { cursor: pointer; user-select: none; display: flex; justify-content: space-between; align-items: center; }
 
-/* Sólo el handle inicia el arrastre (así el slider de opacidad no mueve el cuadro) */
 .gp-capa-drag { cursor: grab; user-select: none; }
 .gp-capa-drag:active { cursor: grabbing; }
 
-/* ══════════ Panel derecho de PROMOCIÓN ══════════ */
+/* ══════════ Panel derecho ══════════ */
 .pm-root { width: 300px; flex-shrink: 0; background: var(--gp-panel);
   border-left: 1px solid var(--gp-borde); position: relative; overflow-y: auto; }
 .pm-root.pm-col { width: 26px; }
@@ -167,7 +169,6 @@
   background: var(--gp-fondo); }
 .pm-vacio { color: var(--gp-tenue); font-size: 12px; padding: 8px; }
 
-/* barra de avance */
 .pm-barra { margin: 7px 0; }
 .pm-barra-top { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--gp-tinta);
   margin-bottom: 3px; }
@@ -177,7 +178,6 @@
 .pm-barra-fill { height: 100%; border-radius: 5px; transition: width .25s ease; }
 .pm-cob-pct { font-size: 10.5px; color: var(--gp-tenue); margin: 2px 0 8px; }
 
-/* KPIs */
 .pm-kpis { display: flex; gap: 6px; margin: 8px 0; }
 .pm-kpi { flex: 1; background: #fff; border: 1px solid var(--gp-borde); border-radius: 8px;
   padding: 7px 4px; text-align: center; }
@@ -188,7 +188,6 @@
 .pm-sub-h { font-size: 11px; font-weight: 700; color: var(--gp-tenue); text-transform: uppercase;
   letter-spacing: .03em; margin-bottom: 4px; }
 
-/* detalle */
 .pm-detalle { border-color: #1F5D8A55; }
 .pm-detalle-h { font-size: 13px; font-weight: 700; color: var(--gp-tinta); margin-bottom: 8px; }
 .pm-lideres { font-size: 11px; color: var(--gp-tenue); margin: 4px 0 2px; }
@@ -196,7 +195,6 @@
 .pm-dl dt { color: var(--gp-tenue); }
 .pm-dl dd { margin: 0; color: var(--gp-tinta); }
 
-/* foto + carrusel */
 .pm-foto-wrap { position: relative; margin-top: 10px; }
 .pm-foto { width: 100%; height: 130px; object-fit: cover; border-radius: 8px; cursor: pointer;
   display: block; }
@@ -227,3 +225,127 @@
 .pm-sem-txt { display: flex; flex-direction: column; font-size: 11px; }
 .pm-sem-txt b { color: var(--gp-tinta); font-size: 12px; }
 .pm-sem-txt span { color: var(--gp-tenue); }
+
+/* ── Gráfica de categorías (panel lateral derecho, reutilizable por capa) ── */
+.gc { border: 1px solid var(--gp-borde); border-radius: 10px; padding: 12px; margin-bottom: 12px;
+  background: var(--gp-fondo); }
+.gc-h { font-size: 13px; font-weight: 700; color: var(--gp-tinta); margin-bottom: 2px; }
+.gc-total { font-size: 11px; color: var(--gp-tenue); margin-bottom: 8px; }
+.gc-total b { color: var(--gp-tinta); }
+.gc-filas { display: flex; flex-direction: column; gap: 7px; }
+.gc-fila { display: grid; grid-template-columns: 1fr; gap: 3px; }
+.gc-lbl { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--gp-tinta); }
+.gc-sw { width: 11px; height: 11px; border-radius: 3px; flex-shrink: 0; border: 1px solid rgba(0,0,0,.12); }
+.gc-bar-track { height: 8px; background: #e6e8ec; border-radius: 5px; overflow: hidden; }
+.gc-bar { height: 100%; border-radius: 5px; transition: width .25s ease; min-width: 2px; }
+.gc-val { display: flex; justify-content: flex-end; gap: 6px; font-size: 11px; color: var(--gp-tenue); }
+.gc-val b { color: var(--gp-tinta); }
+.gc-sel { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.gc-sel-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-tenue); }
+.gc-sel select { border: 1px solid var(--gp-borde); border-radius: 8px; padding: 6px 8px;
+  font-size: 12.5px; background: #fff; color: var(--gp-tinta); }
+
+/* ── Gráfica por brigadista (barras apiladas horizontales, scroll ~10 visibles) ── */
+.gb { border: 1px solid var(--gp-borde); border-radius: 10px; padding: 12px; margin-bottom: 12px;
+  background: var(--gp-fondo); }
+.gb-h { font-size: 13px; font-weight: 700; color: var(--gp-tinta); margin-bottom: 2px; }
+.gb-total { font-size: 11px; color: var(--gp-tenue); margin-bottom: 8px; }
+.gb-total b { color: var(--gp-tinta); }
+.gb-leyenda { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.gb-leg-item { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--gp-tenue); }
+.gb-leg-sw { width: 10px; height: 10px; border-radius: 3px; border: 1px solid rgba(0,0,0,.12); }
+.gb-lista { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px;
+  padding-right: 4px; }
+.gb-fila { display: flex; flex-direction: column; gap: 3px; }
+.gb-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.gb-persona { font-size: 11.5px; color: var(--gp-tinta); white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+.gb-n { font-size: 11.5px; color: var(--gp-tinta); flex-shrink: 0; }
+.gb-bar { display: flex; height: 14px; border-radius: 4px; overflow: hidden; min-width: 2px;
+  background: #e6e8ec; }
+.gb-seg { height: 100%; transition: width .25s ease; }
+.gb-vacio { font-size: 12px; color: var(--gp-tenue); padding: 8px; }
+
+/* ── Panel de extremos (secciones/colonias): cifras + top/bottom ── */
+.ge { border: 1px solid var(--gp-borde); border-radius: 10px; padding: 12px; margin-bottom: 12px;
+  background: var(--gp-fondo); }
+.ge-h { font-size: 13px; font-weight: 700; color: var(--gp-tinta); margin-bottom: 10px; }
+.ge-cifras { display: flex; gap: 6px; margin-bottom: 12px; }
+.ge-cifra { flex: 1; background: #fff; border: 1px solid var(--gp-borde); border-radius: 8px;
+  padding: 8px 4px; text-align: center; }
+.ge-cifra-n { font-size: 15px; font-weight: 700; color: var(--gp-tinta); line-height: 1.1; }
+.ge-cifra-l { font-size: 9.5px; color: var(--gp-tenue); margin-top: 3px; line-height: 1.15; }
+.ge-metrica { font-size: 10px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--gp-tenue); margin-bottom: 6px; }
+.ge-grupo { margin-bottom: 10px; }
+.ge-grupo-h { font-size: 11px; font-weight: 700; color: var(--gp-guinda);
+  text-transform: uppercase; letter-spacing: .03em; margin-bottom: 5px; }
+.ge-fila { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; gap: 6px;
+  padding: 2px 0; }
+.ge-nom { font-size: 11px; color: var(--gp-tinta); white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+.ge-val { font-size: 11px; color: var(--gp-tinta); }
+.ge-bar-track { height: 9px; background: #e6e8ec; border-radius: 5px; overflow: hidden;
+  position: relative; }
+.ge-bar { height: 100%; border-radius: 5px; transition: width .25s ease; min-width: 2px; }
+.ge-div { background: #eef0f3; }
+.ge-bar-cero { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #b8bcc4; }
+.ge-nota { font-size: 10px; color: var(--gp-tenue); font-style: italic; margin-top: 4px; }
+.ge-vacio { font-size: 12px; color: var(--gp-tenue); padding: 8px; }
+
+/* ── Botón "Tabla de datos" en el panel derecho ── */
+.pm-tabla-btn { width: 100%; margin-top: 8px; display: flex; align-items: center; justify-content: center;
+  gap: 6px; border: 1px solid var(--gp-borde); background: #fff; color: var(--gp-tinta);
+  border-radius: 8px; padding: 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.pm-tabla-btn:hover { border-color: var(--gp-guinda); color: var(--gp-guinda); }
+.pm-tabla-ico { font-size: 14px; }
+
+/* ── Tabla de atributos: VENTANA FLOTANTE (movible, minimizable, cerrable) ── */
+.tabla-win { position: fixed; z-index: 1300;
+  background: var(--gp-panel); border: 1px solid var(--gp-borde); border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.22); display: flex; flex-direction: column; overflow: hidden; }
+.tabla-win.min { max-height: none; }
+.tabla-barra { display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 12px; background: var(--gp-guinda); color: #fff; cursor: move; user-select: none;
+  flex-shrink: 0; }
+.tabla-titulo { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.tabla-grip { opacity: .8; font-size: 12px; }
+.tabla-n { font-size: 11px; opacity: .85; font-weight: 400; }
+.tabla-acciones { display: flex; align-items: center; gap: 6px; }
+.tabla-btn { border: 1px solid rgba(255,255,255,.5); background: rgba(255,255,255,.14); color: #fff;
+  border-radius: 7px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.tabla-btn:hover:not(:disabled) { background: rgba(255,255,255,.26); }
+.tabla-btn:disabled { opacity: .5; cursor: not-allowed; }
+.tabla-ico { border: none; background: rgba(255,255,255,.14); color: #fff; width: 26px; height: 26px;
+  border-radius: 6px; cursor: pointer; font-size: 12px; line-height: 1; }
+.tabla-ico:hover { background: rgba(255,255,255,.28); }
+
+.tabla-scroll { overflow: auto; flex: 1; }
+.tabla-datos { border-collapse: collapse; width: 100%; font-size: 12px; }
+.tabla-datos thead th { position: sticky; top: 0; background: var(--gp-fondo); color: var(--gp-guinda);
+  text-align: left; font-weight: 700; padding: 8px 12px; border-bottom: 2px solid var(--gp-borde);
+  white-space: nowrap; }
+.tabla-datos tbody td { padding: 7px 12px; border-bottom: 1px solid var(--gp-borde);
+  color: var(--gp-tinta); white-space: nowrap; }
+.tabla-datos tbody tr:nth-child(even) { background: #fafbfc; }
+.tabla-datos tbody tr:hover { background: color-mix(in srgb, var(--gp-guinda) 6%, #fff); }
+.tabla-vacio { padding: 24px; text-align: center; color: var(--gp-tenue); font-size: 13px; }
+
+/* Manija de redimensionado de la ventana de tabla */
+.tabla-resize { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, var(--gp-borde) 50%, var(--gp-borde) 60%, transparent 60%, transparent 70%, var(--gp-borde) 70%, var(--gp-borde) 80%, transparent 80%); }
+
+/* ── Pastel/dona de conocimiento del candidato ── */
+.gp-pastel { border: 1px solid var(--gp-borde); border-radius: 10px; padding: 12px; margin-bottom: 12px;
+  background: var(--gp-fondo); text-align: center; }
+.gp-pastel-h { font-size: 13px; font-weight: 700; color: var(--gp-tinta); margin-bottom: 2px; }
+.gp-pastel-alcance { font-size: 11px; color: var(--gp-tenue); margin-bottom: 8px; }
+.gp-dona { width: 130px; height: 130px; }
+.gp-dona-pct { font-size: 24px; font-weight: 800; fill: var(--gp-tinta); }
+.gp-dona-sub { font-size: 10px; fill: var(--gp-tenue); text-transform: uppercase; letter-spacing: .05em; }
+.gp-pastel-leyenda { display: flex; justify-content: center; gap: 16px; margin-top: 8px; font-size: 12px;
+  color: var(--gp-tinta); }
+.gp-pastel-leyenda > div { display: flex; align-items: center; gap: 6px; }
+.gp-chip { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+.gp-pastel-base { font-size: 10.5px; color: var(--gp-tenue); font-style: italic; margin-top: 6px; }
+.gp-pastel-vacio { font-size: 12px; color: var(--gp-tenue); padding: 20px 8px; }
