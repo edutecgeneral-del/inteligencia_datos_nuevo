@@ -228,33 +228,39 @@ def buscar_y_encolar(campana_id, plataformas, max_posts, ventana_horas):
         cur.close(); conn.close(); return 0
 
     encolados = 0; creditos = 0; vistos = set()
+    # Cuota por plataforma: reparte el tope entre las plataformas con parser disponible.
+    plats_con_parser = [c for c in endpoints if PARSERS.get(c)]
+    cuota = max(1, max_posts // max(1, len(plats_con_parser)))
 
     for clave, endpoint in endpoints.items():
         parser = PARSERS.get(clave)
         if not parser:
             print(f"   · sin parser para '{clave}', se omite (falta validar su estructura).")
             continue
+        encolados_plat = 0   # contador POR plataforma (no global)
         for candidato_id, nombres in criterios:
-            if encolados >= max_posts: break
+            if encolados_plat >= cuota: break
             reqs = _construir_requests(clave, nombres)
             for params in reqs:
-                if encolados >= max_posts: break
+                if encolados_plat >= cuota: break
                 resp = http_sociavault(endpoint, params)
                 if resp is None:
                     creditos += 1; continue
                 creditos += resp.get("credits_used", 1)
                 for post in parser(resp):
-                    if encolados >= max_posts: break
+                    if encolados_plat >= cuota: break
                     if post["id_externo"] in vistos: continue
                     vistos.add(post["id_externo"])
                     if not post["texto"] or not _reciente(post["fecha"], ventana_horas): continue
                     cur.execute(f"SELECT {SCHEMA}.mencion_ingerir(%s, %s::jsonb)",
                                 (campana_id, json.dumps(post)))
                     res = cur.fetchone()[0]
-                    if res and res.get("insertado"): encolados += 1
+                    if res and res.get("insertado"):
+                        encolados_plat += 1; encolados += 1
                 conn.commit()
                 time.sleep(1.0)
+        print(f"   {clave}: {encolados_plat} encolados (cuota {cuota})")
 
-    print(f"   Créditos usados: {creditos}")
+    print(f"   Total: {encolados} encolados · créditos usados: {creditos}")
     cur.close(); conn.close()
     return encolados
