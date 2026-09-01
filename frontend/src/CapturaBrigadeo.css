@@ -1,0 +1,112 @@
+/* CapturaBrigadeo.css — mobile-first, tono guinda para encajar en el tablero. */
+.cb-envo {
+  --g: var(--gam-guinda, #7a1f2b);
+  --bd: var(--gam-borde, #e2e5ea);
+  --tn: var(--gam-tenue, #6b7280);
+  max-width: 480px; margin: 0 auto; padding: 14px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2733;
+}
+.cb-cargando { color: var(--tn); padding: 24px; text-align: center; }
+.cb-error { background: #fdecec; color: #b3261e; border: 1px solid #f5c2c0;
+  border-radius: 10px; padding: 14px; text-align: center; }
+
+.cb-barra { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.cb-titulo { font-size: 16px; font-weight: 700; color: var(--g); }
+.cb-contador { font-size: 12px; color: var(--tn); }
+
+.cb-mapa { height: 220px; border-radius: 12px; overflow: hidden; border: 1px solid var(--bd); }
+
+.cb-acciones { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.cb-gps { flex: 1; background: var(--g); color: #fff; border: none; border-radius: 10px;
+  padding: 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cb-o { font-size: 12px; color: var(--tn); }
+
+.cb-geo { background: #f6f7f9; border: 1px solid var(--bd); border-radius: 10px;
+  padding: 10px 12px; margin-bottom: 8px; }
+.cb-geo-fila { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 0; }
+.cb-geo-fila span { color: var(--tn); }
+
+.cb-lbl { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--tn); margin: 14px 0 6px; }
+
+.cb-input, .cb-textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--bd);
+  border-radius: 10px; padding: 12px; font-size: 14px; background: #fff; }
+.cb-textarea { min-height: 72px; resize: vertical; }
+
+/* toggles Sí/No */
+.cb-toggle { display: flex; gap: 8px; }
+.cb-tg { flex: 1; border: 1px solid var(--bd); background: #fff; border-radius: 10px;
+  padding: 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cb-tg.on-si { background: #2e9e5b; border-color: #2e9e5b; color: #fff; }
+.cb-tg.on-no { background: #d1434a; border-color: #d1434a; color: #fff; }
+
+/* motivos NA (lista vertical) */
+.cb-motivos { display: flex; flex-direction: column; gap: 7px; }
+.cb-motivo { border: 1px solid var(--bd); background: #fff; border-radius: 10px;
+  padding: 12px; font-size: 14px; text-align: left; cursor: pointer; }
+.cb-motivo.on { border-color: var(--g); color: var(--g); font-weight: 600; background: #fbf3f4; }
+
+/* resultados y opiniones (fila) */
+.cb-resultados, .cb-opiniones { display: flex; gap: 8px; }
+.cb-res, .cb-opi { flex: 1; border: 1px solid var(--bd); background: #fff; border-radius: 10px;
+  padding: 11px 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+/* datos de la persona */
+.cb-persona { display: flex; flex-direction: column; gap: 8px; }
+
+/* fotos */
+.cb-fotos { display: flex; gap: 8px; flex-wrap: wrap; }
+.cb-foto { position: relative; width: 76px; height: 76px; border-radius: 10px; overflow: hidden; border: 1px solid var(--bd); }
+.cb-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cb-foto button { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px;
+  border-radius: 50%; border: none; background: rgba(0,0,0,.6); color: #fff; cursor: pointer; }
+.cb-foto-add { width: 76px; height: 76px; border: 2px dashed var(--bd); border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; font-size: 30px; color: var(--tn); cursor: pointer; }
+
+/* check vocero */
+.cb-check { display: flex; align-items: center; gap: 10px; margin: 16px 0 4px;
+  font-size: 14px; font-weight: 600; cursor: pointer; }
+.cb-check input { width: 20px; height: 20px; }
+
+.cb-msg { margin: 12px 0; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+.cb-msg.ok { background: #eaf7ef; color: #1e7a44; }
+.cb-msg.err { background: #fdecec; color: #b3261e; }
+
+.cb-guardar { width: 100%; margin-top: 16px; background: var(--g); color: #fff; border: none;
+  border-radius: 12px; padding: 16px; font-size: 16px; font-weight: 700; cursor: pointer; }
+.cb-guardar:disabled { opacity: .45; cursor: default; }
+
+/* pantalla de éxito tras guardar */
+.cb-exito { text-align: center; padding: 30px 16px; }
+.cb-exito-check { width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 50%;
+  background: #2e9e5b; color: #fff; font-size: 40px; line-height: 72px; font-weight: 700; }
+.cb-exito-titulo { font-size: 22px; font-weight: 700; margin: 0 0 6px; color: #1f2733; }
+.cb-exito-sub { font-size: 14px; color: var(--tn); margin: 0 0 20px; }
+.cb-exito-aviso { font-size: 13px; color: #8a5a00; background: #fff7e6; border: 1px solid #ffe1a6;
+  border-radius: 10px; padding: 12px; margin-bottom: 20px; text-align: left; }
+
+/* leyenda de inicio (antes de fijar ubicación) */
+.cb-hint { background: #eef3f8; border: 1px solid #d3e0ec; color: #375068;
+  border-radius: 10px; padding: 11px 13px; font-size: 13px; line-height: 1.45; margin-top: 8px; }
+
+/* indicador de sincronización (pendientes por subir) */
+.cb-barra-der { display: flex; align-items: center; gap: 8px; }
+.cb-sync {
+  font-size: 11.5px; font-weight: 600; color: #8a5a00;
+  background: #fff7e6; border: 1px solid #ffe1a6; border-radius: 20px; padding: 3px 9px;
+}
+.cb-sync.err { color: #b3261e; background: #fdecec; border-color: #f5c2c0; }
+
+/* guía de qué falta para guardar */
+.cb-falta { font-size: 13px; color: #8a5a00; background: #fff7e6; border: 1px solid #ffe1a6;
+  border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; text-align: center; }
+.cb-geo-pend { color: #8a94a0; font-style: italic; font-weight: 500; }
+
+/* selector de coordinador filtrable en brigadeo */
+.cb-ta { position: relative; }
+.cb-ta-lista { position: absolute; top: 100%; left: 0; right: 0; z-index: 20;
+  margin: 2px 0 0; padding: 4px; list-style: none; background: #fff;
+  border: 1px solid var(--bd, #e2e5ea); border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.12);
+  max-height: 200px; overflow-y: auto; }
+.cb-ta-lista li { padding: 9px 10px; font-size: 14px; border-radius: 7px; cursor: pointer; }
+.cb-ta-lista li:hover { background: #f4f5f7; }

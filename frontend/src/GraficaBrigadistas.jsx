@@ -6,7 +6,8 @@
 
 const nf = (v) => Number(v || 0).toLocaleString('es-MX');
 
-export default function GraficaBrigadistas({ titulo, unidad = 'registros', cruce = {}, categoria }) {
+export default function GraficaBrigadistas({ titulo, unidad = 'registros', cruce = {}, categoria, agente = 'capturista',
+  expandible = false, expandido = false, onExpandir, onVolver, fecha, onFecha, fechas = [] }) {
   if (!categoria) return null;
 
   // Total por persona y orden desc.
@@ -20,11 +21,39 @@ export default function GraficaBrigadistas({ titulo, unidad = 'registros', cruce
 
   if (!filas.length) return <div className="gb-vacio">Sin datos para mostrar.</div>;
 
+  // Vista COMPACTA con botón para expandir (solo si expandible y no expandido).
+  if (expandible && !expandido) {
+    return (
+      <div className="gb">
+        {titulo && <div className="gb-h">{titulo}</div>}
+        <div className="gb-total">
+          {filas.length} {agente}{filas.length !== 1 ? 's' : ''} · <b>{nf(granTotal)}</b> {unidad}
+        </div>
+        <button className="bd-verdetalle" onClick={onExpandir}>Ver detalle por capturista →</button>
+      </div>
+    );
+  }
+
   return (
     <div className="gb">
-      <div className="gb-h">{titulo}</div>
+      {expandido && <button className="bd-volver" onClick={onVolver}>‹ Volver</button>}
+      {titulo && <div className="gb-h">{titulo}</div>}
+      {expandido && <div className="gb-h">Detalle por capturista</div>}
+      {/* Calendario dentro de la vista expandida (Fase B) */}
+      {expandido && onFecha && (
+        <>
+          <div className="bd-cal">
+            <label>Día</label>
+            <input type="date" value={fecha || ''}
+              min={fechas[0] || undefined} max={fechas[fechas.length - 1] || undefined}
+              onChange={(e) => onFecha(e.target.value || null)} />
+            {fecha && <button className="bd-cal-x" onClick={() => onFecha(null)} title="Ver histórico">✕</button>}
+          </div>
+          {!fecha && <div className="bd-cal-nota">Histórico (toda la campaña)</div>}
+        </>
+      )}
       <div className="gb-total">
-        {filas.length} capturista{filas.length !== 1 ? 's' : ''} · <b>{nf(granTotal)}</b> {unidad}
+        {filas.length} {agente}{filas.length !== 1 ? 's' : ''} · <b>{nf(granTotal)}</b> {unidad}
       </div>
 
       {/* Leyenda de categorías */}
@@ -37,8 +66,8 @@ export default function GraficaBrigadistas({ titulo, unidad = 'registros', cruce
         ))}
       </div>
 
-      {/* Lista con scroll: ~10 visibles */}
-      <div className="gb-lista">
+      {/* Lista con scroll: ~10 visibles (sin límite si expandido) */}
+      <div className={"gb-lista" + (expandido ? " expandido" : "")}>
         {filas.map(({ persona, cats, total }) => (
           <div className="gb-fila" key={persona}>
             <div className="gb-top">

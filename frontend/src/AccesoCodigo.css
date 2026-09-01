@@ -1,0 +1,49 @@
+/* AccesoCodigo.css — pantalla de acceso de campo, mobile-first. */
+.ac {
+  min-height: 100vh; min-height: 100dvh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: var(--gp-fondo, #f5f6f8); box-sizing: border-box;
+}
+.ac-card {
+  width: 100%; max-width: 380px; background: #fff;
+  border-radius: 16px; padding: 32px 24px;
+  box-shadow: 0 6px 30px rgba(0,0,0,.08); text-align: center;
+}
+.ac-titulo {
+  font-size: 22px; font-weight: 700; color: var(--gp-guinda, #7a1f2b);
+  margin: 0 0 6px;
+}
+.ac-sub { font-size: 14px; color: #6b7280; margin: 0 0 24px; line-height: 1.4; }
+
+.ac-input {
+  width: 100%; box-sizing: border-box;
+  font-size: 28px; font-weight: 700; letter-spacing: 4px;
+  text-align: center; text-transform: uppercase;
+  padding: 16px 12px; border: 2px solid #d7dbe0; border-radius: 12px;
+  font-family: ui-monospace, "Courier New", monospace; color: #1f2733;
+}
+.ac-input:focus { outline: none; border-color: var(--gp-guinda, #7a1f2b); }
+
+.ac-error {
+  margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+  background: #fdecec; color: #b3261e; font-size: 13px; line-height: 1.35;
+}
+
+.ac-btn {
+  width: 100%; margin-top: 16px; padding: 16px;
+  font-size: 17px; font-weight: 700; color: #fff;
+  background: var(--gp-guinda, #7a1f2b); border: none; border-radius: 12px;
+  cursor: pointer; transition: opacity .15s;
+}
+.ac-btn:disabled { opacity: .45; cursor: default; }
+.ac-btn:not(:disabled):active { opacity: .85; }
+
+.ac-instala {
+  margin-top: 22px; padding: 12px 14px; border-radius: 10px;
+  background: #f0f4f8; color: #47535f; font-size: 12.5px; line-height: 1.5;
+  text-align: left;
+}
+.ac-share {
+  display: inline-block; margin: 0 3px; font-size: 15px;
+  color: #0a84ff; vertical-align: middle;
+}

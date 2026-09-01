@@ -278,3 +278,29 @@
 .dg5-cmp-na { color: var(--dg5-ink-mute); font-style: italic; font-weight: 400; }
 .dg5-cmp-coh-nota { font-size: 12.5px; color: var(--dg5-ink-soft); background: var(--dg5-surface-2);
   border-radius: 10px; padding: 12px 16px; line-height: 1.5; }
+
+/* ── Apartado FEED (publicaciones) ── */
+.dg5-feed-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; align-items: center; }
+.dg5-feed-filtros select { padding: 8px 11px; font-size: 13px; border: 1px solid #d9dee5;
+  border-radius: 8px; background: #fff; color: #1f2733; }
+.dg5-feed-orden { display: flex; gap: 3px; background: #eef0f3; padding: 3px; border-radius: 8px; margin-left: auto; }
+.dg5-orden-b { border: none; background: transparent; padding: 6px 12px; border-radius: 6px;
+  font-size: 12.5px; font-weight: 600; color: #6b7280; cursor: pointer; }
+.dg5-orden-b.on { background: #fff; color: #7a1f2b; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+
+.dg5-feed { display: flex; flex-direction: column; gap: 10px; }
+.dg5-post { border: 1px solid #e6e9ee; border-radius: 12px; padding: 13px 15px; background: #fff; }
+.dg5-post:hover { border-color: #d0d6de; }
+.dg5-post-top { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 7px; }
+.dg5-post-plat { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+  color: #47535f; background: #f0f2f5; padding: 2px 8px; border-radius: 12px; }
+.dg5-post-autor { font-size: 13px; font-weight: 600; color: #1f2733; }
+.dg5-post-fecha { font-size: 12px; color: #9aa3ad; }
+.dg5-post-sent { margin-left: auto; font-size: 11px; font-weight: 700; color: #fff;
+  padding: 2px 9px; border-radius: 12px; }
+.dg5-post-texto { font-size: 14px; line-height: 1.5; color: #1f2733; margin-bottom: 9px; white-space: pre-wrap; word-break: break-word; }
+.dg5-post-pie { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12.5px; }
+.dg5-post-tema { color: #5b3a99; background: #efe9f7; padding: 2px 9px; border-radius: 12px; font-weight: 600; }
+.dg5-post-eng { color: #6b7280; }
+.dg5-post-link { margin-left: auto; color: #2660a4; font-weight: 600; text-decoration: none; }
+.dg5-post-link:hover { text-decoration: underline; }

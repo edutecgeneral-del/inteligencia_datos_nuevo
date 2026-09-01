@@ -51,9 +51,127 @@ const COLOR_EDAD = { jovenes: "#4FA3E3", adultos: "#7C6BB0", mayores: "#C86B9C" 
 const COLOR_OPI = { positiva: "#2e9e5b", regular: "#e0a52a", negativa: "#d1434a", no_sabe: "#9aa0a6" };
 const COLOR_CONTACTO = { ambos: "#1F5D8A", solo_tel: "#4FA3E3", solo_correo: "#7C6BB0", ninguno: "#c2c7cf" };
 
-export default function PanelBrigadeo({ ambito, fecha, onFecha }) {
+// Detalle del punto de brigadeo seleccionado (punto 7).
+const OPI_ET = { positiva: "Positiva", regular: "Regular", negativa: "Negativa", no_sabe: "No sabe" };
+function DetallePunto({ props, onFotos }) {
+  if (!props) return null;
+  const esEfectivo = props.resultado === "efectivo";
+  const fotos = Array.isArray(props.fotos) ? props.fotos : [];
+  const fila = (etiqueta, valor, tono) => (
+    <div className="bd-det-fila"><span>{etiqueta}</span>
+      <b style={tono ? { color: tono } : undefined}>{valor}</b></div>
+  );
+  return (
+    <div className="bd-grafica bd-det">
+      <div className="bd-grafica-h">Registro seleccionado</div>
+      {fila("Brigadista", props.brigadista || "—")}
+      {fila("Diálogo efectivo", esEfectivo ? "Sí" : "No", esEfectivo ? "#2e9e5b" : "#d1434a")}
+      {esEfectivo && fila("Duración ideal", props.duracion_ideal ? "Sí" : "No",
+        props.duracion_ideal ? "#2e9e5b" : "#e0a52a")}
+      {esEfectivo && fila("Conoce al candidato", props.conoce == null ? "—" : (props.conoce ? "Sí" : "No"))}
+      {esEfectivo && fila("Opinión", OPI_ET[props.opinion] || "—")}
+      {fotos.length > 0 && (
+        <div className="bd-det-foto" onClick={() => onFotos(fotos, `Fotos · ${props.brigadista || "Visita"}`)}>
+          <img src={fotos[0]} alt="Registro" />
+          {fotos.length > 1 && <span className="bd-det-foto-n">+{fotos.length - 1}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Semáforo para porcentajes: verde ≥70, amarillo 50-69, rojo <50.
+function semaforo(pct) {
+  if (pct == null) return undefined;
+  const v = Number(pct);
+  if (v >= 70) return "#2e9e5b";
+  if (v >= 50) return "#e0a52a";
+  return "#d1434a";
+}
+
+// Avance por brigadista: barra apilada (efectivos/rechazados/cancelados) + % efectividad.
+// Scroll vertical si hay muchos. Total de brigadistas y viviendas arriba.
+const COL_DIAG = { efectivos: "#2e9e5b", rechazados: "#d1434a", cancelados: "#e0a52a" };
+function AvanceBrigadistas({ data, agrupar, onAgrupar, expandido, onExpandir, onVolver, fecha, onFecha, fechas = [] }) {
+  if (!data) return null;
+  const filas = data.brigadistas || [];
+  const maxDiag = Math.max(1, ...filas.map((f) => f.total_dialogos || 0));
+
+  // Vista NORMAL (compacta): título + botón para expandir.
+  if (!expandido) {
+    return (
+      <div className="bd-grafica">
+        <div className="bd-grafica-h">Avance por capturista</div>
+        <div className="bd-brig-tot">
+          <b>{data.total_grupos}</b> {agrupar === "brigada" ? "brigadas" : "capturistas"} · <b>{Number(data.total_visitas).toLocaleString("es-MX")}</b> viviendas
+        </div>
+        <button className="bd-verdetalle" onClick={onExpandir}>Ver detalle por capturista →</button>
+      </div>
+    );
+  }
+
+  // Vista EXPANDIDA (panel completo): volver + calendario + toggle + gráfica.
+  return (
+    <div className="bd-exp">
+      <button className="bd-volver" onClick={onVolver}>‹ Volver</button>
+      <div className="bd-grafica-h">Detalle por {agrupar === "brigada" ? "brigada" : "capturista"}</div>
+      {/* Calendario dentro de la vista expandida (Fase B) */}
+      {onFecha && (
+        <>
+          <div className="bd-cal">
+            <label>Día</label>
+            <input type="date" value={fecha || ""}
+              min={fechas[0] || undefined} max={fechas[fechas.length - 1] || undefined}
+              onChange={(e) => onFecha(e.target.value || null)} />
+            {fecha && <button className="bd-cal-x" onClick={() => onFecha(null)} title="Ver histórico">✕</button>}
+          </div>
+          {!fecha && <div className="bd-cal-nota">Histórico (toda la campaña)</div>}
+        </>
+      )}
+      <div className="bd-brig-selagr">
+        <button className={"bd-brig-selb" + (agrupar === "brigada" ? " on" : "")} onClick={() => onAgrupar("brigada")}>Por brigada</button>
+        <button className={"bd-brig-selb" + (agrupar === "brigadista" ? " on" : "")} onClick={() => onAgrupar("brigadista")}>Por capturista</button>
+      </div>
+      <div className="bd-brig-tot">
+        <b>{data.total_grupos}</b> {agrupar === "brigada" ? "brigadas" : "capturistas"} · <b>{Number(data.total_visitas).toLocaleString("es-MX")}</b> viviendas visitadas
+      </div>
+      <div className="bd-brig-leyenda">
+        <span><i style={{ background: COL_DIAG.efectivos }} /> Efectivos</span>
+        <span><i style={{ background: COL_DIAG.rechazados }} /> Rechazados</span>
+        <span><i style={{ background: COL_DIAG.cancelados }} /> Cancelados</span>
+      </div>
+      <div className="bd-brig-scroll expandido">
+        {filas.map((f) => {
+          const w = (v) => `${(100 * v) / maxDiag}%`;
+          return (
+            <div className="bd-brig-fila" key={f.nombre}>
+              <div className="bd-brig-top">
+                <span className="bd-brig-nom" title={f.nombre}>{f.nombre}</span>
+                <span className="bd-brig-ef" style={{ color: semaforo(f.efectividad) }}>{f.efectividad}%</span>
+              </div>
+              <div className="bd-brig-track">
+                {f.efectivos > 0 && <div className="bd-brig-seg" style={{ width: w(f.efectivos), background: COL_DIAG.efectivos }} title={`Efectivos: ${f.efectivos}`} />}
+                {f.rechazados > 0 && <div className="bd-brig-seg" style={{ width: w(f.rechazados), background: COL_DIAG.rechazados }} title={`Rechazados: ${f.rechazados}`} />}
+                {f.cancelados > 0 && <div className="bd-brig-seg" style={{ width: w(f.cancelados), background: COL_DIAG.cancelados }} title={`Cancelados: ${f.cancelados}`} />}
+              </div>
+            </div>
+          );
+        })}
+        {filas.length === 0 && <div className="bd-vacio-mini">Sin datos con los filtros actuales.</div>}
+      </div>
+    </div>
+  );
+}
+
+export default function PanelBrigadeo({ ambito, fecha, onFecha, filtros, seleccion, onFotos, capaActiva }) {
   const [m, setM] = useState(null);       // métricas
   const [g, setG] = useState(null);       // gráficas
+  const [brig, setBrig] = useState(null); // avance por brigadista (punto 6)
+  const [agrupar, setAgrupar] = useState("brigadista"); // 'brigadista' | 'brigada'
+  const [expandido, setExpandido] = useState(false);    // vista de detalle a panel completo
+
+  // Si la capa de brigadas se desactiva, salir de la vista expandida.
+  useEffect(() => { if (!capaActiva && expandido) setExpandido(false); }, [capaActiva, expandido]);
   const [fechas, setFechas] = useState([]);
   const [vista, setVista] = useState("resumen");
   const [cargando, setCargando] = useState(true);
@@ -63,6 +181,14 @@ export default function PanelBrigadeo({ ambito, fecha, onFecha }) {
     fetch(`${API}/geoportal/brigadeo-fechas?ambito=${ambito}`)
       .then((r) => r.json()).then((d) => d.ok && setFechas(d.fechas || [])).catch(() => {});
   }, [ambito]);
+
+  // Filtros de sección/colonia (del sidebar) → query string.
+  const qFiltros = (() => {
+    const p = [];
+    if (filtros?.seccion?.length) p.push(`secciones=${filtros.seccion.join(",")}`);
+    if (filtros?.ut_colonia?.length) p.push(`colonias=${filtros.ut_colonia.join(",")}`);
+    return p.length ? "&" + p.join("&") : "";
+  })();
 
   // Métricas + gráficas, re-cargando cuando cambia la fecha.
   useEffect(() => {
@@ -77,9 +203,23 @@ export default function PanelBrigadeo({ ambito, fecha, onFecha }) {
     }).catch(() => {}).finally(() => setCargando(false));
   }, [ambito, fecha]);
 
-  // Color del % que abrieron (verde alto, rojo bajo).
-  const tonoAbrieron = m?.pct_abrieron == null ? undefined
-    : m.pct_abrieron >= 50 ? "#2e9e5b" : "#d1434a";
+  // Avance por brigadista/brigada — afectado por fecha, filtros de sección/colonia y modo.
+  useEffect(() => {
+    const qf = fecha ? `&fecha=${fecha}` : "";
+    fetch(`${API}/geoportal/brigadeo-por-brigadista?ambito=${ambito}${qf}${qFiltros}&agrupar=${agrupar}`)
+      .then((r) => r.json()).then((d) => { if (d.ok) setBrig(d.data); }).catch(() => {});
+  }, [ambito, fecha, qFiltros, agrupar]);
+
+  // Vista expandida: solo la gráfica de detalle por capturista, a panel completo.
+  if (expandido) {
+    return (
+      <div className="bd">
+        <AvanceBrigadistas data={brig} agrupar={agrupar} onAgrupar={setAgrupar}
+          expandido={true} onVolver={() => setExpandido(false)}
+          fecha={fecha} onFecha={onFecha} fechas={fechas} />
+      </div>
+    );
+  }
 
   return (
     <div className="bd">
@@ -106,14 +246,36 @@ export default function PanelBrigadeo({ ambito, fecha, onFecha }) {
           {vista === "resumen" && (
             <>
               <div className="bd-cifras">
-                <Cifra valor={nf(m.dias)} etiqueta="Días trabajados" />
+                {/* Fila 1: efectividad del diálogo + avance de meta (% con semáforo) */}
+                <Cifra valor={pf(m.efectividad)} etiqueta="Efectividad del diálogo" tono={semaforo(m.efectividad)} />
+                <Cifra valor={m.avance_meta != null ? pf(m.avance_meta) : "Sin meta"} etiqueta="Avance de la meta" tono={semaforo(m.avance_meta)} />
+                {/* Fila 2: diálogos efectivos + viviendas visitadas (sin semáforo) */}
+                <Cifra valor={nf(m.efectivos)} etiqueta="Diálogos efectivos" />
                 <Cifra valor={nf(m.visitas)} etiqueta="Viviendas visitadas" />
-                <Cifra valor={pf(m.pct_abrieron)} etiqueta="% Abrieron la puerta" tono={tonoAbrieron} />
-                <Cifra valor={pf(m.pct_no_abrieron)} etiqueta="% No abrieron" />
-                <Cifra valor={nf(m.efectivos)} etiqueta="Diálogos efectivos" tono="#2e9e5b" ancho />
-                <Cifra valor={pf(m.efectividad)} etiqueta="Efectividad del diálogo" />
-                <Cifra valor={m.avance_meta != null ? pf(m.avance_meta) : "Sin meta"} etiqueta="Avance a la meta" />
+                {/* Fila 3: abrieron + no abrieron (% con semáforo) */}
+                <Cifra valor={pf(m.pct_abrieron)} etiqueta="Abrieron la puerta" tono={semaforo(m.pct_abrieron)} />
+                <Cifra valor={pf(m.pct_no_abrieron)} etiqueta="No abrieron" tono={semaforo(m.pct_no_abrieron)} />
+                {/* Fila 4: días trabajados + brigadas activas */}
+                <Cifra valor={nf(m.dias)} etiqueta="Días trabajados" />
+                <Cifra valor={nf(m.brigadas_activas)} etiqueta="Brigadas activas" />
               </div>
+              {/* Gráfica de opinión del candidato (movida aquí desde Contactos, punto 2) */}
+              <div className="bd-grafica">
+                <div className="bd-grafica-h">Opinión del candidato</div>
+                <Barras colorDe={(k) => COLOR_OPI[k]} datos={[
+                  { clave: "positiva", etiqueta: "Positiva", valor: g?.opinion?.positiva || 0 },
+                  { clave: "regular", etiqueta: "Regular", valor: g?.opinion?.regular || 0 },
+                  { clave: "negativa", etiqueta: "Negativa", valor: g?.opinion?.negativa || 0 },
+                  { clave: "no_sabe", etiqueta: "No sabe", valor: g?.opinion?.no_sabe || 0 },
+                ]} />
+              </div>
+              {/* Punto 7: detalle del registro seleccionado (si hay uno) */}
+              {seleccion && <DetallePunto props={seleccion} onFotos={onFotos} />}
+              {/* Avance por capturista — solo si la capa de brigadas está activa */}
+              {capaActiva && (
+                <AvanceBrigadistas data={brig} agrupar={agrupar} onAgrupar={setAgrupar}
+                  expandido={false} onExpandir={() => setExpandido(true)} />
+              )}
             </>
           )}
 
@@ -157,15 +319,6 @@ export default function PanelBrigadeo({ ambito, fecha, onFecha }) {
                   { clave: "solo_tel", etiqueta: "Solo teléfono", valor: g?.contactos?.solo_tel || 0 },
                   { clave: "solo_correo", etiqueta: "Solo correo", valor: g?.contactos?.solo_correo || 0 },
                   { clave: "ninguno", etiqueta: "Sin datos", valor: g?.contactos?.ninguno || 0 },
-                ]} />
-              </div>
-              <div className="bd-grafica">
-                <div className="bd-grafica-h">Opinión del candidato</div>
-                <Barras colorDe={(k) => COLOR_OPI[k]} datos={[
-                  { clave: "positiva", etiqueta: "Positiva", valor: g?.opinion?.positiva || 0 },
-                  { clave: "regular", etiqueta: "Regular", valor: g?.opinion?.regular || 0 },
-                  { clave: "negativa", etiqueta: "Negativa", valor: g?.opinion?.negativa || 0 },
-                  { clave: "no_sabe", etiqueta: "No sabe", valor: g?.opinion?.no_sabe || 0 },
                 ]} />
               </div>
             </>

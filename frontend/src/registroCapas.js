@@ -321,6 +321,7 @@ export const CAPAS = [
   {
     id: 'participacion_ut',
     nombre: 'Participación (UT-colonia)',
+    oculta: true,   // ocultada del panel (punto 2), sigue existiendo
     grupo: 'electoral',
     escala: 'ut',
     geom: 'poligono',
@@ -355,6 +356,7 @@ export const CAPAS = [
   {
     id: 'relato',
     nombre: 'Relato asignado',
+    oculta: true,   // ocultada del panel (punto 2), sigue existiendo
     grupo: 'electoral',
     escala: 'seccion',
     geom: 'poligono',
@@ -518,7 +520,8 @@ export const CAPAS = [
       etiqueta: (v) => (ACTIVIDAD_PROMO[v] || { etiqueta: v }).etiqueta,
       color:    (v) => (ACTIVIDAD_PROMO[v] || { color: '#555' }).color,
     },
-    // Vista "Por brigadista": barras apiladas por capturista, segmentadas por tipo de actividad.
+    // Vista por capturista: barras apiladas por capturista, segmentadas por tipo de actividad.
+    // El agente debe coincidir con la propiedad que expone la capa ('capturista').
     desglose: { agente: 'capturista', unidad: 'actividades' },
     tooltip: (p) => {
       // Etiqueta de la cantidad según la actividad (sólo se muestra cuando aporta, > 1).
@@ -684,4 +687,4 @@ export const CAPAS = [
 ];
 
 // Utilidad para el motor: capas de un grupo, en orden.
-export const capasDeGrupo = (grupo) => CAPAS.filter((c) => c.grupo === grupo);
+export const capasDeGrupo = (grupo) => CAPAS.filter((c) => c.grupo === grupo && !c.oculta);

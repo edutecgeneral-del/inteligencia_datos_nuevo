@@ -31,6 +31,11 @@ import brigadeoRouter from "./routes/brigadeo.js";
 
 import capturaRouter from "./routes/captura.js";
 import { UPLOAD_DIR, UPLOAD_URL_BASE } from "./lib/fotos.js";
+import accesoCodigoRouter from "./routes/acceso-codigo.js";
+import capturaBrigadeoRouter from "./routes/captura-brigadeo.js";
+import altaCsvRouter from "./routes/alta-csv.js";
+import directorioRouter from "./routes/directorio.js";
+import capturaActividadesRouter from "./routes/captura-actividades.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -61,7 +66,13 @@ app.use("/api", redesRouter);
 app.use("/api", digitalRouter);
 app.use("/api", territorioRouter);
 app.use("/api", geoportalRouter);  
-app.use("/api", brigadeoRouter); 
+app.use("/api", brigadeoRouter);
+app.use("/api", accesoCodigoRouter); 
+app.use("/api", capturaBrigadeoRouter);
+app.use("/api", altaCsvRouter);
+app.use("/api", directorioRouter);
+app.use("/api", capturaActividadesRouter);
+
 
 app.use("/api", capturaRouter);
 if (UPLOAD_URL_BASE.startsWith("/")) {

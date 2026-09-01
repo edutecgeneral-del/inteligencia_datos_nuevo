@@ -99,4 +99,27 @@ router.get("/geoportal/brigadeo-fechas", async (req, res) => {
   }
 });
 
+// Avance por brigadista (punto 6): efectivos/rechazados/cancelados + efectividad.
+// Acepta ?fecha, y filtros ?secciones=1,2,3 y ?colonias=4,5,6 (opcionales).
+router.get("/geoportal/brigadeo-por-brigadista", async (req, res) => {
+  const ambito = parseInt(req.query.ambito, 10);
+  if (!ambito) return res.status(400).json({ ok: false, error: "Falta ámbito" });
+  const parseIds = (s) => {
+    if (!s) return null;
+    const a = String(s).split(",").map((x) => parseInt(x, 10)).filter((n) => !Number.isNaN(n));
+    return a.length ? a : null;
+  };
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.brigadeo_por_brigadista($1, $2, $3, $4, $5) AS d`,
+      [ambito, fechaParam(req.query), parseIds(req.query.secciones), parseIds(req.query.colonias),
+       req.query.agrupar === 'brigada' ? 'brigada' : 'brigadista']
+    );
+    res.json({ ok: true, data: r.rows[0].d });
+  } catch (e) {
+    console.error("✗ brigadeo-por-brigadista:", e.message);
+    res.status(500).json({ ok: false, error: "Error" });
+  }
+});
+
 export default router;

@@ -140,4 +140,31 @@ router.post("/digital/temas/aprobar", requiereAuth, async (req, res) => {
   }
 });
 
+// Apartado 8: Feed de menciones (las publicaciones, filtrable y ordenable)
+router.get("/digital/feed", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const dias = parseInt(req.query.dias, 10);
+  const limite = parseInt(req.query.limite, 10);
+  const offset = parseInt(req.query.offset, 10);
+  const orden = req.query.orden === "engagement" ? "engagement" : "reciente";
+  const plataforma = req.query.plataforma || null;
+  const sentimiento = req.query.sentimiento || null;
+  const temaId = parseInt(req.query.tema_id, 10);
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.digital_feed_config($1,$2,$3,$4,$5,$6,$7,$8) AS cfg`,
+      [ambitoId, Number.isInteger(dias) ? dias : 30,
+       plataforma, sentimiento,
+       Number.isInteger(temaId) ? temaId : null,
+       orden,
+       Number.isInteger(limite) ? limite : 50,
+       Number.isInteger(offset) ? offset : 0]
+    );
+    res.json(r.rows[0].cfg || { estado: "sin_config" });
+  } catch (err) {
+    console.error("✗ /api/digital/feed:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 export default router;

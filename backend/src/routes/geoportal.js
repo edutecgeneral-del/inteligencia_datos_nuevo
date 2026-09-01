@@ -60,20 +60,55 @@ async function servirCapaSnapshot(res, ambitoId, capa, fnLectura) {
     res.status(500).json({ error: "No se pudo cargar la capa " + capa + "." });
   }
 }
+// Lee y valida ?fecha=YYYY-MM-DD (o null = histórico).
+function fechaParam(q) {
+  const f = q?.fecha;
+  if (!f || !/^\d{4}-\d{2}-\d{2}$/.test(f)) return null;
+  return f;
+}
+
 // Lectura directa del snapshot para las capas de promoción (una función genérica en SQL abajo).
 router.get("/geoportal/promocion-cobertura", requiereAuth, (req, res) =>
   servirCapaSnapshot(res, resolverAmbito(req), "promocion-cobertura", "geoportal_promocion_cobertura"));
-router.get("/geoportal/promocion-puntos", requiereAuth, (req, res) =>
-  servirCapaSnapshot(res, resolverAmbito(req), "promocion-puntos", "geoportal_promocion_puntos"));
+// Puntos de actividades: con ?fecha usa la versión EN VIVO (build con fecha); sin fecha, el snapshot rápido.
+router.get("/geoportal/promocion-puntos", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const fecha = fechaParam(req.query);
+  try {
+    if (fecha) {
+      const r = await pool.query(
+        `SELECT ${SCHEMA}.geoportal_promocion_puntos_build($1, $2) AS gj`, [ambitoId, fecha]);
+      return res.json(r.rows[0].gj);
+    }
+    const r = await pool.query(`SELECT ${SCHEMA}.geoportal_promocion_puntos($1) AS gj`, [ambitoId]);
+    res.json(r.rows[0].gj);
+  } catch (e) {
+    console.error("geoportal/promocion-puntos", e);
+    res.status(500).json({ error: "No se pudo cargar la capa promocion-puntos." });
+  }
+});
 router.get("/geoportal/promocion-rutas", requiereAuth, (req, res) =>
   servirCapaSnapshot(res, resolverAmbito(req), "promocion-rutas", "geoportal_promocion_rutas"));
 
-// Métricas del panel derecho.
+// Fechas disponibles de actividades (para el selector de calendario).
+router.get("/geoportal/promocion-fechas", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  try {
+    const r = await pool.query(`SELECT ${SCHEMA}.promocion_fechas($1) AS f`, [ambitoId]);
+    res.json({ ok: true, fechas: r.rows[0].f });
+  } catch (e) {
+    console.error("geoportal/promocion-fechas", e);
+    res.status(500).json({ ok: false, error: "Error al cargar fechas" });
+  }
+});
+
+// Métricas del panel derecho (con ?fecha opcional).
 router.get("/geoportal/promocion-metricas", requiereAuth, async (req, res) => {
   const ambitoId = resolverAmbito(req);
   try {
     const r = await pool.query(
-      `SELECT ${SCHEMA}.territorio_promocion_metricas(${SCHEMA}.territorio_campana_activa($1)) AS m`, [ambitoId]);
+      `SELECT ${SCHEMA}.territorio_promocion_metricas(${SCHEMA}.territorio_campana_activa($1), $2) AS m`,
+      [ambitoId, fechaParam(req.query)]);
     res.json(r.rows[0].m);
   } catch (e) {
     console.error("geoportal/promocion-metricas", e);

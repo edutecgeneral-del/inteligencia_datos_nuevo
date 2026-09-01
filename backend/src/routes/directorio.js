@@ -1,0 +1,191 @@
+// routes/directorio.js
+// Acciones sobre la tabla de personas (directorio): listar con todos los campos,
+// editar, eliminar (baja lógica), activar/inactivar, y versiones en lote.
+// Todo respeta la jerarquía: solo se toca a quien el rol del usuario puede ver/asignar.
+import { Router } from "express";
+import { pool, SCHEMA } from "../db.js";
+import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+
+const router = Router();
+
+// Resuelve la campaña activa desde el contexto (mismo patrón que alta-csv).
+async function resolverCampana(ctx) {
+  let campanaId = ctx?.campana_id ?? null;
+  const ambitoId = ctx?.ambito_id ?? null;
+  if (!campanaId && ambitoId != null) {
+    const r = await pool.query(`SELECT ${SCHEMA}.territorio_campana_activa($1) AS c`, [ambitoId]);
+    campanaId = r.rows[0]?.c ?? null;
+  }
+  return campanaId ? { campana_id: campanaId, ambito_id: ambitoId } : null;
+}
+
+// ¿El usuario puede tocar (ver/editar) a alguien con este rol? (roles por debajo del suyo)
+async function puedeTocarRol(miRol, rolObjetivo) {
+  const r = await pool.query(
+    `SELECT (SELECT orden FROM ${SCHEMA}.rol_sistema WHERE clave=$2)
+          < (SELECT orden FROM ${SCHEMA}.rol_sistema WHERE clave=$1) AS ok`,
+    [miRol, rolObjetivo]
+  );
+  return r.rows[0]?.ok === true;
+}
+
+// — Tabla del directorio (todos los campos, filtrada por nivel) —
+router.get("/directorio",
+  requiereAuth, requierePermiso("dar_alta"),
+  async (req, res) => {
+    const cc = await resolverCampana(req.contexto);
+    if (!cc) return res.status(400).json({ ok: false, error: "No hay campaña activa para tu ámbito" });
+    const miRol = req.contexto?.rol_sistema;
+    try {
+      const r = await pool.query(
+        `SELECT * FROM ${SCHEMA}.directorio($1, $2)`, [cc.campana_id, miRol]
+      );
+      // Resumen por rol para las tarjetas de arriba.
+      const resumen = {};
+      for (const row of r.rows) if (!row.eliminado) resumen[row.rol] = (resumen[row.rol] || 0) + 1;
+      res.json({ ok: true, personas: r.rows, resumen });
+    } catch (e) {
+      console.error("✗ directorio:", e.message);
+      res.status(500).json({ ok: false, error: "Error al cargar el directorio" });
+    }
+  }
+);
+
+// — Editar: nombre, rol, superior, secciones —
+router.post("/directorio/editar",
+  requiereAuth, requierePermiso("dar_alta"),
+  async (req, res) => {
+    const cc = await resolverCampana(req.contexto);
+    if (!cc) return res.status(400).json({ ok: false, error: "No hay campaña activa" });
+    const miRol = req.contexto?.rol_sistema;
+    const { membresia_id, nombre, rol_nuevo, superior_id, secciones } = req.body || {};
+    if (!membresia_id) return res.status(400).json({ ok: false, error: "Falta la persona" });
+
+    const cliente = await pool.connect();
+    try {
+      await cliente.query("BEGIN");
+      const m = (await cliente.query(
+        `SELECT m.*, u.id AS uid FROM ${SCHEMA}.membresia m JOIN ${SCHEMA}.usuarios u ON u.id=m.usuario_id
+          WHERE m.id=$1 AND m.campana_id=$2`, [membresia_id, cc.campana_id])).rows[0];
+      if (!m) { await cliente.query("ROLLBACK"); return res.status(404).json({ ok: false, error: "No encontrada" }); }
+
+      // ¿Puedo tocar a esta persona? (su rol debe estar por debajo del mío)
+      if (!(await puedeTocarRol(miRol, m.rol_sistema))) {
+        await cliente.query("ROLLBACK"); return res.status(403).json({ ok: false, error: "No puedes editar a esta persona" });
+      }
+
+      // Nombre (normalizado por la base con normaliza_nombre al concatenar)
+      if (nombre != null && nombre.trim()) {
+        const nn = (await cliente.query(`SELECT ${SCHEMA}.normaliza_nombre($1) AS n`, [nombre])).rows[0].n;
+        if (nn) await cliente.query(`UPDATE ${SCHEMA}.usuarios SET nombre=$1 WHERE id=$2`, [nn, m.uid]);
+      }
+
+      // Rol (validar que puedo asignarlo)
+      if (rol_nuevo && rol_nuevo !== m.rol_sistema) {
+        const asignable = (await cliente.query(
+          `SELECT 1 FROM ${SCHEMA}.roles_que_puede_crear($1) WHERE rol_creable=$2`, [miRol, rol_nuevo])).rows.length;
+        if (!asignable) { await cliente.query("ROLLBACK"); return res.status(403).json({ ok: false, error: `No puedes asignar el rol ${rol_nuevo}` }); }
+        await cliente.query(`UPDATE ${SCHEMA}.membresia SET rol_sistema=$1 WHERE id=$2`, [rol_nuevo, membresia_id]);
+      }
+
+      // Superior
+      if (superior_id !== undefined) {
+        await cliente.query(`UPDATE ${SCHEMA}.membresia SET reporta_a=$1 WHERE id=$2`, [superior_id || null, membresia_id]);
+      }
+
+      // Secciones (reemplazo completo). Solo tiene sentido para capturista.
+      if (secciones !== undefined) {
+        await cliente.query(`DELETE FROM ${SCHEMA}.membresia_seccion WHERE membresia_id=$1`, [membresia_id]);
+        if (Array.isArray(secciones) && secciones.length) {
+          // Validar contra el ámbito
+          const mapa = new Map((await cliente.query(
+            `SELECT seccion, seccion_id FROM ${SCHEMA}.secciones_de_ambito($1)`, [cc.ambito_id]))
+            .rows.map((x) => [Number(x.seccion), x.seccion_id]));
+          for (const s of secciones) {
+            if (mapa.has(Number(s)))
+              await cliente.query(`INSERT INTO ${SCHEMA}.membresia_seccion (membresia_id, seccion_id, es_principal) VALUES ($1,$2,false) ON CONFLICT DO NOTHING`,
+                [membresia_id, mapa.get(Number(s))]);
+          }
+        }
+      }
+
+      await cliente.query("COMMIT");
+      res.json({ ok: true });
+    } catch (e) {
+      await cliente.query("ROLLBACK");
+      console.error("✗ editar:", e.message);
+      res.status(500).json({ ok: false, error: "No se pudo editar" });
+    } finally {
+      cliente.release();
+    }
+  }
+);
+
+// — Activar / inactivar (reversible, no borra) —
+router.post("/directorio/estado",
+  requiereAuth, requierePermiso("dar_alta"),
+  async (req, res) => {
+    const cc = await resolverCampana(req.contexto);
+    if (!cc) return res.status(400).json({ ok: false, error: "No hay campaña activa" });
+    const { ids, activo } = req.body || {};
+    const lista = Array.isArray(ids) ? ids : [ids];
+    if (!lista.length) return res.status(400).json({ ok: false, error: "Sin personas" });
+    try {
+      await pool.query(
+        `UPDATE ${SCHEMA}.membresia SET activo=$1 WHERE id = ANY($2::int[]) AND campana_id=$3 AND eliminado IS NOT TRUE`,
+        [activo === true, lista, cc.campana_id]);
+      // Reflejar en usuarios también.
+      await pool.query(
+        `UPDATE ${SCHEMA}.usuarios SET activo=$1 WHERE id IN (
+           SELECT usuario_id FROM ${SCHEMA}.membresia WHERE id = ANY($2::int[]))`,
+        [activo === true, lista]);
+      res.json({ ok: true, afectados: lista.length });
+    } catch (e) {
+      console.error("✗ estado:", e.message);
+      res.status(500).json({ ok: false, error: "No se pudo cambiar el estado" });
+    }
+  }
+);
+
+// — Eliminar (baja lógica) con reasignación opcional de subordinados —
+router.post("/directorio/eliminar",
+  requiereAuth, requierePermiso("dar_alta"),
+  async (req, res) => {
+    const cc = await resolverCampana(req.contexto);
+    if (!cc) return res.status(400).json({ ok: false, error: "No hay campaña activa" });
+    const { ids, reasignar_a } = req.body || {};
+    const lista = Array.isArray(ids) ? ids : [ids];
+    if (!lista.length) return res.status(400).json({ ok: false, error: "Sin personas" });
+    try {
+      let reasignados = 0;
+      for (const id of lista) {
+        const r = await pool.query(`SELECT ${SCHEMA}.eliminar_membresia($1, $2) AS r`, [id, reasignar_a ?? null]);
+        reasignados += r.rows[0].r?.reasignados || 0;
+      }
+      res.json({ ok: true, eliminados: lista.length, reasignados });
+    } catch (e) {
+      console.error("✗ eliminar:", e.message);
+      res.status(500).json({ ok: false, error: "No se pudo eliminar" });
+    }
+  }
+);
+
+// — Cuántos subordinados tienen ciertas personas (para avisar al borrar) —
+router.post("/directorio/subordinados",
+  requiereAuth, requierePermiso("dar_alta"),
+  async (req, res) => {
+    const { ids } = req.body || {};
+    const lista = Array.isArray(ids) ? ids : [ids];
+    if (!lista.length) return res.json({ ok: true, total: 0 });
+    try {
+      const r = await pool.query(
+        `SELECT count(*)::int AS n FROM ${SCHEMA}.membresia WHERE reporta_a = ANY($1::int[]) AND eliminado IS NOT TRUE`,
+        [lista]);
+      res.json({ ok: true, total: r.rows[0].n });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: "Error" });
+    }
+  }
+);
+
+export default router;

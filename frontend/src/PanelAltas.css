@@ -1,0 +1,244 @@
+/* PanelAltas.css — módulo de administración de capturistas. */
+.alt-envo {
+  --g: var(--gam-guinda, #7a1f2b); --bd: #e2e5ea; --tn: #6b7280;
+  max-width: 900px; margin: 0 auto; padding: 16px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2733;
+}
+
+/* pestañas */
+.alt-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--bd); margin-bottom: 18px; }
+.alt-tab {
+  padding: 11px 16px; background: none; border: none; border-bottom: 2px solid transparent;
+  font-size: 14px; font-weight: 600; color: var(--tn); cursor: pointer;
+}
+.alt-tab.on { color: var(--g); border-bottom-color: var(--g); }
+
+/* ── Directorio ── */
+.dir-error { background: #fdecec; color: #b3261e; border-radius: 10px; padding: 14px; text-align: center; }
+.dir-controles { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.dir-buscar {
+  width: 100%; box-sizing: border-box; padding: 12px 14px; font-size: 15px;
+  border: 1px solid var(--bd); border-radius: 12px;
+}
+.dir-buscar:focus { outline: none; border-color: var(--g); }
+.dir-filtros { display: flex; gap: 8px; flex-wrap: wrap; }
+.dir-filtros select {
+  flex: 1; min-width: 140px; padding: 10px 12px; font-size: 14px;
+  border: 1px solid var(--bd); border-radius: 10px; background: #fff;
+}
+.dir-conteo { font-size: 12.5px; color: var(--tn); }
+
+.dir-lista { display: flex; flex-direction: column; gap: 8px; }
+.dir-vacio { color: var(--tn); text-align: center; padding: 30px; }
+.dir-item {
+  border: 1px solid var(--bd); border-radius: 12px; padding: 12px 14px; background: #fff;
+}
+.dir-item.inactivo { opacity: .55; }
+.dir-item-main { display: flex; align-items: baseline; gap: 10px; margin-bottom: 5px; }
+.dir-nombre { font-size: 15px; font-weight: 700; color: #1f2733; }
+.dir-codigo {
+  font-family: ui-monospace, monospace; font-size: 13px; font-weight: 700; letter-spacing: 1px;
+  color: var(--g); background: #fbf3f4; padding: 2px 8px; border-radius: 6px;
+}
+.dir-item-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--tn); }
+.dir-perfil { font-weight: 600; color: #47535f; }
+.dir-inactivo-tag { color: #b3261e; font-weight: 600; }
+
+/* ── CSV ── */
+.csv-intro { font-size: 14px; color: #47535f; line-height: 1.5; margin-bottom: 16px; }
+.csv-intro p { margin: 0 0 10px; }
+.csv-plantilla, .csv-descargar {
+  background: none; border: 1px solid var(--bd); border-radius: 8px; padding: 8px 14px;
+  font-size: 13px; color: var(--g); cursor: pointer; font-weight: 600;
+}
+.csv-drop {
+  display: flex; align-items: center; gap: 12px; padding: 22px; cursor: pointer;
+  border: 2px dashed #cfd6de; border-radius: 14px; background: #f9fafb; margin-bottom: 14px;
+}
+.csv-drop-icono { font-size: 26px; }
+.csv-drop-texto { font-size: 15px; color: #47535f; font-weight: 600; }
+.csv-procesar, .ind-guardar {
+  width: 100%; padding: 14px; background: var(--g); color: #fff; border: none;
+  border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.csv-procesar:disabled, .ind-guardar:disabled { opacity: .5; }
+
+.csv-errores {
+  margin-top: 14px; background: #fdecec; border: 1px solid #f5c2c0; border-radius: 12px; padding: 14px;
+}
+.csv-errores-tit { font-weight: 700; color: #b3261e; font-size: 14px; margin-bottom: 8px; }
+.csv-errores ul { margin: 0; padding-left: 20px; font-size: 13px; color: #8a2a24; }
+.csv-errores li { margin: 3px 0; }
+.csv-errores-pie { margin-top: 10px; font-size: 13px; color: #8a2a24; }
+
+.csv-exito, .ind-exito {
+  margin-top: 14px; text-align: center; padding: 26px 16px;
+  background: #eaf7ef; border: 1px solid #b9e3c9; border-radius: 14px;
+}
+.csv-exito-check, .ind-exito-check {
+  width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 50%;
+  background: #2e9e5b; color: #fff; font-size: 30px; line-height: 56px; font-weight: 700;
+}
+.csv-exito-tit { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+.csv-exito p { font-size: 14px; color: #47535f; margin: 0 0 14px; }
+
+/* ── Individual ── */
+.ind-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.ind-input {
+  width: 100%; box-sizing: border-box; padding: 12px; font-size: 14px;
+  border: 1px solid var(--bd); border-radius: 10px; background: #fff;
+}
+.ind-input:focus { outline: none; border-color: var(--g); }
+.ind-input.full { grid-column: 1 / -1; }
+.ind-lbl { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--tn); margin: 6px 0; }
+.ind-error { background: #fdecec; color: #b3261e; border-radius: 8px; padding: 10px; font-size: 13px; margin: 10px 0; }
+.ind-guardar { margin-top: 14px; }
+
+.ind-exito-nombre { font-size: 17px; font-weight: 700; margin-bottom: 12px; }
+.ind-exito-lbl { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--tn); }
+.ind-codigo {
+  font-family: ui-monospace, monospace; font-size: 30px; font-weight: 800; letter-spacing: 4px;
+  color: var(--g); margin: 6px 0;
+}
+.ind-alcance { font-size: 13px; color: var(--tn); margin-bottom: 16px; }
+.ind-otro, .ind-exito .ind-otro {
+  background: var(--g); color: #fff; border: none; border-radius: 10px;
+  padding: 12px 20px; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+
+@media (max-width: 520px) { .ind-grid { grid-template-columns: 1fr; } }
+
+/* sin acceso al módulo */
+.alt-sin-acceso { text-align: center; padding: 48px 20px; color: #6b7280; }
+.alt-sin-acceso-icono { font-size: 40px; margin-bottom: 12px; }
+.alt-sin-acceso-tit { font-size: 20px; font-weight: 700; color: #1f2733; margin-bottom: 8px; }
+.alt-sin-acceso p { font-size: 14px; max-width: 380px; margin: 0 auto; line-height: 1.5; }
+
+/* alta individual: nota de ámbito completo y rol en éxito */
+.ind-nota { font-size: 13px; color: #6b7280; background: #f6f7f9; border: 1px solid #e2e5ea;
+  border-radius: 8px; padding: 10px 12px; margin-top: 4px; }
+.ind-exito-rol { font-size: 13px; color: var(--g, #7a1f2b); font-weight: 600; margin-bottom: 12px; }
+
+/* CSV: dos botones (validar / dar de alta) */
+.csv-botones { display: flex; gap: 10px; }
+.csv-validar {
+  flex: 1; padding: 14px; background: #fff; color: var(--g, #7a1f2b);
+  border: 2px solid var(--g, #7a1f2b); border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.csv-validar:disabled { opacity: .5; cursor: default; }
+.csv-botones .csv-procesar { flex: 1; margin: 0; }
+.csv-validado {
+  margin-top: 12px; padding: 12px 14px; border-radius: 10px; font-size: 13.5px;
+  background: #eaf7ef; border: 1px solid #b9e3c9; color: #1e7a44;
+}
+.csv-validado-det { color: #47535f; }
+
+/* directorio: rol editable */
+.dir-perfil-btn { background: none; border: none; cursor: pointer; font: inherit;
+  font-weight: 600; color: #47535f; padding: 0; }
+.dir-perfil-btn:disabled { cursor: default; }
+.dir-rol-lapiz { color: #b3b9c0; font-size: 11px; }
+.dir-rol-editor { display: inline-flex; align-items: center; gap: 4px; }
+.dir-rol-editor select { padding: 3px 6px; border: 1px solid var(--g, #7a1f2b); border-radius: 6px; font-size: 12.5px; }
+.dir-rol-cancel { background: none; border: none; color: #9aa3ad; cursor: pointer; font-size: 13px; }
+
+/* ══ Directorio como TABLA ══ */
+.tdir { font-size: 14px; }
+.tdir-resumen { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.tdir-card { flex: 1; min-width: 130px; background: #fff; border: 1px solid var(--bd, #e2e5ea);
+  border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; }
+.tdir-card-n { font-size: 26px; font-weight: 800; color: var(--g, #7a1f2b); line-height: 1; }
+.tdir-card-l { font-size: 12.5px; color: #6b7280; margin-top: 4px; }
+
+.tdir-buscar { width: 100%; box-sizing: border-box; padding: 11px 14px; font-size: 14px;
+  border: 1px solid var(--bd, #e2e5ea); border-radius: 10px; }
+.tdir-buscar:focus { outline: none; border-color: var(--g, #7a1f2b); }
+.tdir-conteo { font-size: 12.5px; color: #6b7280; margin: 8px 2px; }
+
+.tdir-scroll { overflow-x: auto; border: 1px solid var(--bd, #e2e5ea); border-radius: 12px; }
+.tdir-tabla { width: 100%; border-collapse: collapse; white-space: nowrap; }
+.tdir-tabla thead th { text-align: left; font-size: 11.5px; text-transform: uppercase;
+  letter-spacing: .04em; color: #8a94a0; font-weight: 700; padding: 11px 14px;
+  border-bottom: 1px solid var(--bd, #e2e5ea); background: #fafbfc; position: sticky; top: 0; }
+.tdir-tabla tbody td { padding: 11px 14px; border-bottom: 1px solid #f0f2f5; }
+.tdir-tabla tbody tr:last-child td { border-bottom: none; }
+.tdir-tabla tbody tr:hover { background: #fafbfc; }
+.tdir-inactivo { opacity: .5; }
+.tdir-nombre { font-weight: 600; color: #1f2733; }
+.tdir-num { text-align: center; color: #47535f; }
+.tdir-vacio { text-align: center; color: #9aa3ad; padding: 30px; }
+.tdir-tag { margin-left: 8px; font-size: 10.5px; color: #b3261e; font-weight: 700;
+  text-transform: uppercase; }
+
+/* badge de rol por color */
+.tdir-rol { display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+.tdir-rol.r-capturista { background: #fef3e6; color: #b5730f; }
+.tdir-rol.r-coordinador { background: #e6f0fb; color: #2660a4; }
+.tdir-rol.r-admin_cliente { background: #efe9f7; color: #5b3a99; }
+.tdir-rol.r-cliente { background: #fbe9ef; color: #a4265f; }
+
+/* Directorio tabla: controles, filtros y paginación */
+.tdir-controles { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.tdir-filtros { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tdir-filtros select { padding: 9px 12px; font-size: 13.5px; border: 1px solid var(--bd, #e2e5ea);
+  border-radius: 9px; background: #fff; }
+.tdir-filtro-sec { width: 110px; padding: 9px 12px; font-size: 13.5px;
+  border: 1px solid var(--bd, #e2e5ea); border-radius: 9px; }
+.tdir-limpiar { background: none; border: none; color: var(--g, #7a1f2b); font-size: 13px;
+  font-weight: 600; cursor: pointer; text-decoration: underline; }
+
+.tdir-pag { display: flex; justify-content: space-between; align-items: center;
+  margin-top: 12px; flex-wrap: wrap; gap: 10px; }
+.tdir-pag-tam { font-size: 13px; color: #6b7280; display: flex; align-items: center; gap: 4px; }
+.tdir-pag-btn { background: #fff; border: 1px solid var(--bd, #e2e5ea); border-radius: 7px;
+  padding: 5px 11px; font-size: 13px; cursor: pointer; margin-left: 2px; }
+.tdir-pag-btn.on { background: var(--g, #7a1f2b); color: #fff; border-color: var(--g, #7a1f2b); }
+.tdir-pag-nav { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #47535f; }
+.tdir-pag-nav button { width: 30px; height: 30px; border: 1px solid var(--bd, #e2e5ea);
+  background: #fff; border-radius: 8px; cursor: pointer; font-size: 16px; }
+.tdir-pag-nav button:disabled { opacity: .4; cursor: default; }
+
+/* Directorio: selección, acciones, lote, modal */
+.tdir-check { width: 40px; text-align: center; }
+.tdir-check input { width: 16px; height: 16px; cursor: pointer; }
+.tdir-sel { background: #fbf3f4 !important; }
+.tdir-acciones { white-space: nowrap; }
+.tdir-acciones button { background: none; border: 1px solid var(--bd,#e2e5ea); border-radius: 7px;
+  width: 30px; height: 30px; cursor: pointer; font-size: 14px; margin-right: 4px; }
+.tdir-acciones button:hover { background: #f4f5f7; }
+.tdir-acc-del:hover { background: #fdecec !important; }
+.tdir-acciones button:disabled { opacity: .4; cursor: default; }
+
+.tdir-lote { display: flex; align-items: center; gap: 8px; background: var(--g,#7a1f2b);
+  color: #fff; padding: 10px 14px; border-radius: 10px; margin-bottom: 10px; }
+.tdir-lote-n { font-weight: 700; font-size: 13.5px; margin-right: 4px; }
+.tdir-lote button { background: rgba(255,255,255,.18); border: none; color: #fff;
+  padding: 6px 12px; border-radius: 7px; font-size: 13px; cursor: pointer; }
+.tdir-lote button:hover { background: rgba(255,255,255,.28); }
+.tdir-lote button:disabled { opacity: .5; }
+.tdir-lote-del { background: rgba(0,0,0,.2) !important; }
+.tdir-lote-x { margin-left: auto; background: none !important; font-size: 15px; }
+
+.tdir-modal-fondo { position: fixed; inset: 0; background: rgba(20,25,40,.45);
+  display: flex; align-items: center; justify-content: center; z-index: 1500; padding: 20px; }
+.tdir-modal { background: #fff; border-radius: 16px; padding: 24px; max-width: 420px; width: 100%;
+  box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.tdir-modal h3 { margin: 0 0 10px; font-size: 18px; color: #1f2733; }
+.tdir-modal p { font-size: 14px; color: #47535f; line-height: 1.5; margin: 0 0 12px; }
+.tdir-modal-sub { background: #fff7e6; border: 1px solid #ffe1a6; border-radius: 10px; padding: 12px; margin-bottom: 8px; }
+.tdir-modal-sub select { width: 100%; margin-top: 8px; padding: 10px; border: 1px solid var(--bd,#e2e5ea); border-radius: 8px; font-size: 14px; }
+.tdir-modal-btns { display: flex; gap: 10px; margin-top: 16px; }
+.tdir-modal-cancel { flex: 1; padding: 12px; background: #fff; border: 1px solid var(--bd,#e2e5ea);
+  border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.tdir-modal-ok { flex: 1; padding: 12px; background: #d1434a; border: none; color: #fff;
+  border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.tdir-modal-ok:disabled, .tdir-modal-cancel:disabled { opacity: .5; }
+
+/* Directorio: modal de edición */
+.tdir-ed-lbl { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
+  color: #8a94a0; margin: 12px 0 5px; font-weight: 600; }
+.tdir-ed-input { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 14px;
+  border: 1px solid var(--bd,#e2e5ea); border-radius: 9px; background: #fff; }
+.tdir-ed-input:focus { outline: none; border-color: var(--g,#7a1f2b); }
+.tdir-modal-guardar { background: var(--g,#7a1f2b) !important; }

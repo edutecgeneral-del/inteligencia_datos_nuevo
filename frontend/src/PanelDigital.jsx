@@ -18,6 +18,7 @@ import { LineasMenciones, DonaPlataformas, colorPlataforma, BarrasUnicos, Barras
 const API = (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api/digital";
 
 const APARTADOS = [
+  { clave: "feed",       nombre: "Publicaciones",     vivo: true },
   { clave: "menciones",  nombre: "Menciones totales",  vivo: true },
   { clave: "unicas",     nombre: "Menciones únicas",   vivo: true },
   { clave: "impulsores", nombre: "Visitas e impulsores", vivo: true },
@@ -51,7 +52,9 @@ export default function PanelDigital({ municipioId = 1, ambitoId, usuario }) {
         ))}
       </div>
 
-      {activo === "menciones" ? (
+      {activo === "feed" ? (
+        <ApartadoFeed ambito={ambito} />
+      ) : activo === "menciones" ? (
         <ApartadoMenciones ambito={ambito} />
       ) : activo === "unicas" ? (
         <ApartadoUnicas ambito={ambito} />
@@ -193,6 +196,122 @@ function ApartadoMenciones({ ambito }) {
 /* ============================================================
  * Apartado 2 — MENCIONES ÚNICAS (usuarios únicos, ratio, retención, vocerías)
  * ============================================================ */
+function ApartadoFeed({ ambito }) {
+  const [estado, setEstado] = useState("cargando");
+  const [data, setData] = useState(null);
+  const [errMsg, setErrMsg] = useState("");
+  // filtros
+  const [dias, setDias] = useState(30);
+  const [plataforma, setPlataforma] = useState("");
+  const [sentimiento, setSentimiento] = useState("");
+  const [temaId, setTemaId] = useState("");
+  const [orden, setOrden] = useState("reciente"); // 'reciente' | 'engagement'
+
+  useEffect(() => {
+    let vivo = true;
+    setEstado("cargando");
+    const params = new URLSearchParams();
+    if (ambito != null) params.set("ambito", ambito);
+    params.set("dias", dias);
+    params.set("orden", orden);
+    params.set("limite", 100);
+    if (plataforma) params.set("plataforma", plataforma);
+    if (sentimiento) params.set("sentimiento", sentimiento);
+    if (temaId) params.set("tema_id", temaId);
+    fetch(`${API}/feed?${params}`, { credentials: "include" })
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then((d) => {
+        if (!vivo) return;
+        setData(d);
+        setEstado(d.estado === "con_datos" ? "listo" : "sin_datos");
+      })
+      .catch((e) => { if (vivo) { setErrMsg(e.message); setEstado("error"); } });
+    return () => { vivo = false; };
+  }, [ambito, dias, plataforma, sentimiento, temaId, orden]);
+
+  if (estado === "cargando") return <div className="dg5-loader">Cargando publicaciones…</div>;
+  if (estado === "error") return <div className="dg5-error">No se pudo cargar: {errMsg}</div>;
+  if (estado === "sin_datos") {
+    return (
+      <div className="dg5-vacio">
+        <div className="dg5-vacio-t">Sin publicaciones para este ámbito todavía</div>
+        <p className="dg5-vacio-x">Se activa al conectar la ingesta de redes.</p>
+      </div>
+    );
+  }
+
+  const menciones = data.menciones || [];
+  const plataformas = data.plataformas || [];
+  const temas = data.temas || [];
+  const fmtFecha = (iso) => {
+    try { return new Date(iso).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }); }
+    catch { return ""; }
+  };
+  const colorSent = (s) => s === "positivo" ? "#2e9e5b" : s === "negativo" ? "#d1434a" : "#9aa0a6";
+  const etiSent = (s) => s === "positivo" ? "Positivo" : s === "negativo" ? "Negativo" : "Neutral";
+  const nf = (v) => (v == null ? 0 : Number(v).toLocaleString("es-MX"));
+
+  return (
+    <div className="dg5-apartado">
+      <div className="dg5-ap-head">
+        <div>
+          <h3 className="dg5-ap-t">Publicaciones</h3>
+          <p className="dg5-ap-s">{nf(data.total)} menciones en el periodo</p>
+        </div>
+        <div className="dg5-periodos" role="group" aria-label="Periodo">
+          {[7, 15, 30].map((p) => (
+            <button key={p} className={"dg5-periodo" + (dias === p ? " activo" : "")}
+              onClick={() => setDias(p)}>{p}d</button>
+          ))}
+        </div>
+      </div>
+
+      {/* Filtros del feed */}
+      <div className="dg5-feed-filtros">
+        <select value={plataforma} onChange={(e) => setPlataforma(e.target.value)}>
+          <option value="">Todas las plataformas</option>
+          {plataformas.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+        <select value={sentimiento} onChange={(e) => setSentimiento(e.target.value)}>
+          <option value="">Todo sentimiento</option>
+          <option value="positivo">Positivo</option>
+          <option value="neutral">Neutral</option>
+          <option value="negativo">Negativo</option>
+        </select>
+        <select value={temaId} onChange={(e) => setTemaId(e.target.value)}>
+          <option value="">Todos los temas</option>
+          {temas.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+        </select>
+        <div className="dg5-feed-orden">
+          <button className={"dg5-orden-b" + (orden === "reciente" ? " on" : "")} onClick={() => setOrden("reciente")}>Recientes</button>
+          <button className={"dg5-orden-b" + (orden === "engagement" ? " on" : "")} onClick={() => setOrden("engagement")}>Más virales</button>
+        </div>
+      </div>
+
+      {/* Lista de publicaciones */}
+      <div className="dg5-feed">
+        {menciones.length === 0 && <div className="dg5-vacio-x">No hay publicaciones con estos filtros.</div>}
+        {menciones.map((m) => (
+          <div className="dg5-post" key={m.id}>
+            <div className="dg5-post-top">
+              <span className="dg5-post-plat">{m.plataforma}</span>
+              <span className="dg5-post-autor">@{m.autor}</span>
+              <span className="dg5-post-fecha">{fmtFecha(m.fecha)}</span>
+              <span className="dg5-post-sent" style={{ background: colorSent(m.sentimiento) }}>{etiSent(m.sentimiento)}</span>
+            </div>
+            <div className="dg5-post-texto">{m.texto}</div>
+            <div className="dg5-post-pie">
+              {m.tema && <span className="dg5-post-tema">{m.tema}</span>}
+              <span className="dg5-post-eng">❤ {nf(m.likes)} · ↻ {nf(m.retweets)} · 💬 {nf(m.replies)}</span>
+              {m.url && <a className="dg5-post-link" href={m.url} target="_blank" rel="noopener noreferrer">Ver original ↗</a>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ApartadoUnicas({ ambito }) {
   const [estado, setEstado] = useState("cargando");
   const [data, setData] = useState(null);

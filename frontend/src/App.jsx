@@ -27,6 +27,8 @@ import PanelDigital from "./PanelDigital"
 import PanelGeoportal from "./PanelGeoportal.jsx";
 import PanelTerritorio from "./PanelTerritorio.jsx";
 import PanelCaptura from "./PanelCaptura.jsx";
+import AppCaptura from "./AppCaptura.jsx";
+import PanelAltas from "./PanelAltas.jsx";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
@@ -46,9 +48,18 @@ const PANELES_CAMPANAS = {
   // territorio: PanelTerritorio,
   territorio: PanelGeoportal,
   captura: PanelCaptura,
+   altas: PanelAltas,
 };
 
+// ¿La URL es la app de captura de campo? (ruta /campo o ?campo). Se evalúa una vez.
+const RUTA_CAMPO = typeof window !== "undefined" &&
+  (window.location.pathname.replace(/\/+$/, "").endsWith("/campo") ||
+   new URLSearchParams(window.location.search).has("campo"));
+
 export default function App() {
+  // Camino paralelo: los capturistas entran por código, no por el login normal.
+  if (RUTA_CAMPO) return <AppCaptura />;
+
   const [usuario, setUsuario] = useState(null);
   const [contexto, setContexto] = useState(null); // membresías/roles del usuario (o null)
   const [verificando, setVerificando] = useState(true);

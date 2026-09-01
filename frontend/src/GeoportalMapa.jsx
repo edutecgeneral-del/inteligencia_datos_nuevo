@@ -14,7 +14,7 @@ const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/ge
 
 export default function GeoportalMapa({
   ambito, estadoCapas, orden, filtros, onTooltip, onMeta, onConteos, onCruces, onResumen, onFilas,
-  fechaBrigadeo,
+  fechaBrigadeo, fechaPromocion,
 }) {
   const L = useLeaflet();
   const contenedorRef = useRef(null);
@@ -70,11 +70,14 @@ export default function GeoportalMapa({
   // ── CARGA (async): baja el geojson de cada endpoint que alguna capa activa necesita ──
   useEffect(() => {
     let vivo = true;
-    // El brigadeo se filtra por fecha; su clave de cache incluye la fecha para refrescar al cambiarla.
+    // El brigadeo y actividades se filtran por fecha; su clave de cache incluye la fecha.
     const activos = CAPAS.filter((c) => (estadoCapas[c.id] || {}).activa);
-    const endpointsActivos = [...new Set(activos.map((c) =>
-      c.id === 'brigadeo_puntos' && fechaBrigadeo ? `${c.endpoint}?fecha=${fechaBrigadeo}` : c.endpoint
-    ))];
+    const claveCon = (c) => {
+      if (c.id === 'brigadeo_puntos' && fechaBrigadeo) return `${c.endpoint}?fecha=${fechaBrigadeo}`;
+      if (c.id === 'promocion_puntos' && fechaPromocion) return `${c.endpoint}?fecha=${fechaPromocion}`;
+      return c.endpoint;
+    };
+    const endpointsActivos = [...new Set(activos.map(claveCon))];
     endpointsActivos.forEach(async (endpointClave) => {
       if (datos[endpointClave]) return;          // ya en cache
       let gj;
@@ -93,7 +96,7 @@ export default function GeoportalMapa({
       setDatos((prev) => (prev[endpointClave] ? prev : { ...prev, [endpointClave]: gj }));
     });
     return () => { vivo = false; };
-  }, [ambito, estadoCapas, datos, fechaBrigadeo]);
+  }, [ambito, estadoCapas, datos, fechaBrigadeo, fechaPromocion]);
 
   // Si cambia el ámbito, el cache anterior ya no aplica.
   useEffect(() => { setDatos({}); }, [ambito]);
@@ -112,7 +115,10 @@ export default function GeoportalMapa({
       const est = estadoCapas[capa.id] || {};
       const yaPintada = capasLeaflet.current[capa.id];
       const claveCache = capa.id === 'brigadeo_puntos' && fechaBrigadeo
-        ? `${capa.endpoint}?fecha=${fechaBrigadeo}` : capa.endpoint;
+        ? `${capa.endpoint}?fecha=${fechaBrigadeo}`
+        : capa.id === 'promocion_puntos' && fechaPromocion
+        ? `${capa.endpoint}?fecha=${fechaPromocion}`
+        : capa.endpoint;
       const geojson = datos[claveCache];
 
       // No activa (o sin datos aún): quitar del mapa si estaba y salir.
@@ -293,7 +299,7 @@ export default function GeoportalMapa({
     if (onCrucesRef.current) onCrucesRef.current(cruces);
     if (onResumenRef.current) onResumenRef.current(resumenes);
     if (onFilasRef.current) onFilasRef.current(filasTabla);
-  }, [L, mapaListo, datos, estadoCapas, orden, filtros, fechaBrigadeo]);
+  }, [L, mapaListo, datos, estadoCapas, orden, filtros, fechaBrigadeo, fechaPromocion]);
 
   return <div ref={contenedorRef} className="gp-mapa" />;
 }

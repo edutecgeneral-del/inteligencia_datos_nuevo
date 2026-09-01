@@ -4,7 +4,8 @@
 import { useMemo, useRef, useState, useCallback, useEffect } from "react";
 
 const OCULTAS = new Set(["uts", "zonas", "color", "seccion_id", "ut_id", "id",
-  "brecha_min", "brecha_max", "geom"]);
+  "brecha_min", "brecha_max", "geom",
+  "efectivo_cat", "efectivo", "es_contacto"]);
 
 const ETIQUETAS = {
   seccion: "Sección", casilla: "Casilla", capturista: "Brigadista", estatus: "Estatus",
@@ -15,18 +16,46 @@ const ETIQUETAS = {
   actividad: "Actividad", actividad_nombre: "Actividad", cantidad: "Cantidad", fecha: "Fecha",
   lider_brigada: "Líder de brigada", colonia: "Colonia", ut_nombres: "Colonia(s)",
   audiencia_edad: "Audiencia", padron: "Padrón", urna: "Urna", n_fotos: "Fotos",
+  vocero: "Vocero", motivo_na: "Motivo (no abrió)", motivo_na_otro: "Motivo (otro)",
+  duracion_ideal: "Duración ideal", tiempo: "Tiempo diálogo (min)", conoce: "Conoce candidato",
+  opinion: "Opinión", grupo_etario: "Grupo etario", es_contacto: "Es contacto",
+  brigadista: "Brigadista", coordinador: "Coordinador", num_brigada: "N° brigada",
+  resultado: "Resultado", abrio: "Abrió", efectivo: "Efectivo",
 };
 const etiqueta = (k) => ETIQUETAS[k] || (k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, " "));
 
-function celda(v) {
+// Valores con clave interna que se muestran legibles (no como "no_sabe" o "bodega_o_comercio").
+const VALORES = {
+  opinion: {
+    positiva: "Positiva", regular: "Regular", negativa: "Negativa", no_sabe: "No sabe",
+  },
+  motivo_na: {
+    domicilio_habitado_sin_respuesta: "Domicilio habitado, sin respuesta",
+    bodega_o_comercio: "Es bodega o comercio",
+    acceso_restringido: "Acceso restringido",
+    abandonada_deshabitada: "Casa abandonada / deshabitada",
+    punto_rojo_inseguridad: "Punto rojo / inseguridad",
+    otro: "Otro",
+  },
+  resultado: {
+    no_abrio: "No abrió", rechazado: "Rechazó", cancelado: "Cancelado", efectivo: "Efectivo",
+  },
+  grupo_etario: { jovenes: "Jóvenes", adultos: "Adultos", mayores: "Mayores" },
+};
+
+// celda con traducción de valores por columna.
+function celda(v, col) {
   if (v == null || v === "") return "—";
+  if (col && VALORES[col] && VALORES[col][v] != null) return VALORES[col][v];
   if (typeof v === "boolean") return v ? "Sí" : "No";
   if (typeof v === "number") return Number.isInteger(v) ? v.toLocaleString("es-MX") : v.toFixed(1);
   return String(v);
 }
-function csvVal(v) {
+function csvVal(v, col) {
   if (v == null) return "";
-  let s = typeof v === "boolean" ? (v ? "Sí" : "No") : String(v);
+  let s;
+  if (col && VALORES[col] && VALORES[col][v] != null) s = VALORES[col][v];
+  else s = typeof v === "boolean" ? (v ? "Sí" : "No") : String(v);
   if (/[",\n;]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
   return s;
 }
@@ -88,7 +117,7 @@ export default function TablaAtributos({ capa, filas = [], onCerrar }) {
 
   const descargarCSV = () => {
     const head = columnas.map((c) => csvVal(etiqueta(c))).join(",");
-    const cuerpo = filas.map((f) => columnas.map((c) => csvVal(f[c])).join(",")).join("\r\n");
+    const cuerpo = filas.map((f) => columnas.map((c) => csvVal(f[c], c)).join(",")).join("\r\n");
     const blob = new Blob(["\uFEFF" + head + "\r\n" + cuerpo], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -122,7 +151,7 @@ export default function TablaAtributos({ capa, filas = [], onCerrar }) {
               <thead><tr>{columnas.map((c) => <th key={c}>{etiqueta(c)}</th>)}</tr></thead>
               <tbody>
                 {filas.map((f, i) => (
-                  <tr key={i}>{columnas.map((c) => <td key={c}>{celda(f[c])}</td>)}</tr>
+                  <tr key={i}>{columnas.map((c) => <td key={c}>{celda(f[c], c)}</td>)}</tr>
                 ))}
               </tbody>
             </table>

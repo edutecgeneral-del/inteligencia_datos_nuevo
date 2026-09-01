@@ -1,0 +1,122 @@
+/* AppCaptura.css — contenedor de la app de captura de campo. */
+.cap-cargando {
+  min-height: 100vh; min-height: 100dvh;
+  display: flex; align-items: center; justify-content: center;
+  color: #6b7280; font-size: 15px;
+}
+
+/* ── Selector de módulo (UX de app) ───────────────────────────── */
+.cap-sel {
+  min-height: 100vh; min-height: 100dvh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: var(--gp-fondo, #f4f5f7); box-sizing: border-box;
+}
+.cap-sel-card {
+  width: 100%; max-width: 400px; background: #fff;
+  border-radius: 20px; padding: 26px 20px 20px;
+  box-shadow: 0 10px 40px rgba(20,25,40,.10);
+}
+.cap-sel-saludo { margin-bottom: 22px; }
+.cap-sel-hola { font-size: 20px; font-weight: 800; color: #1f2733; margin: 0; letter-spacing: -.01em; }
+.cap-sel-campana { font-size: 13px; color: #8a94a0; margin: 3px 0 0; }
+
+.cap-sel-lbl {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em;
+  color: #a2abb5; margin: 0 0 10px;
+}
+
+/* tarjeta principal (asignación destacada) */
+.cap-sel-principal {
+  width: 100%; display: flex; align-items: center; gap: 14px; text-align: left;
+  padding: 18px 16px; margin-bottom: 18px; cursor: pointer;
+  background: linear-gradient(135deg, #8a2433 0%, #6d1a26 100%);
+  border: none; border-radius: 16px; color: #fff;
+  box-shadow: 0 6px 20px rgba(122,31,43,.28);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.cap-sel-principal:active { transform: scale(.98); box-shadow: 0 3px 12px rgba(122,31,43,.30); }
+.cap-sel-p-icono {
+  font-size: 26px; width: 52px; height: 52px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,.16); border-radius: 13px;
+}
+.cap-sel-p-texto { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.cap-sel-p-nombre { font-size: 17px; font-weight: 700; line-height: 1.25; }
+.cap-sel-p-desc { font-size: 12.5px; opacity: .8; margin-top: 2px; }
+.cap-sel-p-flecha { font-size: 22px; opacity: .85; flex-shrink: 0; }
+
+/* botón "¿te reasignaron?" */
+.cap-sel-reasignado {
+  width: 100%; display: flex; flex-direction: column; align-items: flex-start;
+  padding: 13px 16px; cursor: pointer; text-align: left;
+  background: #f6f7f9; border: 1px dashed #cfd6de; border-radius: 13px;
+  transition: background .12s ease;
+}
+.cap-sel-reasignado:active { background: #eef1f4; }
+.cap-sel-reasignado > span:first-child { font-size: 14px; font-weight: 700; color: #47535f; }
+.cap-sel-reasignado-sub { font-size: 12px; color: #9aa3ad; margin-top: 1px; }
+
+/* tarjetas de otros paneles */
+.cap-sel-otros { margin-top: 14px; }
+.cap-sel-item {
+  width: 100%; display: flex; align-items: center; gap: 13px; text-align: left;
+  padding: 13px 14px; margin-bottom: 10px; cursor: pointer;
+  background: #fff; border: 1px solid #e7eaee; border-radius: 14px;
+  transition: transform .12s ease, border-color .12s ease, background .12s ease;
+}
+.cap-sel-item:active { transform: scale(.98); background: #fafbfc; border-color: #d2d8df; }
+.cap-sel-i-icono {
+  font-size: 21px; width: 44px; height: 44px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: #f4f5f7; border-radius: 11px;
+}
+.cap-sel-i-texto { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.cap-sel-i-nombre { font-size: 15px; font-weight: 600; color: #1f2733; line-height: 1.25; }
+.cap-sel-i-desc { font-size: 12px; color: #9aa3ad; margin-top: 1px; }
+.cap-sel-i-flecha { font-size: 18px; color: #c3cad2; flex-shrink: 0; }
+
+.cap-sel-salir {
+  width: 100%; margin-top: 14px; padding: 12px; background: none; border: none;
+  color: #9aa3ad; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.cap-sel-salir:active { color: #7a828c; }
+
+/* Shell de captura (con módulo elegido) */
+.cap-shell { min-height: 100vh; min-height: 100dvh; background: var(--gp-fondo, #f5f6f8); }
+.cap-topbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; background: var(--gp-guinda, #7a1f2b); color: #fff;
+}
+.cap-modulo { font-weight: 700; font-size: 16px; }
+.cap-quien { font-size: 13px; opacity: .85; margin-left: auto; }
+.cap-salir {
+  background: rgba(255,255,255,.15); border: none; color: #fff;
+  padding: 6px 12px; border-radius: 8px; font-size: 13px; cursor: pointer;
+}
+.cap-cuerpo { padding: 20px; }
+.cap-placeholder {
+  background: #fff; border-radius: 12px; padding: 28px 20px;
+  color: #47535f; font-size: 15px; line-height: 1.6; text-align: center;
+}
+.cap-cambiar {
+  display: block; margin: 18px auto 0; padding: 10px 16px;
+  background: none; border: 1px solid #d7dbe0; border-radius: 8px;
+  color: var(--gp-guinda, #7a1f2b); font-size: 14px; cursor: pointer;
+}
+
+/* selector: panel principal destacado + reasignación */
+.cap-sel-principal {
+  width: 100%; padding: 22px; font-size: 19px; font-weight: 700; color: #fff;
+  background: var(--gp-guinda, #7a1f2b); border: none; border-radius: 14px; cursor: pointer;
+  margin-bottom: 14px;
+}
+.cap-sel-principal:active { opacity: .9; }
+.cap-sel-reasignado {
+  width: 100%; padding: 13px; font-size: 14px; color: #47535f;
+  background: none; border: 1px dashed #c3cad2; border-radius: 10px; cursor: pointer;
+}
+.cap-sel-otros { margin-top: 6px; }
+.cap-sel-otros-lbl {
+  font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
+  color: #9aa3ad; margin: 6px 0 8px; text-align: left;
+}

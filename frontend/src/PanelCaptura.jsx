@@ -1,44 +1,42 @@
-// PanelCaptura.jsx
-// Contenedor del módulo CAPTURA. Agrupa las pantallas de captura en pestañas (como Diagnóstico).
-// Hoy: Movilización (lista). Las demás (Actividades, Rutas, Metas) quedan declaradas y se
-// activan al construirlas — agregar una nueva sección es una línea en SECCIONES.
-import { useState } from "react";
-import CapturaMovilizacion from "./CapturaMovilizacion.jsx";
+// PanelCaptura.jsx — puerta de captura DENTRO de la plataforma (acceso por login).
+//
+// Antes tenía sus propias pestañas. Ahora es un cascarón delgado: muestra la MISMA
+// app de captura que usan los brigadistas en campo (AppCaptura), para no mantener dos
+// navegaciones distintas. La única diferencia es la puerta de entrada:
+//   • campo  → AppCaptura sin props (pide código).
+//   • aquí   → AppCaptura con el contexto del capturista ya resuelto desde la sesión.
+//
+// El contexto se resuelve con /api/acceso/me, el mismo endpoint que la app de campo:
+// lee la cookie de sesión (la del equipo, en este caso) y devuelve la membresía de
+// campaña con sus módulos. Así ambas puertas obtienen el capturista con idéntico formato.
+import { useEffect, useState } from "react";
+import AppCaptura from "./AppCaptura.jsx";
 import "./PanelCaptura.css";
 
-// Cada sección: clave, etiqueta, componente (o null si aún no existe).
-const SECCIONES = [
-  { clave: "movilizacion", nombre: "Movilización", Comp: CapturaMovilizacion },
-  { clave: "actividades",  nombre: "Actividades",  Comp: null },
-  { clave: "rutas",        nombre: "Rutas",        Comp: null },
-  { clave: "metas",        nombre: "Metas",        Comp: null },
-];
+const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
-export default function PanelCaptura({ contexto }) {
-  const [tab, setTab] = useState("movilizacion");
-  // Campaña activa: primera membresía del contexto; respaldo a la campaña de prueba (1).
-  const campanaId = contexto?.membresias?.[0]?.campana_id ?? 1;
+export default function PanelCaptura() {
+  const [capturista, setCapturista] = useState(null);
+  const [verificando, setVerificando] = useState(true);
 
-  const activa = SECCIONES.find((s) => s.clave === tab) || SECCIONES[0];
+  useEffect(() => {
+    fetch(`${API}/api/acceso/me`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => { if (d.ok && d.capturista) setCapturista(d.capturista); })
+      .catch(() => {})
+      .finally(() => setVerificando(false));
+  }, []);
 
-  return (
-    <div className="pcap">
-      <div className="pcap-tabs">
-        {SECCIONES.map((s) => (
-          <button key={s.clave}
-            className={"pcap-tab" + (tab === s.clave ? " on" : "") + (s.Comp ? "" : " deshab")}
-            onClick={() => s.Comp && setTab(s.clave)}
-            disabled={!s.Comp}>
-            {s.nombre}{!s.Comp && <span className="pcap-pronto">pronto</span>}
-          </button>
-        ))}
+  if (verificando) return <div className="pcap-vacio">Cargando captura…</div>;
+
+  if (!capturista) {
+    return (
+      <div className="pcap-vacio">
+        Tu usuario no tiene una membresía de campaña para capturar.
       </div>
+    );
+  }
 
-      <div className="pcap-cuerpo">
-        {activa.Comp
-          ? <activa.Comp campanaId={campanaId} contexto={contexto} />
-          : <div className="pcap-vacio">Esta sección de captura aún no está disponible.</div>}
-      </div>
-    </div>
-  );
+  // Misma app de campo, con el contexto ya resuelto desde la sesión del equipo.
+  return <AppCaptura capturistaInicial={capturista} />;
 }

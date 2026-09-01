@@ -26,19 +26,27 @@ function Kpi({ valor, etiqueta }) {
   );
 }
 
-export default function PanelPromocion({ ambito, seleccion, abierto, embebido }) {
+export default function PanelPromocion({ ambito, seleccion, abierto, embebido, fecha, onFecha }) {
   const [colapsado, setColapsado] = useState(false);
   const [gen, setGen] = useState(null);
   const [detalle, setDetalle] = useState(null);
   const [carrusel, setCarrusel] = useState(null);
+  const [fechas, setFechas] = useState([]);
+
+  // Fechas disponibles de actividades (una vez).
+  useEffect(() => {
+    fetch(`${API}/geoportal/promocion-fechas?ambito=${ambito}`, { credentials: 'include' })
+      .then((r) => r.json()).then((d) => d.ok && setFechas(d.fechas || [])).catch(() => {});
+  }, [ambito]);
 
   useEffect(() => {
     let vivo = true;
     setGen(null);
-    fetch(`${API}/promocion-metricas?ambito=${ambito}`, { credentials: 'include' })
+    const qf = fecha ? `&fecha=${fecha}` : '';
+    fetch(`${API}/promocion-metricas?ambito=${ambito}${qf}`, { credentials: 'include' })
       .then((r) => r.json()).then((m) => { if (vivo) setGen(m); }).catch(() => {});
     return () => { vivo = false; };
-  }, [ambito]);
+  }, [ambito, fecha]);
 
   useEffect(() => {
     if (!seleccion) { setDetalle(null); return; }
@@ -73,6 +81,19 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido })
   const cuerpo = (
     <>
       <h3 className="pm-titulo">Promoción del voto</h3>
+      {/* Calendario: afecta capa de actividades y métricas (como en brigadas) */}
+      {onFecha && (
+        <>
+          <div className="bd-cal">
+            <label>Día</label>
+            <input type="date" value={fecha || ''}
+              min={fechas[0] || undefined} max={fechas[fechas.length - 1] || undefined}
+              onChange={(e) => onFecha(e.target.value || null)} />
+            {fecha && <button className="bd-cal-x" onClick={() => onFecha(null)} title="Ver histórico">✕</button>}
+          </div>
+          {!fecha && <div className="bd-cal-nota">Mostrando histórico (toda la campaña)</div>}
+        </>
+      )}
       {gen && (
         <div className="pm-bloque">
           <Barra label="Cobertura acumulada" realizado={gen.secciones_cubiertas}
