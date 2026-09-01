@@ -1,54 +1,192 @@
 #!/usr/bin/env python3
-"""
-socialvault.py — Cliente de Social Vault (SociaVault) para el monitoreo digital.
+# =====================================================================
+# socialvault.py — Cliente de Social Vault para el MÓDULO ELECTORAL (campañas)
+# =====================================================================
+# Adaptado del motor PROBADO de ingesta_sociavault.py (panel de gestión):
+#   - Reusa el mismo http_sociavault y el parser REAL de Twitter (parse_twitter),
+#     que navega data.result.timeline.instructions[].entries[]...legacy.
+#   - CAMBIA el destino: en vez de ingerir_mencion (territorial/pilares), encola en el
+#     STAGING electoral (core.mencion_cruda) vía core.mencion_ingerir(campana, post).
+#   - CAMBIA los términos: usa el bloque `nombres` del criterio de cada candidato
+#     de la campaña (core.candidato_criterio), no las anclas de municipio.
+#
+# El endpoint de cada plataforma se lee de core.fuentes.props->>'endpoint' (como el original).
+# La clasificación (candidato/sentimiento/tema) la hace clasificador.py después.
+#
+# API key: SOCIALVAULT_API_KEY (o SOCIAVAULT_API_KEY) en el entorno/.env.
+# =====================================================================
 
-Busca posts en redes según los NOMBRES del criterio de cada candidato de la campaña,
-y los mete al STAGING (core.mencion_cruda) vía core.mencion_ingerir(). NO clasifica
-(eso lo hace clasificador.py después). Respeta la ventana de fechas y el tope de posts
-(control de créditos) que vienen de core.ingesta_config.
-
-IMPORTANTE (según docs de SociaVault):
-  - Auth por header 'x-api-key'.
-  - Búsqueda por keyword SIMPLE (no booleana): /v1/scrape/{plataforma}/search/keyword?query=...
-  - Filtro de fecha grueso (date_posted=this-week/today); el rango fino se filtra aquí (cliente).
-  - Respuesta trae credits_used / credits_remaining. 1 request = 1 crédito.
-  - Paginación por cursor.
-
-La API key vive en el .env como SOCIALVAULT_API_KEY (NO se sube a git).
-
-Este módulo expone buscar_y_encolar(campana_id, plataformas, max_posts, ventana_horas)
-que llama el orquestador. No se corre solo normalmente.
-"""
-import os
-import json
-import time
+import os, sys, json, time, urllib.request, urllib.parse
 from datetime import datetime, timezone, timedelta
+from email.utils import parsedate_to_datetime
 
-import requests
 import clasificador  # reusa conectar() y SCHEMA
 
-API_BASE = "https://api.sociavault.com/v1/scrape"
-API_KEY = os.getenv("SOCIALVAULT_API_KEY", "")
+API_HOST = "https://api.sociavault.com"
+API_KEY = os.getenv("SOCIALVAULT_API_KEY") or os.getenv("SOCIAVAULT_API_KEY") or ""
 SCHEMA = clasificador.SCHEMA
 
-# Plataforma (como la usamos internamente) → segmento del endpoint de SociaVault.
-ENDPOINT_PLAT = {
-    "x": "twitter", "twitter": "twitter",
-    "facebook": "facebook", "instagram": "instagram",
-    "tiktok": "tiktok", "youtube": "youtube",
-}
+
+def http_sociavault(endpoint, params):
+    url = API_HOST + endpoint + "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={"X-API-Key": API_KEY})
+    try:
+        with urllib.request.urlopen(req, timeout=40) as r:
+            return json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        cuerpo = ""
+        try: cuerpo = e.read().decode()[:160]
+        except Exception: pass
+        print(f"   ! HTTP {e.code}: {cuerpo}", file=sys.stderr)
+        return None
+    except Exception as e:
+        print(f"   ! error: {e}", file=sys.stderr)
+        return None
 
 
-def _headers():
-    if not API_KEY:
-        raise RuntimeError("Falta SOCIALVAULT_API_KEY en el entorno (.env).")
-    return {"x-api-key": API_KEY}
+def parse_twitter(resp):
+    """Parser REAL de Twitter (del motor probado): navega la estructura de SociaVault."""
+    out = []
+    try:
+        data = resp.get("data", {})
+        instrucciones = data.get("result", {}).get("timeline", {}).get("instructions", [])
+        for inst in instrucciones:
+            if inst.get("type") and inst.get("type") != "TimelineAddEntries":
+                continue
+            for entry in inst.get("entries", []):
+                ic = entry.get("content", {}).get("itemContent")
+                if not ic: continue
+                result = ic.get("tweet_results", {}).get("result", {})
+                if not result: continue
+                if result.get("__typename") == "TweetWithVisibilityResults":
+                    result = result.get("tweet", {})
+                legacy = result.get("legacy", {})
+                if not legacy: continue
+                user = result.get("core", {}).get("user_results", {}).get("result", {}) or {}
+                ulegacy = user.get("legacy", {})
+                autor = ulegacy.get("screen_name", "")
+                rid = result.get("rest_id", "")
+                out.append({
+                    "plataforma": "X",
+                    "id_externo": f"tw-{rid}",
+                    "texto": legacy.get("full_text", ""),
+                    "titulo": None,
+                    "fecha": _fecha_twitter(legacy.get("created_at", "")),
+                    "url": f"https://x.com/{autor}/status/{rid}" if autor and rid else "",
+                    "autor": autor,
+                    "followers": ulegacy.get("followers_count", 0),
+                    "likes": legacy.get("favorite_count", 0),
+                    "retweets": legacy.get("retweet_count", 0),
+                    "replies": legacy.get("reply_count", 0),
+                    "props": {},
+                })
+    except Exception as e:
+        print(f"   ! parse_twitter: {e}", file=sys.stderr)
+    return out
+
+
+def _fecha_twitter(s):
+    try:
+        dt = parsedate_to_datetime(s)
+        return dt.isoformat() if dt else None
+    except Exception:
+        return None
+
+
+def parse_youtube(resp):
+    """YouTube: data.videos (claves numéricas). Estructura validada en diagnóstico."""
+    out = []
+    try:
+        videos = resp.get("data", {}).get("videos", {})
+        items = list(videos.values()) if isinstance(videos, dict) else (videos or [])
+        for v in items:
+            if not isinstance(v, dict) or v.get("type") != "video":
+                continue
+            ch = v.get("channel", {}) or {}
+            out.append({
+                "plataforma": "YouTube",
+                "id_externo": f"yt-{v.get('id','')}",
+                "texto": v.get("title", ""),   # el título del video es el texto a clasificar
+                "titulo": v.get("title", ""),
+                "fecha": v.get("publishedTime"),  # ya viene ISO (2026-09-01T00:08:27Z)
+                "url": v.get("url", ""),
+                "autor": ch.get("title") or ch.get("handle") or "",
+                "followers": None,
+                "likes": None,
+                "retweets": None,
+                "replies": None,
+                "props": {"vistas": v.get("viewCountInt"), "canal": ch.get("title"),
+                          "duracion_seg": v.get("lengthSeconds")},
+            })
+    except Exception as e:
+        print(f"   ! parse_youtube: {e}", file=sys.stderr)
+    return out
+
+
+def parse_tiktok(resp):
+    """TikTok: data.search_item_list (claves numéricas), cada uno con aweme_info."""
+    out = []
+    try:
+        lista = resp.get("data", {}).get("search_item_list", {})
+        items = list(lista.values()) if isinstance(lista, dict) else (lista or [])
+        for it in items:
+            a = it.get("aweme_info", it) if isinstance(it, dict) else {}
+            if not a:
+                continue
+            aid = a.get("aweme_id") or a.get("id") or ""
+            autor = (a.get("author", {}) or {}).get("unique_id") or (a.get("author", {}) or {}).get("nickname") or ""
+            stats = a.get("statistics", {}) or {}
+            ct = a.get("create_time")
+            fecha = None
+            if ct:
+                try:
+                    fecha = datetime.fromtimestamp(int(ct), tz=timezone.utc).isoformat()
+                except Exception:
+                    pass
+            out.append({
+                "plataforma": "TikTok",
+                "id_externo": f"tt-{aid}",
+                "texto": a.get("desc", ""),
+                "titulo": None,
+                "fecha": fecha,
+                "url": f"https://www.tiktok.com/@{autor}/video/{aid}" if autor and aid else "",
+                "autor": autor,
+                "followers": None,
+                "likes": stats.get("digg_count"),
+                "retweets": stats.get("share_count"),
+                "replies": stats.get("comment_count"),
+                "props": {"vistas": stats.get("play_count")},
+            })
+    except Exception as e:
+        print(f"   ! parse_tiktok: {e}", file=sys.stderr)
+    return out
+
+
+# Parsers por clave de fuente. Las 3 con búsqueda por menciones validadas.
+PARSERS = {"twitter": parse_twitter, "youtube": parse_youtube, "tiktok": parse_tiktok}
+
+
+def _construir_requests(clave, nombres):
+    """Búsquedas por plataforma para un candidato, usando sus variantes de nombre.
+    Twitter usa type=Latest; YouTube/TikTok solo query."""
+    if clave == "twitter":
+        return [{"query": n, "type": "Latest"} for n in nombres[:4]]
+    # youtube, tiktok: query simple
+    return [{"query": n} for n in nombres[:4]]
+
+
+def _fuentes_sociavault(cur, claves):
+    cur.execute(f"""
+        SELECT clave, props->>'endpoint' AS endpoint
+        FROM {SCHEMA}.fuentes
+        WHERE props->>'proveedor' = 'sociavault'
+    """)
+    return {r[0]: r[1] for r in cur.fetchall() if r[0] in claves and r[1]}
 
 
 def _criterios_de_campana(cur, campana_id):
-    """Nombres a buscar por candidato (el bloque 'nombres' del criterio)."""
     cur.execute(f"""
-        SELECT c.id AS candidato_id, cr.nombres
+        SELECT c.id, cr.nombres
         FROM {SCHEMA}.candidato c
         JOIN {SCHEMA}.candidato_criterio cr ON cr.candidato_id = c.id
         WHERE c.campana_id = %s AND c.activo AND cr.activo
@@ -56,144 +194,67 @@ def _criterios_de_campana(cur, campana_id):
     return cur.fetchall()
 
 
-def _buscar_plataforma(plataforma, query, limite):
-    """Una búsqueda por keyword en una plataforma. Devuelve lista de posts normalizados."""
-    seg = ENDPOINT_PLAT.get(plataforma.lower())
-    if not seg:
-        return []
-    url = f"{API_BASE}/{seg}/search/keyword"
-    params = {"query": query, "date_posted": "this-week", "sort_by": "date-posted"}
+def _reciente(iso, horas):
+    if not iso: return False
     try:
-        r = requests.get(url, headers=_headers(), params=params, timeout=30)
-        if r.status_code != 200:
-            print(f"     [!] {plataforma} '{query}': HTTP {r.status_code}")
-            return []
-        data = r.json()
-    except Exception as e:
-        print(f"     [!] {plataforma} '{query}': {e}")
-        return []
-
-    # La forma de la respuesta varía por plataforma; normalizamos lo común.
-    posts = _normalizar(plataforma, data)
-    return posts[:limite]
-
-
-def _normalizar(plataforma, data):
-    """Extrae los campos que el staging necesita, de la respuesta cruda de SociaVault.
-    La estructura difiere por plataforma; se cubren las formas comunes y se guarda el
-    resto en props para no perder nada."""
-    cont = data.get("data", data) if isinstance(data, dict) else data
-    # Muchas respuestas vienen como dict con claves numéricas o como lista.
-    items = []
-    if isinstance(cont, dict):
-        for k in ("videos", "aweme_list", "tweets", "posts", "results", "items"):
-            if k in cont and cont[k]:
-                items = list(cont[k].values()) if isinstance(cont[k], dict) else cont[k]
-                break
-        if not items:
-            items = list(cont.values()) if all(str(x).isdigit() for x in cont.keys()) else []
-    elif isinstance(cont, list):
-        items = cont
-
-    salida = []
-    for it in items:
-        if not isinstance(it, dict):
-            continue
-        salida.append({
-            "plataforma": "X" if plataforma.lower() in ("x", "twitter") else plataforma.capitalize(),
-            "id_externo": str(it.get("id") or it.get("aweme_id") or it.get("id_str")
-                              or it.get("video_id") or it.get("pk") or ""),
-            "texto": (it.get("text") or it.get("desc") or it.get("caption")
-                      or it.get("title") or it.get("full_text") or ""),
-            "autor": _autor(it),
-            "url": it.get("url") or it.get("share_url") or it.get("permalink") or "",
-            "fecha": _fecha(it),
-            "followers": _num(it, ("author_followers", "follower_count")),
-            "likes": _num(it, ("like_count", "digg_count", "favorite_count", "likes")),
-            "retweets": _num(it, ("retweet_count", "share_count", "reposts")),
-            "replies": _num(it, ("reply_count", "comment_count", "comments")),
-            "props": {},
-        })
-    return [p for p in salida if p["id_externo"] and p["texto"]]
-
-
-def _autor(it):
-    a = it.get("author") or it.get("user") or {}
-    if isinstance(a, dict):
-        return a.get("unique_id") or a.get("username") or a.get("screen_name") or a.get("nickname")
-    return it.get("author_name") or it.get("username")
-
-
-def _fecha(it):
-    for k in ("create_time", "created_at", "timestamp", "taken_at", "publish_time"):
-        v = it.get(k)
-        if v:
-            try:
-                if isinstance(v, (int, float)) or str(v).isdigit():
-                    return datetime.fromtimestamp(int(v), tz=timezone.utc).isoformat()
-                return str(v)
-            except Exception:
-                pass
-    return datetime.now(timezone.utc).isoformat()
-
-
-def _num(it, claves):
-    for k in claves:
-        v = it.get(k)
-        if v is not None:
-            try:
-                return int(v)
-            except Exception:
-                pass
-    return None
+        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+        if dt.tzinfo is None: dt = dt.replace(tzinfo=timezone.utc)
+        return (datetime.now(timezone.utc) - dt) <= timedelta(hours=horas)
+    except Exception:
+        return False
 
 
 def buscar_y_encolar(campana_id, plataformas, max_posts, ventana_horas):
-    """Punto de entrada que llama el orquestador. Devuelve cuántos posts se encolaron."""
+    """Trae posts (según los nombres de cada candidato) y los encola en el staging electoral.
+    Devuelve cuántos posts se encolaron."""
     if not API_KEY:
         print("   [!] Sin SOCIALVAULT_API_KEY — se omite la búsqueda.")
         return 0
 
     conn = clasificador.conectar()
     cur = conn.cursor()
-    criterios = _criterios_de_campana(conn.cursor(), campana_id)
+
+    claves = set()
+    for p in plataformas:
+        claves.add("twitter" if p.lower() in ("x", "twitter") else p.lower())
+    endpoints = _fuentes_sociavault(cur, claves)
+    if not endpoints:
+        print("   [!] Ninguna fuente SociaVault activa para esas plataformas.")
+        cur.close(); conn.close(); return 0
+
+    criterios = _criterios_de_campana(cur, campana_id)
     if not criterios:
         print("   [!] La campaña no tiene candidatos con criterio.")
-        return 0
+        cur.close(); conn.close(); return 0
 
-    corte = datetime.now(timezone.utc) - timedelta(hours=ventana_horas)
-    encolados = 0
-    # Repartir el tope de posts entre plataformas para no gastar de más.
-    por_plat = max(1, max_posts // max(1, len(plataformas)))
+    encolados = 0; creditos = 0; vistos = set()
 
-    for crit in criterios:
-        candidato_id, nombres = crit[0], crit[1]
-        # Query: unir los nombres con OR simple (SociaVault no hace booleano complejo,
-        # pero acepta varias palabras; probamos con los nombres más representativos).
-        query = " OR ".join(f'"{n}"' for n in nombres[:5])  # los primeros nombres, entre comillas
+    for clave, endpoint in endpoints.items():
+        parser = PARSERS.get(clave)
+        if not parser:
+            print(f"   · sin parser para '{clave}', se omite (falta validar su estructura).")
+            continue
+        for candidato_id, nombres in criterios:
+            if encolados >= max_posts: break
+            reqs = _construir_requests(clave, nombres)
+            for params in reqs:
+                if encolados >= max_posts: break
+                resp = http_sociavault(endpoint, params)
+                if resp is None:
+                    creditos += 1; continue
+                creditos += resp.get("credits_used", 1)
+                for post in parser(resp):
+                    if encolados >= max_posts: break
+                    if post["id_externo"] in vistos: continue
+                    vistos.add(post["id_externo"])
+                    if not post["texto"] or not _reciente(post["fecha"], ventana_horas): continue
+                    cur.execute(f"SELECT {SCHEMA}.mencion_ingerir(%s, %s::jsonb)",
+                                (campana_id, json.dumps(post)))
+                    res = cur.fetchone()[0]
+                    if res and res.get("insertado"): encolados += 1
+                conn.commit()
+                time.sleep(1.0)
 
-        for plat in plataformas:
-            if encolados >= max_posts:
-                break
-            posts = _buscar_plataforma(plat, query, por_plat)
-            for p in posts:
-                # Filtro fino de fecha (ventana móvil) — SociaVault solo da filtro grueso.
-                try:
-                    f = datetime.fromisoformat(p["fecha"].replace("Z", "+00:00"))
-                    if f < corte:
-                        continue
-                except Exception:
-                    pass
-                cur.execute(
-                    f"SELECT {SCHEMA}.mencion_ingerir(%s, %s::jsonb)",
-                    (campana_id, json.dumps(p)),
-                )
-                res = cur.fetchone()[0]
-                if res and res.get("insertado"):
-                    encolados += 1
-            conn.commit()
-            time.sleep(0.3)  # cortesía entre requests
-
-    cur.close()
-    conn.close()
+    print(f"   Créditos usados: {creditos}")
+    cur.close(); conn.close()
     return encolados
