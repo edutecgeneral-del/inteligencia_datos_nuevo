@@ -26,7 +26,7 @@ import psycopg2
 import psycopg2.extras
 
 import clasificador  # reusa la conexión y la lógica de clasificación
-# import socialvault  # (pendiente) cliente de Social Vault
+import socialvault    # cliente de Social Vault (trae posts a staging)
 
 SCHEMA = clasificador.SCHEMA
 
@@ -66,10 +66,13 @@ def correr(forzar=None):
         print(f"── Campaña {campana} ──")
         try:
             # 1) BUSCAR en Social Vault y encolar en staging.
-            #    (pendiente socialvault.py; cuando exista:)
-            # n_traidos = socialvault.buscar_y_encolar(campana, c["plataformas"], c["max_posts"])
-            n_traidos = 0
-            print(f"   Social Vault: {n_traidos} posts encolados (cliente pendiente).")
+            n_traidos = socialvault.buscar_y_encolar(
+                campana,
+                c.get("plataformas") or ["x", "facebook", "instagram", "tiktok", "youtube"],
+                c.get("max_posts", 100),
+                c.get("ventana_horas", 24),
+            )
+            print(f"   Social Vault: {n_traidos} posts encolados.")
 
             # 2) CLASIFICAR lo que haya en staging.
             clasificador.clasificar_lote(campana, lote=c.get("max_posts", 200))
