@@ -25,15 +25,23 @@ import argparse
 import psycopg2
 import psycopg2.extras
 
-# ─── Conexión (usa las mismas variables de entorno que el backend) ───
-DB = {
+# ─── Conexión ───
+# Usa DATABASE_URL (la misma cadena que el backend). Si no está, cae a variables sueltas.
+DATABASE_URL = os.getenv("DATABASE_URL")
+DB = None if DATABASE_URL else {
     "host": os.getenv("PGHOST", "localhost"),
     "port": os.getenv("PGPORT", "5432"),
     "dbname": os.getenv("PGDATABASE", "postgres"),
     "user": os.getenv("PGUSER", "postgres"),
     "password": os.getenv("PGPASSWORD", ""),
 }
-SCHEMA = "core"
+SCHEMA = os.getenv("DB_SCHEMA", "core")
+
+def conectar():
+    """Abre una conexión usando DATABASE_URL o las variables sueltas."""
+    if DATABASE_URL:
+        return psycopg2.connect(DATABASE_URL)
+    return psycopg2.connect(**DB)
 
 # ─── Sentimiento: pysentimiento (carga perezosa, una sola vez) ───
 _analizador = None
@@ -60,7 +68,7 @@ def clasificar_sentimiento(texto):
 
 
 def clasificar_lote(campana_id, lote=200):
-    conn = psycopg2.connect(**DB)
+    conn = conectar()
     conn.autocommit = False
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 

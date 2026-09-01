@@ -28,13 +28,12 @@ import psycopg2.extras
 import clasificador  # reusa la conexión y la lógica de clasificación
 # import socialvault  # (pendiente) cliente de Social Vault
 
-DB = clasificador.DB
 SCHEMA = clasificador.SCHEMA
 
 
 def campanas_a_correr(forzar=None):
     """Devuelve la lista de campañas que deben correr ahora (o la forzada)."""
-    conn = psycopg2.connect(**DB)
+    conn = clasificador.conectar()
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     if forzar:
         cur.execute(f"""
@@ -49,7 +48,7 @@ def campanas_a_correr(forzar=None):
 
 
 def marcar_corrida(campana_id, ok, mensaje):
-    conn = psycopg2.connect(**DB)
+    conn = clasificador.conectar()
     cur = conn.cursor()
     cur.execute(f"SELECT {SCHEMA}.ingesta_marcar_corrida(%s, %s, %s)", (campana_id, ok, mensaje))
     conn.commit()
