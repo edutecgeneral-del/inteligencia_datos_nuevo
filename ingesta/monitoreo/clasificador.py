@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""
+clasificador.py — Proceso de clasificación de menciones (monitoreo digital).
+
+Toma menciones CRUDAS del staging (core.mencion_cruda, estado 'pendiente'), y por cada una:
+  1. CANDIDATO  — reglas por bloques (SQL: core.criterio_cumple) contra cada candidato registrado.
+  2. SENTIMIENTO — pysentimiento (español, local): POS/NEG/NEU.
+  3. TEMA        — reglas por palabras clave (SQL: core.clasificar_tema).
+Las menciones que cumplen algún criterio de candidato → se insertan en core.mencion_candidato
+(clasificadas) y la cruda se marca 'procesado'. Las que no cumplen ninguna → 'descartado'.
+Al final corre core.monitoreo_agregar() para refrescar las tablas que el panel lee.
+
+Arquitectura: ver arquitectura-ingesta-monitoreo.md. Este es el ÚNICO componente Python del pipeline.
+
+Uso:
+    python clasificador.py --campana 1 [--lote 200]
+
+Requiere:
+    pip install pysentimiento psycopg2-binary
+    (pysentimiento descarga un modelo BETO ~400MB la primera vez)
+"""
+import os
+import sys
+import argparse
+import psycopg2
+import psycopg2.extras
+
+# ─── Conexión (usa las mismas variables de entorno que el backend) ───
+DB = {
+    "host": os.getenv("PGHOST", "localhost"),
+    "port": os.getenv("PGPORT", "5432"),
+    "dbname": os.getenv("PGDATABASE", "postgres"),
+    "user": os.getenv("PGUSER", "postgres"),
+    "password": os.getenv("PGPASSWORD", ""),
+}
+SCHEMA = "core"
+
+# ─── Sentimiento: pysentimiento (carga perezosa, una sola vez) ───
+_analizador = None
+def analizador_sentimiento():
+    """Carga el modelo de sentimiento en español una sola vez (es pesado)."""
+    global _analizador
+    if _analizador is None:
+        from pysentimiento import create_analyzer
+        _analizador = create_analyzer(task="sentiment", lang="es")
+    return _analizador
+
+# pysentimiento devuelve POS/NEG/NEU → los valores que usa mencion_candidato
+MAPA_SENT = {"POS": "positivo", "NEG": "negativo", "NEU": "neutral"}
+def clasificar_sentimiento(texto):
+    """Devuelve (label, score) donde label ∈ {positivo, negativo, neutral}."""
+    if not texto or not texto.strip():
+        return ("neutral", 0.0)
+    r = analizador_sentimiento().predict(texto)
+    label = MAPA_SENT.get(r.output, "neutral")
+    # score numérico: prob del label ganador, con signo (pos=+, neg=-)
+    prob = r.probas.get(r.output, 0.0)
+    score = prob if r.output == "POS" else (-prob if r.output == "NEG" else 0.0)
+    return (label, round(float(score), 3))
+
+
+def clasificar_lote(campana_id, lote=200):
+    conn = psycopg2.connect(**DB)
+    conn.autocommit = False
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+    # Candidatos registrados de la campaña (con su criterio en bloques).
+    cur.execute(f"""
+        SELECT c.id AS candidato_id, cr.*
+        FROM {SCHEMA}.candidato c
+        JOIN {SCHEMA}.candidato_criterio cr ON cr.candidato_id = c.id
+        WHERE c.campana_id = %s AND c.activo AND cr.activo
+    """, (campana_id,))
+    criterios = cur.fetchall()
+    if not criterios:
+        print(f"[!] La campaña {campana_id} no tiene candidatos con criterio. Nada que clasificar.")
+        return
+
+    # Lote de crudas pendientes.
+    cur.execute(f"""
+        SELECT id, texto, titulo, autor, url, plataforma, fuente_id, ambito_id,
+               fecha_post, followers, likes, retweets, replies, id_externo
+        FROM {SCHEMA}.mencion_cruda
+        WHERE campana_id = %s AND estado = 'pendiente'
+        ORDER BY id
+        LIMIT %s
+    """, (campana_id, lote))
+    crudas = cur.fetchall()
+    if not crudas:
+        print("[i] No hay menciones pendientes.")
+        return
+
+    n_procesadas = n_validas = n_descartadas = 0
+    fechas_tocadas = set()
+
+    for cruda in crudas:
+        texto_full = " ".join(filter(None, [cruda["titulo"], cruda["texto"]]))
+
+        # 1) CANDIDATO: ¿cumple el criterio de alguno? (el primero que cumpla).
+        #    criterio_cumple recibe el texto y la fila de criterio (SQL, reglas por bloques).
+        candidato_id = None
+        for crit in criterios:
+            cur.execute(f"""
+                SELECT (core.criterio_cumple(%s, cr.*)->>'cumple')::boolean AS cumple
+                FROM {SCHEMA}.candidato_criterio cr
+                WHERE cr.candidato_id = %s
+            """, (texto_full, crit["candidato_id"]))
+            row = cur.fetchone()
+            if row and row["cumple"]:
+                candidato_id = crit["candidato_id"]
+                break
+
+        if candidato_id is None:
+            # No es de ningún candidato monitoreado → descartar.
+            cur.execute(f"""
+                UPDATE {SCHEMA}.mencion_cruda
+                SET estado='descartado', clasificado_en=now()
+                WHERE id=%s
+            """, (cruda["id"],))
+            n_descartadas += 1
+            n_procesadas += 1
+            continue
+
+        # 2) SENTIMIENTO (Python, pysentimiento)
+        sent_label, sent_score = clasificar_sentimiento(texto_full)
+
+        # 3) TEMA (SQL, palabras clave)
+        cur.execute(f"SELECT {SCHEMA}.clasificar_tema(%s, %s) AS tema_id", (campana_id, texto_full))
+        tema_id = cur.fetchone()["tema_id"]
+
+        # 4) Insertar en la tabla final (dedup por ambito/fuente/id_externo).
+        cur.execute(f"""
+            INSERT INTO {SCHEMA}.mencion_candidato
+              (ambito_id, campana_id, fuente_id, id_externo, plataforma, capa,
+               fecha_mencion, texto, titulo, url, autor, followers, likes, retweets, replies,
+               candidato_id, sentimiento, sentimiento_label, tema_id,
+               es_semilla, created_at)
+            VALUES
+              (%s,%s,%s,%s,%s,'redes',
+               %s,%s,%s,%s,%s,%s,%s,%s,%s,
+               %s,%s,%s,%s,
+               false, now())
+            ON CONFLICT (ambito_id, fuente_id, id_externo) DO NOTHING
+            RETURNING id
+        """, (
+            cruda["ambito_id"], campana_id, cruda["fuente_id"], cruda["id_externo"],
+            cruda["plataforma"], cruda["fecha_post"], cruda["texto"], cruda["titulo"],
+            cruda["url"], cruda["autor"], cruda["followers"], cruda["likes"],
+            cruda["retweets"], cruda["replies"],
+            candidato_id, sent_score, sent_label, tema_id,
+        ))
+        ins = cur.fetchone()
+        mencion_id = ins["id"] if ins else None
+
+        # 5) Marcar la cruda como procesada.
+        cur.execute(f"""
+            UPDATE {SCHEMA}.mencion_cruda
+            SET estado='procesado', clasificado_en=now(), mencion_id=%s
+            WHERE id=%s
+        """, (mencion_id, cruda["id"]))
+
+        if cruda["fecha_post"]:
+            fechas_tocadas.add(cruda["fecha_post"].date())
+        n_validas += 1
+        n_procesadas += 1
+
+    conn.commit()
+
+    # 6) Reagregar las tablas diarias del rango tocado (lo que el panel lee).
+    if fechas_tocadas:
+        cur.execute(f"SELECT {SCHEMA}.monitoreo_agregar(%s, %s, %s)",
+                    (campana_id, min(fechas_tocadas), max(fechas_tocadas)))
+        conn.commit()
+
+    cur.close()
+    conn.close()
+    print(f"[✓] Campaña {campana_id}: {n_procesadas} procesadas "
+          f"({n_validas} válidas, {n_descartadas} descartadas).")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="Clasificador de menciones del monitoreo digital.")
+    ap.add_argument("--campana", type=int, required=True, help="ID de la campaña.")
+    ap.add_argument("--lote", type=int, default=200, help="Cuántas menciones procesar por corrida.")
+    args = ap.parse_args()
+    clasificar_lote(args.campana, args.lote)
