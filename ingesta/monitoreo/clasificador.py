@@ -25,6 +25,13 @@ import argparse
 import psycopg2
 import psycopg2.extras
 
+# Carga automática del .env (sin depender de 'source .env'). Busca el .env junto a este archivo.
+try:
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+except ImportError:
+    pass  # si no está python-dotenv, se usan las variables ya exportadas en el entorno
+
 # ─── Conexión ───
 # Usa DATABASE_URL (la misma cadena que el backend). Si no está, cae a variables sueltas.
 DATABASE_URL = os.getenv("DATABASE_URL")
