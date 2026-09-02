@@ -104,6 +104,10 @@ def correr_meta(forzar=None):
             n = meta.buscar_y_encolar(campana, c.get("ventana_horas", 24))
             print(f"   Meta: {n} posts encolados.")
             clasificador.clasificar_lote(campana, lote=500)
+            # Comentarios: voz del público sobre los posts de Paulo (filtrados en memoria)
+            import comentarios
+            comentarios.traer_comentarios(campana)
+            clasificador.clasificar_comentarios(campana)
             conn = clasificador.conectar(); cur = conn.cursor()
             cur.execute(f"SELECT {SCHEMA}.ingesta_meta_marcar(%s, %s, %s)", (campana, True, f"OK · {n}"))
             conn.commit(); cur.close(); conn.close()

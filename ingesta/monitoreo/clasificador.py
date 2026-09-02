@@ -200,6 +200,38 @@ def clasificar_lote(campana_id, lote=200):
           f"({n_validas} válidas, {n_descartadas} descartadas).")
 
 
+def clasificar_comentarios(campana_id, lote=500):
+    """Pone sentimiento y tema a los COMENTARIOS de mencion_candidato que estén sin clasificar.
+    Los comentarios entran directo (ya son de Paulo por el post padre); solo les falta el análisis."""
+    conn = conectar()
+    conn.autocommit = False
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    cur.execute(f"""
+        SELECT id, texto FROM {SCHEMA}.mencion_candidato
+        WHERE campana_id=%s AND tipo_mencion='comentario' AND sentimiento_label IS NULL
+        ORDER BY id LIMIT %s
+    """, (campana_id, lote))
+    filas = cur.fetchall()
+    if not filas:
+        cur.close(); conn.close(); return 0
+    n = 0
+    fechas = set()
+    for f in filas:
+        label, score = clasificar_sentimiento(f["texto"])
+        cur.execute(f"SELECT {SCHEMA}.clasificar_tema(%s, %s) AS t", (campana_id, f["texto"]))
+        tema_id = cur.fetchone()["t"]
+        cur.execute(f"""
+            UPDATE {SCHEMA}.mencion_candidato
+            SET sentimiento=%s, sentimiento_label=%s, tema_id=%s
+            WHERE id=%s
+        """, (score, label, tema_id, f["id"]))
+        n += 1
+    conn.commit()
+    cur.close(); conn.close()
+    print(f"   Comentarios clasificados (sentimiento/tema): {n}")
+    return n
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Clasificador de menciones del monitoreo digital.")
     ap.add_argument("--campana", type=int, required=True, help="ID de la campaña.")
