@@ -168,11 +168,12 @@ PARSERS = {"twitter": parse_twitter, "youtube": parse_youtube, "tiktok": parse_t
 
 def _construir_requests(clave, nombres):
     """Búsquedas por plataforma para un candidato, usando sus variantes de nombre.
-    Twitter usa type=Latest; YouTube/TikTok solo query."""
+    Twitter usa type=Latest; YouTube/TikTok solo query.
+    El '@' inicial se quita para la query (la API de búsqueda lo rechaza)."""
+    terms = [n.lstrip("@") for n in nombres[:5]]  # sin @ para buscar
     if clave == "twitter":
-        return [{"query": n, "type": "Latest"} for n in nombres[:5]]
-    # youtube, tiktok: query simple
-    return [{"query": n} for n in nombres[:5]]
+        return [{"query": n, "type": "Latest"} for n in terms]
+    return [{"query": n} for n in terms]
 
 
 def _fuentes_sociavault(cur, claves):

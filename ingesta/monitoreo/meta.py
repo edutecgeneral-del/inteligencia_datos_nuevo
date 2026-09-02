@@ -134,8 +134,9 @@ def _reciente(iso, horas):
         return True
 
 
-def buscar_y_encolar(campana_id, ventana_horas, max_posts_por_cuenta=25):
-    """Recorre las cuentas de FB/IG y encola sus posts. Devuelve cuántos encoló."""
+def buscar_y_encolar(campana_id, ventana_horas, max_posts_por_cuenta=60, max_paginas=5):
+    """Recorre las cuentas de FB/IG y encola sus posts, PAGINANDO hasta alcanzar la ventana
+    de fechas o max_paginas. Devuelve cuántos encoló."""
     if not API_KEY:
         print("   [!] Sin SOCIALVAULT_API_KEY — se omite Meta.")
         return 0
@@ -154,26 +155,53 @@ def buscar_y_encolar(campana_id, ventana_horas, max_posts_por_cuenta=25):
         parser = PARSERS[clave]
         cuentas = _cuentas_meta(cur, campana_id, plataforma)
         for cuenta in cuentas:
-            # Facebook usa la URL completa; Instagram el handle.
             valor = (f"https://www.facebook.com/{cuenta['handle']}"
                      if clave == "facebook" else cuenta["handle"])
-            resp = http_sociavault(cfg["endpoint"], {cfg["param"]: valor})
-            if resp is None:
-                creditos += 1; continue
-            creditos += resp.get("credits_used", 1)
             n_cuenta = 0
-            for post in parser(resp, cuenta):
-                if n_cuenta >= max_posts_por_cuenta: break
-                if not post["texto"] or not _reciente(post["fecha"], ventana_horas): continue
-                # Encolar con el candidato YA definido por la cuenta (via props para el clasificador)
-                post["props"]["candidato_id"] = cuenta["candidato_id"]
-                cur.execute(f"SELECT {SCHEMA}.mencion_ingerir(%s, %s::jsonb)",
-                            (campana_id, json.dumps(post)))
-                res = cur.fetchone()[0]
-                if res and res.get("insertado"):
-                    encolados += 1; n_cuenta += 1
-            conn.commit()
-            print(f"   {plataforma}/{cuenta['handle']}: {n_cuenta} encolados")
+            cursor = None       # token de paginación
+            pagina = 0
+            seguir = True
+            while seguir and pagina < max_paginas and n_cuenta < max_posts_por_cuenta:
+                params = {cfg["param"]: valor}
+                if cursor:
+                    # nombre del parámetro de cursor según plataforma
+                    params["next_max_id" if clave == "instagram" else "cursor"] = cursor
+                resp = http_sociavault(cfg["endpoint"], params)
+                pagina += 1
+                if resp is None:
+                    creditos += 1; break
+                creditos += resp.get("credits_used", 1)
+
+                posts = parser(resp, cuenta)
+                if not posts:
+                    break
+                todos_viejos = True
+                for post in posts:
+                    if n_cuenta >= max_posts_por_cuenta: break
+                    if not post["texto"]:
+                        continue
+                    if _reciente(post["fecha"], ventana_horas):
+                        todos_viejos = False
+                        post["props"]["candidato_id"] = cuenta["candidato_id"]
+                        cur.execute(f"SELECT {SCHEMA}.mencion_ingerir(%s, %s::jsonb)",
+                                    (campana_id, json.dumps(post)))
+                        res = cur.fetchone()[0]
+                        if res and res.get("insertado"):
+                            encolados += 1; n_cuenta += 1
+                conn.commit()
+
+                # ¿Hay más páginas? (según la respuesta)
+                data = resp.get("data", {}) if isinstance(resp, dict) else {}
+                if clave == "instagram":
+                    cursor = data.get("next_max_id") if data.get("more_available") else None
+                else:
+                    cursor = data.get("next_cursor") or data.get("cursor") or (resp.get("next_cursor") if isinstance(resp, dict) else None)
+                # si esta página ya era toda más vieja que la ventana, no seguir paginando
+                if todos_viejos or not cursor:
+                    seguir = False
+                time.sleep(0.8)
+
+            print(f"   {plataforma}/{cuenta['handle']}: {n_cuenta} encolados ({pagina} pág)")
             time.sleep(1.0)
 
     print(f"   Meta total: {encolados} encolados · créditos: {creditos}")

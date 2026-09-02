@@ -124,11 +124,12 @@ def traer_comentarios(campana_id, max_por_post=50):
         c = cfg.get(clave)
         if not c or not c["ep"]:
             continue
-        # parámetro: FB usa url del post; IG usa el code (del id_externo ig-CODE)
+        # parámetro: ambas plataformas usan la URL del post
         if clave == "facebook":
             valor = url
         else:
-            valor = id_ext.replace("ig-", "")
+            # Instagram: usa la URL del post (reconstruida del code si hace falta)
+            valor = url or f"https://www.instagram.com/p/{id_ext.replace('ig-','')}/"
         resp = http(c["ep"], {c["param"]: valor})
         creditos += 1
         if resp is None:
