@@ -170,9 +170,9 @@ def _construir_requests(clave, nombres):
     """Búsquedas por plataforma para un candidato, usando sus variantes de nombre.
     Twitter usa type=Latest; YouTube/TikTok solo query."""
     if clave == "twitter":
-        return [{"query": n, "type": "Latest"} for n in nombres[:4]]
+        return [{"query": n, "type": "Latest"} for n in nombres[:5]]
     # youtube, tiktok: query simple
-    return [{"query": n} for n in nombres[:4]]
+    return [{"query": n} for n in nombres[:5]]
 
 
 def _fuentes_sociavault(cur, claves):
