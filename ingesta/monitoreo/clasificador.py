@@ -22,6 +22,7 @@ Requiere:
 import os
 import sys
 import argparse
+import json
 import psycopg2
 import psycopg2.extras
 
@@ -94,7 +95,7 @@ def clasificar_lote(campana_id, lote=200):
     # Lote de crudas pendientes.
     cur.execute(f"""
         SELECT id, texto, titulo, autor, url, plataforma, fuente_id, ambito_id,
-               fecha_post, followers, likes, retweets, replies, id_externo
+               fecha_post, followers, likes, retweets, replies, id_externo, props
         FROM {SCHEMA}.mencion_cruda
         WHERE campana_id = %s AND estado = 'pendiente'
         ORDER BY id
@@ -111,18 +112,25 @@ def clasificar_lote(campana_id, lote=200):
     for cruda in crudas:
         texto_full = " ".join(filter(None, [cruda["titulo"], cruda["texto"]]))
 
-        # 1) CANDIDATO: ¿el post es de alguno? (criterio de texto O cuenta propia del candidato).
-        #    post_es_del_candidato combina ambas: cumple criterio, o el autor es cuenta propia.
+        # 1) CANDIDATO: si el post ya trae candidato_id (viene de Meta, por cuenta), usarlo directo.
+        #    Si no, aplicar el criterio de texto/handle (posts de X/TikTok/YouTube).
         candidato_id = None
-        for crit in criterios:
-            cur.execute(
-                f"SELECT (core.post_es_del_candidato(%s, %s, %s)->>'cumple')::boolean AS cumple",
-                (crit["candidato_id"], texto_full, cruda.get("autor")),
-            )
-            row = cur.fetchone()
-            if row and row["cumple"]:
-                candidato_id = crit["candidato_id"]
-                break
+        props = cruda.get("props") or {}
+        if isinstance(props, str):
+            try: props = json.loads(props)
+            except Exception: props = {}
+        if props.get("candidato_id"):
+            candidato_id = props["candidato_id"]  # definido por la cuenta de Meta
+        else:
+            for crit in criterios:
+                cur.execute(
+                    f"SELECT (core.post_es_del_candidato(%s, %s, %s)->>'cumple')::boolean AS cumple",
+                    (crit["candidato_id"], texto_full, cruda.get("autor")),
+                )
+                row = cur.fetchone()
+                if row and row["cumple"]:
+                    candidato_id = crit["candidato_id"]
+                    break
 
         if candidato_id is None:
             # No es de ningún candidato monitoreado → descartar.

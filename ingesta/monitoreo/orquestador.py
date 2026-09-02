@@ -26,7 +26,8 @@ import psycopg2
 import psycopg2.extras
 
 import clasificador  # reusa la conexión y la lógica de clasificación
-import socialvault    # cliente de Social Vault (trae posts a staging)
+import socialvault    # cliente de Social Vault (X, TikTok, YouTube por menciones)
+import meta           # cliente de Meta (Facebook, Instagram por cuentas)
 
 SCHEMA = clasificador.SCHEMA
 
@@ -58,29 +59,59 @@ def marcar_corrida(campana_id, ok, mensaje):
 def correr(forzar=None):
     pendientes = campanas_a_correr(forzar)
     if not pendientes:
-        print("[i] Ninguna campaña por correr en este ciclo.")
-        return
+        print("[i] Ninguna campaña de menciones por correr en este ciclo.")
+    else:
+        for c in pendientes:
+            campana = c["campana_id"]
+            print(f"── Campaña {campana} ──")
+            try:
+                n_traidos = socialvault.buscar_y_encolar(
+                    campana,
+                    c.get("plataformas") or ["x", "tiktok", "youtube"],
+                    c.get("max_posts", 100),
+                    c.get("ventana_horas", 24),
+                )
+                print(f"   Social Vault: {n_traidos} posts encolados.")
+                clasificador.clasificar_lote(campana, lote=c.get("max_posts", 200))
+                marcar_corrida(campana, True, f"OK · {n_traidos} traídos")
+            except Exception as e:
+                print(f"   [✗] Error en campaña {campana}: {e}")
+                marcar_corrida(campana, False, str(e)[:500])
 
+    # ── META (Facebook/Instagram) — ciclo aparte, con su propia frecuencia ──
+    correr_meta(forzar)
+
+
+def meta_pendientes(forzar=None):
+    conn = clasificador.conectar()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    if forzar:
+        cur.execute(f"SELECT campana_id, ventana_horas FROM {SCHEMA}.ingesta_config WHERE campana_id=%s AND meta_activo", (forzar,))
+    else:
+        cur.execute(f"SELECT * FROM {SCHEMA}.ingesta_meta_pendientes()")
+    filas = cur.fetchall(); cur.close(); conn.close()
+    return filas
+
+
+def correr_meta(forzar=None):
+    pendientes = meta_pendientes(forzar)
+    if not pendientes:
+        return
     for c in pendientes:
         campana = c["campana_id"]
-        print(f"── Campaña {campana} ──")
+        print(f"── Meta · Campaña {campana} ──")
         try:
-            # 1) BUSCAR en Social Vault y encolar en staging.
-            n_traidos = socialvault.buscar_y_encolar(
-                campana,
-                c.get("plataformas") or ["x", "facebook", "instagram", "tiktok", "youtube"],
-                c.get("max_posts", 100),
-                c.get("ventana_horas", 24),
-            )
-            print(f"   Social Vault: {n_traidos} posts encolados.")
-
-            # 2) CLASIFICAR lo que haya en staging.
-            clasificador.clasificar_lote(campana, lote=c.get("max_posts", 200))
-
-            marcar_corrida(campana, True, f"OK · {n_traidos} traídos")
+            n = meta.buscar_y_encolar(campana, c.get("ventana_horas", 24))
+            print(f"   Meta: {n} posts encolados.")
+            clasificador.clasificar_lote(campana, lote=500)
+            conn = clasificador.conectar(); cur = conn.cursor()
+            cur.execute(f"SELECT {SCHEMA}.ingesta_meta_marcar(%s, %s, %s)", (campana, True, f"OK · {n}"))
+            conn.commit(); cur.close(); conn.close()
         except Exception as e:
-            print(f"   [✗] Error en campaña {campana}: {e}")
-            marcar_corrida(campana, False, str(e)[:500])
+            print(f"   [✗] Error Meta campaña {campana}: {e}")
+            conn = clasificador.conectar(); cur = conn.cursor()
+            cur.execute(f"SELECT {SCHEMA}.ingesta_meta_marcar(%s, %s, %s)", (campana, False, str(e)[:300]))
+            conn.commit(); cur.close(); conn.close()
 
 
 if __name__ == "__main__":
