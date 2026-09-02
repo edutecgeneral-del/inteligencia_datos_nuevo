@@ -111,15 +111,14 @@ def clasificar_lote(campana_id, lote=200):
     for cruda in crudas:
         texto_full = " ".join(filter(None, [cruda["titulo"], cruda["texto"]]))
 
-        # 1) CANDIDATO: ¿cumple el criterio de alguno? (el primero que cumpla).
-        #    criterio_cumple recibe el texto y la fila de criterio (SQL, reglas por bloques).
+        # 1) CANDIDATO: ¿el post es de alguno? (criterio de texto O cuenta propia del candidato).
+        #    post_es_del_candidato combina ambas: cumple criterio, o el autor es cuenta propia.
         candidato_id = None
         for crit in criterios:
-            cur.execute(f"""
-                SELECT (core.criterio_cumple(%s, cr.*)->>'cumple')::boolean AS cumple
-                FROM {SCHEMA}.candidato_criterio cr
-                WHERE cr.candidato_id = %s
-            """, (texto_full, crit["candidato_id"]))
+            cur.execute(
+                f"SELECT (core.post_es_del_candidato(%s, %s, %s)->>'cumple')::boolean AS cumple",
+                (crit["candidato_id"], texto_full, cruda.get("autor")),
+            )
             row = cur.fetchone()
             if row and row["cumple"]:
                 candidato_id = crit["candidato_id"]
