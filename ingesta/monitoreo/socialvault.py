@@ -166,6 +166,32 @@ def parse_tiktok(resp):
 PARSERS = {"twitter": parse_twitter, "youtube": parse_youtube, "tiktok": parse_tiktok}
 
 
+def _extraer_cursor(clave, resp):
+    """Extrae el token de paginación de la respuesta, según la plataforma. None si no hay más."""
+    try:
+        data = resp.get("data", {}) if isinstance(resp, dict) else {}
+        if clave == "twitter":
+            # el cursor 'Bottom' viene en las instructions del timeline
+            instrucciones = data.get("result", {}).get("timeline", {}).get("instructions", [])
+            for inst in instrucciones:
+                for entry in inst.get("entries", []):
+                    cont = entry.get("content", {})
+                    if cont.get("entryType") == "TimelineTimelineCursor" and cont.get("cursorType") == "Bottom":
+                        return cont.get("value")
+                # algunos formatos ponen el cursor en 'replaceEntry'/'operation'
+            return None
+        elif clave == "youtube":
+            return data.get("continuation") or data.get("nextPageToken")
+        elif clave == "tiktok":
+            # tiktok usa cursor + has_more
+            if data.get("has_more") in (1, True, "1"):
+                return data.get("cursor")
+            return None
+    except Exception:
+        return None
+    return None
+
+
 def _construir_requests(clave, nombres):
     """Búsquedas por plataforma para un candidato, usando sus variantes de nombre.
     Twitter usa type=Latest; YouTube/TikTok solo query.
@@ -229,38 +255,53 @@ def buscar_y_encolar(campana_id, plataformas, max_posts, ventana_horas):
         cur.close(); conn.close(); return 0
 
     encolados = 0; creditos = 0; vistos = set()
-    # Cuota por plataforma: reparte el tope entre las plataformas con parser disponible.
-    plats_con_parser = [c for c in endpoints if PARSERS.get(c)]
-    cuota = max(1, max_posts // max(1, len(plats_con_parser)))
+    MAX_PAGINAS = 100   # freno de seguridad anti-bucle (en la práctica frena antes por ventana/fin)
 
     for clave, endpoint in endpoints.items():
         parser = PARSERS.get(clave)
         if not parser:
             print(f"   · sin parser para '{clave}', se omite (falta validar su estructura).")
             continue
-        encolados_plat = 0   # contador POR plataforma (no global)
+        encolados_plat = 0
         for candidato_id, nombres in criterios:
-            if encolados_plat >= cuota: break
             reqs = _construir_requests(clave, nombres)
             for params in reqs:
-                if encolados_plat >= cuota: break
-                resp = http_sociavault(endpoint, params)
-                if resp is None:
-                    creditos += 1; continue
-                creditos += resp.get("credits_used", 1)
-                for post in parser(resp):
-                    if encolados_plat >= cuota: break
-                    if post["id_externo"] in vistos: continue
-                    vistos.add(post["id_externo"])
-                    if not post["texto"] or not _reciente(post["fecha"], ventana_horas): continue
-                    cur.execute(f"SELECT {SCHEMA}.mencion_ingerir(%s, %s::jsonb)",
-                                (campana_id, json.dumps(post)))
-                    res = cur.fetchone()[0]
-                    if res and res.get("insertado"):
-                        encolados_plat += 1; encolados += 1
-                conn.commit()
-                time.sleep(1.0)
-        print(f"   {clave}: {encolados_plat} encolados (cuota {cuota})")
+                cursor = None
+                pagina = 0
+                seguir = True
+                while seguir and pagina < MAX_PAGINAS:
+                    p = dict(params)
+                    if cursor:
+                        p["cursor"] = cursor
+                    resp = http_sociavault(endpoint, p)
+                    pagina += 1
+                    if resp is None:
+                        creditos += 1; break
+                    creditos += resp.get("credits_used", 1)
+
+                    posts = parser(resp)
+                    if not posts:
+                        break
+                    hubo_reciente = False
+                    for post in posts:
+                        if post["id_externo"] in vistos: continue
+                        vistos.add(post["id_externo"])
+                        if not post["texto"]: continue
+                        if _reciente(post["fecha"], ventana_horas):
+                            hubo_reciente = True
+                            cur.execute(f"SELECT {SCHEMA}.mencion_ingerir(%s, %s::jsonb)",
+                                        (campana_id, json.dumps(post)))
+                            res = cur.fetchone()[0]
+                            if res and res.get("insertado"):
+                                encolados_plat += 1; encolados += 1
+                    conn.commit()
+
+                    # Paginar solo si esta página aún traía cosas dentro de la ventana
+                    cursor = _extraer_cursor(clave, resp)
+                    if not cursor or not hubo_reciente:
+                        seguir = False
+                    time.sleep(1.0)
+        print(f"   {clave}: {encolados_plat} encolados")
 
     print(f"   Total: {encolados} encolados · créditos usados: {creditos}")
     cur.close(); conn.close()
