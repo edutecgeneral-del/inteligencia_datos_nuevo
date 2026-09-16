@@ -42,10 +42,11 @@ def barrer_dia(campana_id, dia_str, horas_ventana=2):
     fmt = "%Y-%m-%d_%H:%M:%S_UTC"
 
     for (ini, fin) in ventanas:
-        s = ini.strftime(fmt); u = fin.strftime(fmt)
+        # Unix timestamp en segundos — formato since_time/until_time (más compatible que since: con hora)
+        s = int(ini.timestamp()); u = int(fin.timestamp())
         enc_ventana = 0
         for nombre in nombres:
-            q = f'{nombre} since:{s} until:{u}'
+            q = f'{nombre} since_time:{s} until_time:{u}'
             cursor = None; pagina = 0; sin_nuevos = 0
             while pagina < 200:
                 params = {"query": q, "type": "Latest"}
