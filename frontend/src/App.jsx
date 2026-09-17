@@ -16,6 +16,7 @@
 import { useState, useEffect } from "react";
 import Login from "./Login";
 import Home from "./Home";
+import { useIdentidad } from "./useIdentidad.js";
 import HomeCampanas from "./HomeCampanas";
 import PanelSeguridad from "./PanelSeguridad";
 import PanelProteccionCivil from "./PanelProteccionCivil";
@@ -67,6 +68,11 @@ export default function App() {
   // Navegación por estado. 'home' o la clave de un pilar/módulo.
   const [vista, setVista] = useState("home");
   const [activo, setActivo] = useState(null); // pilar o módulo completo
+
+  // Identidad gráfica: mientras hay sesión, se resuelve por el usuario logueado
+  // (su cliente) para mantener la marca (p. ej. Morena) en todo el sistema, sin
+  // depender del ?cliente= de la URL. Sin sesión, el hook cae a URL/default.
+  useIdentidad(usuario ? { sesion: true } : undefined);
 
   useEffect(() => {
     fetch(`${API}/api/auth/me`, { credentials: "include" })

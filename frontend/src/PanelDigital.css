@@ -304,3 +304,524 @@
 .dg5-post-eng { color: #6b7280; }
 .dg5-post-link { margin-left: auto; color: #2660a4; font-weight: 600; text-decoration: none; }
 .dg5-post-link:hover { text-decoration: underline; }
+/* ===== Apartado Publicaciones — trazabilidad (agregar al final de PanelDigital.css) ===== */
+
+/* Cabecera con botón exportar */
+.dg5-export {
+  height: 36px; padding: 0 16px; border-radius: 8px;
+  border: 1px solid var(--ident-primario, #56132C);
+  background: #fff; color: var(--ident-primario, #56132C);
+  font-weight: 600; font-size: 13px; cursor: pointer; font-family: inherit;
+}
+.dg5-export:hover { background: color-mix(in srgb, var(--ident-primario, #56132C) 8%, #fff); }
+
+/* Fila de fechas + atajos */
+.dg5-feed-fechas {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.dg5-feed-fechas label { font-size: 13px; color: #555; display: flex; align-items: center; gap: 6px; }
+.dg5-feed-fechas input[type=date] {
+  height: 34px; padding: 0 8px; border: 1px solid #d9dde2; border-radius: 7px;
+  font-family: inherit; font-size: 13px;
+}
+.dg5-atajos { display: flex; gap: 6px; }
+.dg5-atajos button {
+  height: 32px; padding: 0 12px; border: 1px solid #d9dde2; border-radius: 7px;
+  background: #fff; font-size: 12.5px; cursor: pointer; font-family: inherit; color: #444;
+}
+.dg5-atajos button:hover { border-color: var(--ident-primario, #56132C); color: var(--ident-primario, #56132C); }
+
+/* Filtros (selects) — reutiliza .dg5-feed-filtros si ya existe; refuerzo por si acaso */
+.dg5-feed-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.dg5-feed-filtros select {
+  height: 34px; padding: 0 10px; border: 1px solid #d9dde2; border-radius: 7px;
+  font-family: inherit; font-size: 13px; background: #fff;
+}
+
+/* Etiqueta de origen en cada publicación */
+.dg5-post-origen {
+  font-size: 10px; font-weight: 700; letter-spacing: .03em;
+  padding: 2px 8px; border-radius: 10px; text-transform: uppercase;
+}
+.dg5-post-origen.es-voceria { background: color-mix(in srgb, var(--ident-primario, #56132C) 14%, #fff); color: var(--ident-primario, #56132C); }
+.dg5-post-origen.es-externa { background: #eef0f3; color: #6b7280; }
+.dg5-post-tipo {
+  font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 10px;
+  background: color-mix(in srgb, var(--ident-acento, #9B7427) 16%, #fff); color: var(--ident-acento, #9B7427);
+}
+/* Realce sutil de las de vocería (borde izquierdo) */
+.dg5-post-voceria { border-left: 3px solid var(--ident-primario, #56132C); }
+
+/* Paginación */
+.dg5-paginacion {
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  margin-top: 20px; padding-top: 16px; border-top: 1px solid #eee;
+}
+.dg5-paginacion button {
+  height: 36px; padding: 0 16px; border: 1px solid #d9dde2; border-radius: 8px;
+  background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+  color: var(--ident-primario, #56132C);
+}
+.dg5-paginacion button:disabled { opacity: .4; cursor: default; color: #999; }
+.dg5-paginacion button:not(:disabled):hover { background: color-mix(in srgb, var(--ident-primario, #56132C) 8%, #fff); }
+.dg5-pag-info { font-size: 13px; color: #6b7280; }
+
+/* ===== Puentes de trazabilidad (Menciones → Publicaciones) ===== */
+.dg5-tarjeta-click {
+  cursor: pointer; text-align: left; font-family: inherit;
+  border: 1px solid var(--dg5-borde, #e5dfd8); background: #fff;
+  transition: box-shadow .15s, transform .15s, border-color .15s; position: relative;
+}
+.dg5-tarjeta-click:hover {
+  box-shadow: 0 6px 18px rgba(0,0,0,.08); transform: translateY(-2px);
+  border-color: var(--ident-primario, #56132C);
+}
+.dg5-tarjeta-ver {
+  display: block; margin-top: 8px; font-size: 11px; font-weight: 600;
+  color: var(--ident-primario, #56132C); opacity: 0; transition: opacity .15s;
+}
+.dg5-tarjeta-click:hover .dg5-tarjeta-ver { opacity: 1; }
+
+.dg5-ir-detalle {
+  height: 34px; padding: 0 14px; border-radius: 8px; margin-left: 8px;
+  border: 1px solid var(--ident-primario, #56132C);
+  background: var(--ident-primario, #56132C); color: #fff;
+  font-weight: 600; font-size: 12.5px; cursor: pointer; font-family: inherit;
+}
+.dg5-ir-detalle:hover { filter: brightness(1.1); }
+/* ===== Apartado Publicaciones — trazabilidad (agregar al final de PanelDigital.css) ===== */
+
+/* Cabecera con botón exportar */
+.dg5-export {
+  height: 36px; padding: 0 16px; border-radius: 8px;
+  border: 1px solid var(--ident-primario, #56132C);
+  background: #fff; color: var(--ident-primario, #56132C);
+  font-weight: 600; font-size: 13px; cursor: pointer; font-family: inherit;
+}
+.dg5-export:hover { background: color-mix(in srgb, var(--ident-primario, #56132C) 8%, #fff); }
+
+/* Fila de fechas + atajos */
+.dg5-feed-fechas {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.dg5-feed-fechas label { font-size: 13px; color: #555; display: flex; align-items: center; gap: 6px; }
+.dg5-feed-fechas input[type=date] {
+  height: 34px; padding: 0 8px; border: 1px solid #d9dde2; border-radius: 7px;
+  font-family: inherit; font-size: 13px;
+}
+.dg5-atajos { display: flex; gap: 6px; }
+.dg5-atajos button {
+  height: 32px; padding: 0 12px; border: 1px solid #d9dde2; border-radius: 7px;
+  background: #fff; font-size: 12.5px; cursor: pointer; font-family: inherit; color: #444;
+}
+.dg5-atajos button:hover { border-color: var(--ident-primario, #56132C); color: var(--ident-primario, #56132C); }
+
+/* Filtros (selects) — reutiliza .dg5-feed-filtros si ya existe; refuerzo por si acaso */
+.dg5-feed-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.dg5-feed-filtros select {
+  height: 34px; padding: 0 10px; border: 1px solid #d9dde2; border-radius: 7px;
+  font-family: inherit; font-size: 13px; background: #fff;
+}
+
+/* Etiqueta de origen en cada publicación */
+.dg5-post-origen {
+  font-size: 10px; font-weight: 700; letter-spacing: .03em;
+  padding: 2px 8px; border-radius: 10px; text-transform: uppercase;
+}
+.dg5-post-origen.es-voceria { background: color-mix(in srgb, var(--ident-primario, #56132C) 14%, #fff); color: var(--ident-primario, #56132C); }
+.dg5-post-origen.es-externa { background: #eef0f3; color: #6b7280; }
+.dg5-post-tipo {
+  font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 10px;
+  background: color-mix(in srgb, var(--ident-acento, #9B7427) 16%, #fff); color: var(--ident-acento, #9B7427);
+}
+/* Realce sutil de las de vocería (borde izquierdo) */
+.dg5-post-voceria { border-left: 3px solid var(--ident-primario, #56132C); }
+
+/* Paginación */
+.dg5-paginacion {
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  margin-top: 20px; padding-top: 16px; border-top: 1px solid #eee;
+}
+.dg5-paginacion button {
+  height: 36px; padding: 0 16px; border: 1px solid #d9dde2; border-radius: 8px;
+  background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+  color: var(--ident-primario, #56132C);
+}
+.dg5-paginacion button:disabled { opacity: .4; cursor: default; color: #999; }
+.dg5-paginacion button:not(:disabled):hover { background: color-mix(in srgb, var(--ident-primario, #56132C) 8%, #fff); }
+.dg5-pag-info { font-size: 13px; color: #6b7280; }
+
+/* ===== Puentes de trazabilidad (Menciones → Publicaciones) ===== */
+.dg5-tarjeta-click {
+  cursor: pointer; text-align: left; font-family: inherit;
+  border: 1px solid var(--dg5-borde, #e5dfd8); background: #fff;
+  transition: box-shadow .15s, transform .15s, border-color .15s; position: relative;
+}
+.dg5-tarjeta-click:hover {
+  box-shadow: 0 6px 18px rgba(0,0,0,.08); transform: translateY(-2px);
+  border-color: var(--ident-primario, #56132C);
+}
+.dg5-tarjeta-ver {
+  display: block; margin-top: 8px; font-size: 11px; font-weight: 600;
+  color: var(--ident-primario, #56132C); opacity: 0; transition: opacity .15s;
+}
+.dg5-tarjeta-click:hover .dg5-tarjeta-ver { opacity: 1; }
+
+.dg5-ir-detalle {
+  height: 34px; padding: 0 14px; border-radius: 8px; margin-left: 8px;
+  border: 1px solid var(--ident-primario, #56132C);
+  background: var(--ident-primario, #56132C); color: #fff;
+  font-weight: 600; font-size: 12.5px; cursor: pointer; font-family: inherit;
+}
+.dg5-ir-detalle:hover { filter: brightness(1.1); }
+
+/* ===== Panel de conteos (trazabilidad visible y desglosada) ===== */
+.dg5-conteos {
+  display: flex; align-items: stretch; gap: 14px; flex-wrap: wrap;
+  margin: 4px 0 14px; padding: 14px 16px;
+  background: #faf9fb; border: 1px solid #ececf0; border-radius: 12px;
+}
+.dg5-conteo-total {
+  display: flex; flex-direction: column; justify-content: center;
+  padding-right: 18px; border-right: 1px solid #e3e0e8;
+}
+.dg5-conteo-total .dg5-conteo-num {
+  font-size: 30px; font-weight: 800; line-height: 1;
+  color: var(--ident-primario, #56132C);
+}
+.dg5-conteo-total .dg5-conteo-lbl { font-size: 12px; color: #6b7280; margin-top: 3px; }
+
+.dg5-conteo-grupo {
+  display: flex; flex-direction: column; justify-content: center; gap: 6px;
+  padding-right: 16px; border-right: 1px solid #e3e0e8;
+}
+.dg5-conteo-grupo:last-child { border-right: none; }
+.dg5-conteo-mini { font-size: 13px; color: #444; display: flex; align-items: center; gap: 6px; }
+.dg5-conteo-mini b { color: #1a1a1a; font-weight: 700; }
+.dg5-conteo-mini .pt-voceria, .dg5-conteo-mini .pt-externa {
+  width: 9px; height: 9px; border-radius: 3px; display: inline-block;
+}
+.dg5-conteo-mini .pt-voceria { background: var(--ident-primario, #56132C); }
+.dg5-conteo-mini .pt-externa { background: #b8bcc4; }
+.dg5-conteo-mini.pos b { color: #2e9e5b; }
+.dg5-conteo-mini.neu b { color: #9aa0a6; }
+.dg5-conteo-mini.neg b { color: #d1434a; }
+
+/* Desglose por plataforma (chips clicables) */
+.dg5-conteo-plats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.dg5-plat-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 12px; border-radius: 15px;
+  border: 1px solid #e0dce6; background: #fff; cursor: pointer;
+  font-size: 12.5px; font-family: inherit; color: #444;
+}
+.dg5-plat-chip:hover { border-color: var(--ident-primario, #56132C); }
+.dg5-plat-chip.on {
+  border-color: var(--ident-primario, #56132C);
+  background: color-mix(in srgb, var(--ident-primario, #56132C) 8%, #fff);
+  color: var(--ident-primario, #56132C); font-weight: 600;
+}
+.dg5-plat-chip .dg5-plat-pt { width: 9px; height: 9px; border-radius: 50%; }
+/* =====================================================================
+   APARTADO PUBLICACIONES — estilos completos
+   Agregar al final de PanelDigital.css (reemplaza cualquier versión anterior
+   de estos estilos para no duplicar reglas).
+   Usa las variables de identidad (--ident-*) con fallback.
+   ===================================================================== */
+
+/* ---- Cabecera con botón exportar ---- */
+.dg5-export {
+  height: 36px; padding: 0 16px; border-radius: 8px;
+  border: 1px solid var(--ident-primario, #56132C);
+  background: #fff; color: var(--ident-primario, #56132C);
+  font-weight: 600; font-size: 13px; cursor: pointer; font-family: inherit;
+}
+.dg5-export:hover { background: color-mix(in srgb, var(--ident-primario, #56132C) 8%, #fff); }
+
+/* ---- Panel de conteos (trazabilidad visible y desglosada) ---- */
+.dg5-conteos {
+  display: flex; align-items: stretch; gap: 14px; flex-wrap: wrap;
+  margin: 4px 0 14px; padding: 14px 16px;
+  background: #faf9fb; border: 1px solid #ececf0; border-radius: 12px;
+}
+.dg5-conteo-total {
+  display: flex; flex-direction: column; justify-content: center;
+  padding-right: 18px; border-right: 1px solid #e3e0e8;
+}
+.dg5-conteo-total .dg5-conteo-num {
+  font-size: 30px; font-weight: 800; line-height: 1;
+  color: var(--ident-primario, #56132C);
+}
+.dg5-conteo-total .dg5-conteo-lbl { font-size: 12px; color: #6b7280; margin-top: 3px; }
+
+.dg5-conteo-grupo {
+  display: flex; flex-direction: column; justify-content: center; gap: 6px;
+  padding-right: 16px; border-right: 1px solid #e3e0e8;
+}
+.dg5-conteo-grupo:last-child { border-right: none; }
+.dg5-conteo-mini { font-size: 13px; color: #444; display: flex; align-items: center; gap: 6px; }
+.dg5-conteo-mini b { color: #1a1a1a; font-weight: 700; }
+.dg5-conteo-mini .pt-voceria, .dg5-conteo-mini .pt-externa {
+  width: 9px; height: 9px; border-radius: 3px; display: inline-block;
+}
+.dg5-conteo-mini .pt-voceria { background: var(--ident-primario, #56132C); }
+.dg5-conteo-mini .pt-externa { background: #b8bcc4; }
+.dg5-conteo-mini.pos b { color: #2e9e5b; }
+.dg5-conteo-mini.neu b { color: #9aa0a6; }
+.dg5-conteo-mini.neg b { color: #d1434a; }
+
+/* Sentimiento en horizontal (uno al lado del otro) */
+.dg5-conteo-sent { flex-direction: row !important; align-items: center; gap: 16px !important; }
+
+/* ---- Desglose por plataforma (chips clicables) ---- */
+.dg5-conteo-plats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.dg5-plat-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 12px; border-radius: 15px;
+  border: 1px solid #e0dce6; background: #fff; cursor: pointer;
+  font-size: 12.5px; font-family: inherit; color: #444;
+}
+.dg5-plat-chip:hover { border-color: var(--ident-primario, #56132C); }
+.dg5-plat-chip.on {
+  border-color: var(--ident-primario, #56132C);
+  background: color-mix(in srgb, var(--ident-primario, #56132C) 8%, #fff);
+  color: var(--ident-primario, #56132C); font-weight: 600;
+}
+.dg5-plat-chip .dg5-plat-pt { width: 9px; height: 9px; border-radius: 50%; }
+
+/* ---- Fila de fechas + atajos ---- */
+.dg5-feed-fechas {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px;
+}
+.dg5-feed-fechas label { font-size: 13px; color: #555; display: flex; align-items: center; gap: 6px; }
+.dg5-feed-fechas input[type=date] {
+  height: 34px; padding: 0 8px; border: 1px solid #d9dde2; border-radius: 7px;
+  font-family: inherit; font-size: 13px;
+}
+.dg5-atajos { display: flex; gap: 6px; }
+.dg5-atajos button {
+  height: 32px; padding: 0 12px; border: 1px solid #d9dde2; border-radius: 7px;
+  background: #fff; font-size: 12.5px; cursor: pointer; font-family: inherit; color: #444;
+}
+.dg5-atajos button:hover { border-color: var(--ident-primario, #56132C); color: var(--ident-primario, #56132C); }
+
+/* ---- Filtros (selects) ---- */
+.dg5-feed-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.dg5-feed-filtros select {
+  height: 34px; padding: 0 10px; border: 1px solid #d9dde2; border-radius: 7px;
+  font-family: inherit; font-size: 13px; background: #fff;
+}
+.dg5-feed-orden { display: flex; gap: 4px; margin-left: auto; }
+.dg5-orden-b {
+  height: 34px; padding: 0 12px; border: 1px solid #d9dde2; border-radius: 7px;
+  background: #fff; font-size: 12.5px; cursor: pointer; font-family: inherit; color: #444;
+}
+.dg5-orden-b.on {
+  border-color: var(--ident-primario, #56132C);
+  background: color-mix(in srgb, var(--ident-primario, #56132C) 8%, #fff);
+  color: var(--ident-primario, #56132C); font-weight: 600;
+}
+
+/* ---- Lista de publicaciones ---- */
+.dg5-feed { display: flex; flex-direction: column; gap: 10px; }
+.dg5-post {
+  background: #fbfbfc; border: 1px solid #ececf0; border-radius: 10px; padding: 12px 14px;
+}
+.dg5-post-voceria { border-left: 3px solid var(--ident-primario, #56132C); background: #faf7f8; }
+.dg5-post-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.dg5-post-plat { font-size: 12px; font-weight: 700; }
+.dg5-post-autor { font-size: 12px; color: #6b7280; }
+.dg5-post-origen {
+  font-size: 10px; font-weight: 700; letter-spacing: .03em;
+  padding: 2px 8px; border-radius: 10px; text-transform: uppercase;
+}
+.dg5-post-origen.es-voceria { background: color-mix(in srgb, var(--ident-primario, #56132C) 14%, #fff); color: var(--ident-primario, #56132C); }
+.dg5-post-origen.es-externa { background: #eef0f3; color: #6b7280; }
+.dg5-post-tipo {
+  font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 10px;
+  background: color-mix(in srgb, var(--ident-acento, #9B7427) 16%, #fff); color: var(--ident-acento, #9B7427);
+}
+.dg5-post-fecha { font-size: 11px; color: #9aa0a6; }
+.dg5-post-sent { font-size: 11px; color: #fff; padding: 2px 8px; border-radius: 6px; }
+.dg5-post-texto { font-size: 13px; color: #222; line-height: 1.4; margin-bottom: 8px; }
+.dg5-post-pie { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dg5-post-tema {
+  font-size: 11px; padding: 1px 8px; border-radius: 8px;
+  background: color-mix(in srgb, var(--ident-acento, #9B7427) 14%, #fff); color: var(--ident-acento, #9B7427);
+}
+.dg5-post-eng { font-size: 11px; color: #888; }
+.dg5-post-link { font-size: 12px; color: var(--ident-primario, #56132C); text-decoration: none; font-weight: 600; }
+.dg5-post-link:hover { text-decoration: underline; }
+
+/* ---- Paginación ---- */
+.dg5-paginacion {
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  margin-top: 20px; padding-top: 16px; border-top: 1px solid #eee;
+}
+.dg5-paginacion button {
+  height: 36px; padding: 0 16px; border: 1px solid #d9dde2; border-radius: 8px;
+  background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+  color: var(--ident-primario, #56132C);
+}
+.dg5-paginacion button:disabled { opacity: .4; cursor: default; color: #999; }
+.dg5-paginacion button:not(:disabled):hover { background: color-mix(in srgb, var(--ident-primario, #56132C) 8%, #fff); }
+.dg5-pag-info { font-size: 13px; color: #6b7280; }
+
+/* ---- Puentes de trazabilidad (Menciones → Publicaciones) ---- */
+.dg5-tarjeta-click {
+  cursor: pointer; text-align: left; font-family: inherit;
+  border: 1px solid var(--dg5-borde, #e5dfd8); background: #fff;
+  transition: box-shadow .15s, transform .15s, border-color .15s; position: relative;
+}
+.dg5-tarjeta-click:hover {
+  box-shadow: 0 6px 18px rgba(0,0,0,.08); transform: translateY(-2px);
+  border-color: var(--ident-primario, #56132C);
+}
+.dg5-tarjeta-ver {
+  display: block; margin-top: 8px; font-size: 11px; font-weight: 600;
+  color: var(--ident-primario, #56132C); opacity: 0; transition: opacity .15s;
+}
+.dg5-tarjeta-click:hover .dg5-tarjeta-ver { opacity: 1; }
+.dg5-ir-detalle {
+  height: 34px; padding: 0 14px; border-radius: 8px; margin-left: 8px;
+  border: 1px solid var(--ident-primario, #56132C);
+  background: var(--ident-primario, #56132C); color: #fff;
+  font-weight: 600; font-size: 12.5px; cursor: pointer; font-family: inherit;
+}
+.dg5-ir-detalle:hover { filter: brightness(1.1); }
+
+/* ---- Refresco suave (sin parpadeo al filtrar) ---- */
+.dg5-refrescando .dg5-feed,
+.dg5-refrescando .dg5-conteos,
+.dg5-refrescando .dg5-conteo-plats {
+  opacity: 0.55; transition: opacity .15s ease; pointer-events: none;
+}
+.dg5-apartado .dg5-feed,
+.dg5-apartado .dg5-conteos { transition: opacity .15s ease; }
+
+/* Selector de candidato (filtro compartido del monitoreo fusionado) */
+.dg5-filtro-cand {
+  padding: 8px 11px; font-size: 13px; font-weight: 600;
+  border: 1px solid var(--ident-primario, #56132C); border-radius: 8px;
+  background: #fff; color: var(--ident-primario, #56132C); font-family: inherit;
+}
+
+/* Barra comparativa por candidato (compacta, aparece con 2+ candidatos) */
+.dg5-cand-barra { margin: 4px 0 16px; }
+.dg5-cand-barra-track {
+  display: flex; height: 16px; border-radius: 8px; overflow: hidden;
+  background: #eef0f3; margin-bottom: 8px;
+}
+.dg5-cand-seg { border: none; cursor: pointer; transition: filter .15s, opacity .15s; padding: 0; }
+.dg5-cand-seg:hover { filter: brightness(1.1); }
+.dg5-cand-seg.on { box-shadow: inset 0 0 0 2px rgba(0,0,0,.25); }
+.dg5-cand-ley { display: flex; gap: 16px; flex-wrap: wrap; }
+.dg5-cand-ley-it { font-size: 12.5px; color: var(--dg5-ink-soft, #453e3a); display: flex; align-items: center; gap: 6px; }
+.dg5-cand-ley-pt { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.dg5-cand-ley-it b { font-weight: 600; color: var(--dg5-ink, #1a1614); font-variant-numeric: tabular-nums; }
+
+/* ===== Botón de reporte ===== */
+.dg5-reporte-btn {
+  height: 34px; padding: 0 14px; border-radius: 8px; margin-left: 8px;
+  border: 1px solid var(--ident-primario, #56132C);
+  background: var(--ident-primario, #56132C); color: #fff;
+  font-weight: 600; font-size: 12.5px; cursor: pointer; font-family: inherit;
+}
+.dg5-reporte-btn:hover { filter: brightness(1.1); }
+
+/* Encabezado del reporte: OCULTO en pantalla, visible al imprimir */
+.dg5-reporte-head { display: none; }
+
+/* ===== ESTILOS DE IMPRESIÓN (PDF) ===== */
+@media print {
+  /* Ocultar todo lo que no es el reporte: navegación, filtros, botones, tabs */
+  .dg5-tabs, .dg5-head, .dg5-ap-head, .dg5-feed-fechas, .dg5-feed-filtros,
+  .dg5-reporte-btn, .dg5-periodos, .dg5-export, .app-topbar, .sidebar,
+  .dg5-conteo-plats .dg5-plat-chip:hover { display: none !important; }
+
+  /* Mostrar el encabezado del reporte */
+  .dg5-reporte-head {
+    display: block !important; margin-bottom: 20px;
+    border-bottom: 2px solid var(--ident-primario, #56132C); padding-bottom: 14px;
+  }
+  .dg5-reporte-marca { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #888; }
+  .dg5-reporte-titulo { font-size: 22px; font-weight: 700; margin: 6px 0 4px; color: var(--ident-primario, #56132C); }
+  .dg5-reporte-sub { font-size: 12px; color: #555; }
+
+  /* Layout de impresión: sin sombras, colores fieles */
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { background: #fff !important; }
+  .dg5-apartado { padding: 0 !important; }
+  .dg5-conteos, .dg5-tarjeta, .dg5-seccion { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; }
+  .dg5-seccion { margin-top: 16px; }
+
+  /* La barra de plataforma-chips: mostrar sin el hover, como referencia */
+  .dg5-conteo-plats { display: flex !important; }
+  .dg5-plat-chip { cursor: default; }
+
+
+  /* Gráficas: ancho completo de la hoja, sin cortarse */
+  .dg5-seccion { width: 100%; }
+  .dg5-seccion svg { width: 100% !important; height: auto !important; display: block; }
+  .recharts-responsive-container, .recharts-wrapper { width: 100% !important; }
+
+  /* Ajuste de página */
+  @page { margin: 0.8cm; size: A4 portrait; }
+}
+
+/* Tabla comparativa entre candidatos */
+.dg5-comp-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dg5-comp-tabla th {
+  text-align: left; font-weight: 600; color: var(--dg5-ink-mute, #6b7280);
+  padding: 8px 10px; border-bottom: 1px solid var(--dg5-border, #e5dfd8); font-size: 12px;
+}
+.dg5-comp-tabla th.num, .dg5-comp-tabla td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.dg5-comp-tabla td { padding: 9px 10px; border-bottom: 0.5px solid var(--dg5-border, #eee); }
+.dg5-comp-pt { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 8px; vertical-align: middle; }
+.dg5-comp-tabla td.pos { color: #2e9e5b; } .dg5-comp-tabla td.neu { color: #9aa0a6; } .dg5-comp-tabla td.neg { color: #d1434a; }
+.dg5-comp-tabla tbody tr:hover { background: #faf9fb; }
+
+/* En impresión: incluir la barra comparativa y la tabla */
+@media print {
+  .dg5-cand-barra { display: block !important; break-inside: avoid; margin: 16px 0; }
+  .dg5-tabla-comp { display: block !important; break-inside: avoid; }
+  .dg5-comp-tabla { break-inside: avoid; }
+}
+
+
+
+/* ===== Captura del reporte PDF (clase temporal al generar) ===== */
+/* El encabezado del reporte: oculto normalmente, visible al capturar */
+.dg5-reporte-head { display: none; }
+.dg5-capturando .dg5-reporte-head {
+  display: block; margin-bottom: 20px;
+  border-bottom: 2px solid var(--ident-primario, #56132C); padding-bottom: 14px;
+}
+.dg5-reporte-marca { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #888; }
+.dg5-reporte-titulo { font-size: 22px; font-weight: 700; margin: 6px 0 4px; color: var(--ident-primario, #56132C); }
+.dg5-reporte-sub { font-size: 12px; color: #555; }
+
+/* Durante la captura: ocultar filtros, conmutador y encabezado normal */
+.dg5-capturando .dg5-ap-head,
+.dg5-capturando .dg5-feed-fechas,
+.dg5-capturando .dg5-feed-filtros {
+  display: none !important;
+}
+/* Fondo blanco y sin sombras para el PDF */
+.dg5-capturando { background: #fff; padding: 4px; }
+.dg5-capturando .dg5-conteos, .dg5-capturando .dg5-tarjeta, .dg5-capturando .dg5-seccion {
+  box-shadow: none !important;
+}
+
+/* Layout durante la captura del reporte: espaciado limpio, sin amontonar */
+.dg5-capturando .dg5-seccion {
+  margin-top: 18px; padding: 16px; border: 1px solid #eee; border-radius: 10px;
+  page-break-inside: avoid; break-inside: avoid;
+}
+.dg5-capturando .dg5-conteos { margin-bottom: 16px; }
+.dg5-capturando .dg5-tarjetas { margin-bottom: 16px; gap: 12px; }
+.dg5-capturando .dg5-tabla-comp { margin-top: 18px; }
+/* Asegurar que las gráficas (ya como img) se vean a buen tamaño */
+.dg5-capturando .dg5-seccion img { max-width: 100%; height: auto; display: block; margin: 0 auto; }

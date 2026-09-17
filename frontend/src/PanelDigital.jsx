@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import "./PanelDigital.css";
+import MonitorDigital from "./MonitorDigital";
 import { LineasMenciones, DonaPlataformas, colorPlataforma, BarrasUnicos, BarrasVocerias, etiquetaSubtipo, BarrasTemasCandidato, MatrizCalor, BarrasVisitasPerfil, DonaOrigenes, tipoCuenta, PastelSOV, BarraApiladaRetorno } from "./graficosDigital";
 
 /*
@@ -18,8 +19,7 @@ import { LineasMenciones, DonaPlataformas, colorPlataforma, BarrasUnicos, Barras
 const API = (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api/digital";
 
 const APARTADOS = [
-  { clave: "feed",       nombre: "Publicaciones",     vivo: true },
-  { clave: "menciones",  nombre: "Menciones totales",  vivo: true },
+  { clave: "monitoreo",  nombre: "Monitoreo",         vivo: true },
   { clave: "unicas",     nombre: "Menciones únicas",   vivo: true },
   { clave: "impulsores", nombre: "Visitas e impulsores", vivo: true },
   { clave: "temas",      nombre: "Líneas de comunicación", vivo: true },
@@ -30,7 +30,15 @@ const APARTADOS = [
 
 export default function PanelDigital({ municipioId = 1, ambitoId, usuario }) {
   const ambito = ambitoId ?? municipioId;
-  const [activo, setActivo] = useState("menciones");
+  const [activo, setActivo] = useState("monitoreo");
+  // Puente de trazabilidad: filtros con los que abrir Publicaciones desde otra vista.
+  const [filtrosFeed, setFiltrosFeed] = useState(null);
+
+  // Llamar desde cualquier apartado para saltar al detalle de Publicaciones ya filtrado.
+  function irADetalle(filtros) {
+    setFiltrosFeed(filtros || {});
+    setActivo("feed");
+  }
 
   return (
     <div className="dg5-panel">
@@ -52,10 +60,8 @@ export default function PanelDigital({ municipioId = 1, ambitoId, usuario }) {
         ))}
       </div>
 
-      {activo === "feed" ? (
-        <ApartadoFeed ambito={ambito} />
-      ) : activo === "menciones" ? (
-        <ApartadoMenciones ambito={ambito} />
+      {activo === "monitoreo" ? (
+        <MonitorDigital ambito={ambito} />
       ) : activo === "unicas" ? (
         <ApartadoUnicas ambito={ambito} />
       ) : activo === "temas" ? (
@@ -76,7 +82,7 @@ export default function PanelDigital({ municipioId = 1, ambitoId, usuario }) {
 /* ============================================================
  * Apartado 1 — MENCIONES TOTALES (candidato vs. oposición)
  * ============================================================ */
-function ApartadoMenciones({ ambito }) {
+function ApartadoMenciones({ ambito, irADetalle }) {
   const [estado, setEstado] = useState("cargando");
   const [data, setData] = useState(null);
   const [dias, setDias] = useState(null); // null → el default del ámbito
@@ -133,13 +139,21 @@ function ApartadoMenciones({ ambito }) {
               {p} días
             </button>
           ))}
+          {irADetalle && (
+            <button className="dg5-ir-detalle" onClick={() => irADetalle({})}
+              title="Ver el detalle de todas las publicaciones">
+              Ver publicaciones →
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Tarjetas por plataforma: menciones del candidato + flecha % */}
+      {/* Tarjetas por plataforma: menciones del candidato + flecha %. Clic → detalle en Publicaciones. */}
       <div className="dg5-tarjetas">
         {(data.tarjetas || []).map((t, k) => (
-          <div className="dg5-tarjeta" key={k}>
+          <button className="dg5-tarjeta dg5-tarjeta-click" key={k}
+            onClick={() => irADetalle && irADetalle({ plataforma: t.plataforma })}
+            title={`Ver publicaciones de ${t.plataforma}`}>
             <div className="dg5-tarjeta-plat">
               <span className="dg5-tarjeta-pt" style={{ background: colorPlataforma(t.plataforma) }} />
               {t.plataforma}
@@ -153,7 +167,8 @@ function ApartadoMenciones({ ambito }) {
             ) : (
               <div className="dg5-tarjeta-delta igual">sin periodo previo</div>
             )}
-          </div>
+            <span className="dg5-tarjeta-ver">Ver publicaciones →</span>
+          </button>
         ))}
       </div>
 
@@ -196,40 +211,88 @@ function ApartadoMenciones({ ambito }) {
 /* ============================================================
  * Apartado 2 — MENCIONES ÚNICAS (usuarios únicos, ratio, retención, vocerías)
  * ============================================================ */
-function ApartadoFeed({ ambito }) {
+function ApartadoFeed({ ambito, filtrosIniciales, onConsumirFiltros }) {
+  const fi = filtrosIniciales || {};
   const [estado, setEstado] = useState("cargando");
   const [data, setData] = useState(null);
+  const [refrescando, setRefrescando] = useState(false);
   const [errMsg, setErrMsg] = useState("");
-  // filtros
-  const [dias, setDias] = useState(30);
-  const [plataforma, setPlataforma] = useState("");
-  const [sentimiento, setSentimiento] = useState("");
-  const [temaId, setTemaId] = useState("");
-  const [orden, setOrden] = useState("reciente"); // 'reciente' | 'engagement'
+  // filtros de fecha (rango). Vacío = sin límite (la función usa su default).
+  const [desde, setDesde] = useState(fi.desde || "");
+  const [hasta, setHasta] = useState(fi.hasta || "");
+  const [plataforma, setPlataforma] = useState(fi.plataforma || "");
+  const [sentimiento, setSentimiento] = useState(fi.sentimiento || "");
+  const [temaId, setTemaId] = useState(fi.tema_id || "");
+  const [tipo, setTipo] = useState(fi.tipo || "");
+  const [origen, setOrigen] = useState(fi.origen || "");
+  const [orden, setOrden] = useState(fi.orden || "reciente");
+  // paginación
+  const [pagina, setPagina] = useState(0);
+  const POR_PAGINA = 50;
+
+  // Consumir los filtros iniciales una sola vez (para no re-aplicarlos si el usuario los cambia).
+  useEffect(() => {
+    if (filtrosIniciales && onConsumirFiltros) onConsumirFiltros();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Atajos de fecha
+  function hoyISO(offset = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() - offset);
+    return d.toISOString().slice(0, 10);
+  }
+  function atajo(tipo) {
+    if (tipo === "hoy") { setDesde(hoyISO(0)); setHasta(hoyISO(0)); }
+    else if (tipo === "ayer") { setDesde(hoyISO(1)); setHasta(hoyISO(1)); }
+    else if (tipo === "7d") { setDesde(hoyISO(6)); setHasta(hoyISO(0)); }
+    else if (tipo === "todo") { setDesde(""); setHasta(""); }
+    setPagina(0);
+  }
+
+  // construir params comunes (para fetch y para export)
+  function construirParams(extra = {}) {
+    const p = new URLSearchParams();
+    if (ambito != null) p.set("ambito", ambito);
+    if (desde) p.set("desde", desde);
+    if (hasta) p.set("hasta", hasta);
+    if (plataforma) p.set("plataforma", plataforma);
+    if (sentimiento) p.set("sentimiento", sentimiento);
+    if (temaId) p.set("tema_id", temaId);
+    if (tipo) p.set("tipo", tipo);
+    if (origen) p.set("origen", origen);
+    p.set("orden", orden);
+    Object.entries(extra).forEach(([k, v]) => p.set(k, v));
+    return p;
+  }
 
   useEffect(() => {
     let vivo = true;
-    setEstado("cargando");
-    const params = new URLSearchParams();
-    if (ambito != null) params.set("ambito", ambito);
-    params.set("dias", dias);
-    params.set("orden", orden);
-    params.set("limite", 100);
-    if (plataforma) params.set("plataforma", plataforma);
-    if (sentimiento) params.set("sentimiento", sentimiento);
-    if (temaId) params.set("tema_id", temaId);
+    // Primera carga: "cargando" (pantalla vacía). Cambios de filtro: "refrescando" (mantiene la vista).
+    if (data) setRefrescando(true); else setEstado("cargando");
+    const params = construirParams({ limite: POR_PAGINA, offset: pagina * POR_PAGINA });
     fetch(`${API}/feed?${params}`, { credentials: "include" })
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => {
         if (!vivo) return;
         setData(d);
         setEstado(d.estado === "con_datos" ? "listo" : "sin_datos");
+        setRefrescando(false);
       })
-      .catch((e) => { if (vivo) { setErrMsg(e.message); setEstado("error"); } });
+      .catch((e) => { if (vivo) { setErrMsg(e.message); setEstado("error"); setRefrescando(false); } });
     return () => { vivo = false; };
-  }, [ambito, dias, plataforma, sentimiento, temaId, orden]);
+  }, [ambito, desde, hasta, plataforma, sentimiento, temaId, tipo, origen, orden, pagina]);
 
-  if (estado === "cargando") return <div className="dg5-loader">Cargando publicaciones…</div>;
+  // al cambiar cualquier filtro (no la página), volver a página 0
+  useEffect(() => { setPagina(0); }, [ambito, desde, hasta, plataforma, sentimiento, temaId, tipo, origen, orden]);
+
+  function exportarCSV() {
+    const params = construirParams({ export: "csv" });
+    // descarga directa (el navegador maneja el attachment)
+    window.open(`${API}/feed?${params}`, "_blank");
+  }
+
+  if (estado === "cargando" && !data) return <div className="dg5-loader">Cargando publicaciones…</div>;
   if (estado === "error") return <div className="dg5-error">No se pudo cargar: {errMsg}</div>;
   if (estado === "sin_datos") {
     return (
@@ -243,6 +306,12 @@ function ApartadoFeed({ ambito }) {
   const menciones = data.menciones || [];
   const plataformas = data.plataformas || [];
   const temas = data.temas || [];
+  const conteos = data.conteos || {};
+  const porPlataforma = data.por_plataforma || {};
+  const total = data.total || 0;
+  const totalPaginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+  const ventana = data.ventana || {};
+
   const fmtFecha = (iso) => {
     try { return new Date(iso).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }); }
     catch { return ""; }
@@ -252,25 +321,82 @@ function ApartadoFeed({ ambito }) {
   const nf = (v) => (v == null ? 0 : Number(v).toLocaleString("es-MX"));
 
   return (
-    <div className="dg5-apartado">
+    <div className={"dg5-apartado" + (refrescando ? " dg5-refrescando" : "")}>
       <div className="dg5-ap-head">
         <div>
           <h3 className="dg5-ap-t">Publicaciones</h3>
-          <p className="dg5-ap-s">{nf(data.total)} menciones en el periodo</p>
+          <p className="dg5-ap-s">
+            Trazabilidad del monitoreo{ventana.desde && <> · {ventana.desde} → {ventana.hasta}</>}
+          </p>
         </div>
-        <div className="dg5-periodos" role="group" aria-label="Periodo">
-          {[7, 15, 30].map((p) => (
-            <button key={p} className={"dg5-periodo" + (dias === p ? " activo" : "")}
-              onClick={() => setDias(p)}>{p}d</button>
-          ))}
+        <button className="dg5-export" onClick={exportarCSV} title="Descargar el listado filtrado a CSV">
+          ⬇ Exportar CSV
+        </button>
+      </div>
+
+      {/* Panel de conteos: trazabilidad visible y desglosada (sobre lo filtrado) */}
+      <div className="dg5-conteos">
+        <div className="dg5-conteo dg5-conteo-total">
+          <div className="dg5-conteo-num">{nf(conteos.total)}</div>
+          <div className="dg5-conteo-lbl">Publicaciones</div>
+        </div>
+        <div className="dg5-conteo-grupo">
+          <div className="dg5-conteo-mini"><b>{nf(conteos.posts)}</b> posts</div>
+          <div className="dg5-conteo-mini"><b>{nf(conteos.comentarios)}</b> comentarios</div>
+        </div>
+        <div className="dg5-conteo-grupo">
+          <div className="dg5-conteo-mini"><span className="pt-voceria" />{nf(conteos.voceria)} vocería</div>
+          <div className="dg5-conteo-mini"><span className="pt-externa" />{nf(conteos.externa)} externas</div>
+        </div>
+        <div className="dg5-conteo-grupo dg5-conteo-sent">
+          <div className="dg5-conteo-mini pos"><b>{nf(conteos.positivo)}</b> positivas</div>
+          <div className="dg5-conteo-mini neu"><b>{nf(conteos.neutral)}</b> neutrales</div>
+          <div className="dg5-conteo-mini neg"><b>{nf(conteos.negativo)}</b> negativas</div>
         </div>
       </div>
 
-      {/* Filtros del feed */}
+      {/* Desglose por plataforma */}
+      {porPlataforma && Object.keys(porPlataforma).length > 0 && (
+        <div className="dg5-conteo-plats">
+          {Object.entries(porPlataforma).map(([plat, n]) => (
+            <button key={plat}
+              className={"dg5-plat-chip" + (plataforma === plat ? " on" : "")}
+              onClick={() => setPlataforma(plataforma === plat ? "" : plat)}
+              title={`Filtrar por ${plat}`}>
+              <span className="dg5-plat-pt" style={{ background: colorPlataforma(plat) }} />
+              {plat}: <b>{nf(n)}</b>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Fila 1: fechas + atajos */}
+      <div className="dg5-feed-fechas">
+        <label>Desde <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} /></label>
+        <label>Hasta <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} /></label>
+        <div className="dg5-atajos">
+          <button onClick={() => atajo("hoy")}>Hoy</button>
+          <button onClick={() => atajo("ayer")}>Ayer</button>
+          <button onClick={() => atajo("7d")}>7 días</button>
+          <button onClick={() => atajo("todo")}>Todo</button>
+        </div>
+      </div>
+
+      {/* Fila 2: filtros */}
       <div className="dg5-feed-filtros">
         <select value={plataforma} onChange={(e) => setPlataforma(e.target.value)}>
           <option value="">Todas las plataformas</option>
           {plataformas.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+        <select value={origen} onChange={(e) => setOrigen(e.target.value)}>
+          <option value="">Vocería + externas</option>
+          <option value="voceria">Solo vocería</option>
+          <option value="externa">Solo externas</option>
+        </select>
+        <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
+          <option value="">Posts + comentarios</option>
+          <option value="post">Solo posts</option>
+          <option value="comentario">Solo comentarios</option>
         </select>
         <select value={sentimiento} onChange={(e) => setSentimiento(e.target.value)}>
           <option value="">Todo sentimiento</option>
@@ -292,10 +418,14 @@ function ApartadoFeed({ ambito }) {
       <div className="dg5-feed">
         {menciones.length === 0 && <div className="dg5-vacio-x">No hay publicaciones con estos filtros.</div>}
         {menciones.map((m) => (
-          <div className="dg5-post" key={m.id}>
+          <div className={"dg5-post" + (m.origen === "voceria" ? " dg5-post-voceria" : "")} key={m.id}>
             <div className="dg5-post-top">
               <span className="dg5-post-plat">{m.plataforma}</span>
               <span className="dg5-post-autor">@{m.autor}</span>
+              <span className={"dg5-post-origen " + (m.origen === "voceria" ? "es-voceria" : "es-externa")}>
+                {m.origen === "voceria" ? "Vocería" : "Externa"}
+              </span>
+              {m.tipo === "comentario" && <span className="dg5-post-tipo">Comentario</span>}
               <span className="dg5-post-fecha">{fmtFecha(m.fecha)}</span>
               <span className="dg5-post-sent" style={{ background: colorSent(m.sentimiento) }}>{etiSent(m.sentimiento)}</span>
             </div>
@@ -308,6 +438,15 @@ function ApartadoFeed({ ambito }) {
           </div>
         ))}
       </div>
+
+      {/* Paginación */}
+      {total > POR_PAGINA && (
+        <div className="dg5-paginacion">
+          <button disabled={pagina === 0} onClick={() => setPagina((p) => Math.max(0, p - 1))}>← Anterior</button>
+          <span className="dg5-pag-info">Página {pagina + 1} de {totalPaginas} · {nf(total)} publicaciones</span>
+          <button disabled={pagina + 1 >= totalPaginas} onClick={() => setPagina((p) => p + 1)}>Siguiente →</button>
+        </div>
+      )}
     </div>
   );
 }

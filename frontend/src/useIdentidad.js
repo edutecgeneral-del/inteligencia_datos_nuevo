@@ -1,21 +1,19 @@
 import { useState, useEffect } from "react";
 
 /*
- * useIdentidad — carga la identidad gráfica del municipio y la aplica como
- * variables CSS, para que login, home de gestión y home de campañas se pinten
- * con el logo/colores/textura del municipio correcto. Nada hardcodeado.
+ * useIdentidad — carga la identidad gráfica y la aplica como variables CSS,
+ * para login, home de gestión, campañas, monitoreo y captura. Dinámico por cliente.
  *
- * ¿Qué municipio?  (en este orden de prioridad)
- *   1. municipioId explícito (p. ej. el del usuario ya logueado)
- *   2. ?municipio=N en la URL  (así el LOGIN sabe qué identidad mostrar antes de autenticar)
- *   3. 1 (GAM) como valor por defecto de la plataforma
+ * SIN PARPADEO (Opción B): la app NO renderiza contenido con marca hasta que
+ * `cargando` sea false. Así nunca se ve el fallback GAM antes de la identidad real.
+ * Devuelve { identidad, cargando, error }; el consumidor espera a !cargando.
  *
- * Devuelve { identidad, cargando, error }. Además fija en :root las variables:
- *   --ident-primario, --ident-login, --ident-acento
- * que el CSS puede consumir (con fallback a los tokens guinda actuales).
+ * Orden de resolución de la clave:
+ *   1) sesion:true (usuario logueado)  2) ?cliente=N / clienteId
+ *   3) ?municipio=N / municipioId      4) sesión por defecto
  *
- * Los assets (logo, textura) se sirven bajo la base de Vite, así que se
- * anteponen con import.meta.env.BASE_URL igual que el resto de la marca.
+ * Fija en :root: --ident-primario, --ident-secundario, --ident-login,
+ * --ident-acento, --ident-fuente. El CSS las consume con fallback.
  */
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
@@ -26,48 +24,79 @@ export function municipioDesdeURL() {
   const n = parseInt(p, 10);
   return Number.isFinite(n) && n > 0 ? n : null;
 }
+export function clienteDesdeURL() {
+  const p = new URLSearchParams(window.location.search).get("cliente");
+  const n = parseInt(p, 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
 
-export function useIdentidad(municipioId) {
+function cargarFuente(url, familia) {
+  if (familia) {
+    document.documentElement.style.setProperty(
+      "--ident-fuente", `'${familia}', system-ui, sans-serif`);
+  }
+  if (!url) return;
+  const id = "ident-fuente-link";
+  let link = document.getElementById(id);
+  if (!link) {
+    link = document.createElement("link");
+    link.id = id; link.rel = "stylesheet";
+    document.head.appendChild(link);
+  }
+  if (link.href !== url) link.href = url;
+}
+
+function aplicarIdentidad(ide) {
+  if (!ide) return;
+  const root = document.documentElement;
+  if (ide.color_primario) root.style.setProperty("--ident-primario", ide.color_primario);
+  if (ide.color_secundario) root.style.setProperty("--ident-secundario", ide.color_secundario);
+  if (ide.color_login) root.style.setProperty("--ident-login", ide.color_login);
+  if (ide.color_acento) root.style.setProperty("--ident-acento", ide.color_acento);
+  if (ide.tipografia) cargarFuente(ide.tipografia_url, ide.tipografia);
+}
+
+export function useIdentidad(opts) {
+  const clienteId = typeof opts === "object" ? opts?.clienteId : null;
+  const municipioId = typeof opts === "number" ? opts : opts?.municipioId;
+  const forzarSesion = typeof opts === "object" ? opts?.sesion === true : false;
+
   const [identidad, setIdentidad] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
 
-  // Prioridad: prop explícito → URL → 1 (default)
-  const objetivo = municipioId ?? municipioDesdeURL() ?? 1;
+  const cli = clienteId ?? clienteDesdeURL();
+  const mun = municipioId ?? municipioDesdeURL();
+  let query;
+  if (forzarSesion) query = "sesion=1";
+  else if (cli) query = `cliente=${cli}`;
+  else if (mun) query = `municipio=${mun}`;
+  else query = "sesion=1";
 
   useEffect(() => {
     let vivo = true;
     setCargando(true);
     setError(null);
 
-    fetch(`${API}/api/identidad?municipio=${objetivo}`, { credentials: "include" })
+    fetch(`${API}/api/identidad?${query}`, { credentials: "include" })
       .then((r) => r.json())
       .then((d) => {
         if (!vivo) return;
         if (!d.ok) { setError(d.error || "sin identidad"); setCargando(false); return; }
-
         const ide = d.identidad;
-        // Resolver rutas de assets a la base de Vite
-        const resuelto = {
+        aplicarIdentidad(ide);
+        setIdentidad({
           ...ide,
           logo_url: ide.logo_url ? BASE + ide.logo_url : null,
           logo_login_url: ide.logo_login_url ? BASE + ide.logo_login_url : null,
           textura_url: ide.textura_url ? BASE + ide.textura_url : null,
-        };
-
-        // Aplicar colores como variables CSS globales
-        const root = document.documentElement;
-        if (ide.color_primario) root.style.setProperty("--ident-primario", ide.color_primario);
-        if (ide.color_login) root.style.setProperty("--ident-login", ide.color_login);
-        if (ide.color_acento) root.style.setProperty("--ident-acento", ide.color_acento);
-
-        setIdentidad(resuelto);
+        });
         setCargando(false);
       })
       .catch(() => { if (vivo) { setError("red"); setCargando(false); } });
 
     return () => { vivo = false; };
-  }, [objetivo]);
+  }, [query]);
 
   return { identidad, cargando, error };
 }

@@ -9,25 +9,35 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700;9..144,900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 :root {
-  /* ---- Paleta institucional (guinda oficial GAM) ---- */
-  --gam-guinda:        #9D1C2E;
-  --gam-guinda-dark:   #6E0F1E;
+  /* =====================================================================
+     IDENTIDAD DINÁMICA POR CLIENTE
+     Los tokens toman su valor de las variables --ident-* que fija el hook
+     useIdentidad (según el cliente logueado: Morena, GAM, etc.), con FALLBACK
+     al valor GAM. Si no hay identidad cargada, todo se ve como GAM (nada se rompe).
+     El hook aplica: --ident-primario, --ident-secundario, --ident-acento,
+     --ident-login, --ident-fuente.
+     ===================================================================== */
+
+  /* ---- Color principal (guinda GAM / vino Morena / el del cliente) ---- */
+  --gam-guinda:        var(--ident-primario, #9D1C2E);
+  --gam-guinda-dark:   var(--ident-primario, #6E0F1E);
   --gam-guinda-soft:   #FDF4F5;
   --gam-guinda-line:   #E9CCD0;
   --fuerza-azul:       #1B3A6B;
   --fuerza-azul-dark:  #122644;
   --fuerza-azul-soft:  #E5ECF5;
-  --fuerza-dorado:     #C8A55B;
+  /* ---- Acento (dorado GAM / dorado Morena / el del cliente) ---- */
+  --fuerza-dorado:     var(--ident-acento, #C8A55B);
   --fuerza-dorado-dark:#8E6F2E;
   --fuerza-dorado-soft:#F8F0DC;
-  --gam-crema:         #FAF8F4;
+  --gam-crema:         var(--ident-login, #FAF8F4);
 
-  /* ---- Tokens del sistema de dashboard (del index.html original) ---- */
-  /* "wine" = guinda oficial; el original lo sobreescribe a #9D1C2E */
-  --gam-wine:          #9D1C2E;
-  --gam-wine-dark:     #6E0F1E;
-  --gam-wine-light:    #B53247;
-  --gam-cream:         #FAF7F3;
+  /* ---- Tokens del sistema de dashboard ---- */
+  /* "wine" = color principal del cliente (con fallback GAM) ---- */
+  --gam-wine:          var(--ident-primario, #9D1C2E);
+  --gam-wine-dark:     var(--ident-primario, #6E0F1E);
+  --gam-wine-light:    var(--ident-secundario, #B53247);
+  --gam-cream:         var(--ident-login, #FAF7F3);
   --gam-ink:           #1A1614;
   --gam-ink-soft:      #453E3A;
   --gam-border:        #E5DFD8;
@@ -47,9 +57,12 @@
   --sem-ambar:   #E0A23C;
   --sem-verde:   #2E7D45;
 
-  /* ---- Tipografía (repo original) ---- */
-  --font-display: 'Fraunces', 'Georgia', serif;
-  --font-body:    'Inter', system-ui, -apple-system, sans-serif;
+  /* ---- Tipografía ----
+     El cuerpo usa la fuente del cliente (--ident-fuente, p. ej. Noto Sans para
+     Morena) con fallback a Inter (GAM). El display mantiene Fraunces salvo que
+     el cliente defina su fuente. --ident-fuente la fija el hook useIdentidad. */
+  --font-display: var(--ident-fuente, 'Fraunces', 'Georgia', serif);
+  --font-body:    var(--ident-fuente, 'Inter', system-ui, -apple-system, sans-serif);
   --font-mono:    'JetBrains Mono', ui-monospace, monospace;
   /* alias que ya usaba el proyecto dev (apuntan a las del original) */
   --font-sans: var(--font-body);

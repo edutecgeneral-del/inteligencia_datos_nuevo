@@ -36,6 +36,7 @@ import capturaBrigadeoRouter from "./routes/captura-brigadeo.js";
 import altaCsvRouter from "./routes/alta-csv.js";
 import directorioRouter from "./routes/directorio.js";
 import capturaActividadesRouter from "./routes/captura-actividades.js";
+import { sesionOpcional } from "./middleware/auth.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -55,7 +56,7 @@ app.use("/api", authRouter); // --- autenticación ---
 app.use("/api", serviciosUrbanosRouter); 
 app.use("/api", proteccionCivilRouter);
 app.use("/api", pilaresRouter);
-app.use("/api", identidadRouter);
+//app.use("/api", identidadRouter);
 app.use("/api", modulosElectoralesRouter);
 app.use("/api", diagnosticoRouter);
 app.use("/api", estrategiaRouter);
@@ -72,6 +73,7 @@ app.use("/api", capturaBrigadeoRouter);
 app.use("/api", altaCsvRouter);
 app.use("/api", directorioRouter);
 app.use("/api", capturaActividadesRouter);
+app.use("/api", sesionOpcional, identidadRouter);
 
 
 app.use("/api", capturaRouter);

@@ -1,50 +1,43 @@
 import { useState } from "react";
 import "./Login.css";
+import { useIdentidad } from "./useIdentidad.js";
 
 /*
- * Login — pantalla de acceso del rediseño GAM.
+ * Login — layout del diseño de Figma (Tablero Electoral), responsivo y
+ * DINÁMICO POR IDENTIDAD (colores/logo/textura del cliente vía useIdentidad).
  *
- * Reconstruye la maqueta (textura guinda + marca + campos píldora con botón
- * circular, tipografía Poppins) como layout responsivo, no con las posiciones
- * absolutas del prototipo.
+ * Estructura (fiel al Figma, adaptada a responsivo, no posiciones absolutas):
+ *   [ franja lateral con patrón ] [ panel derecho: logo + form + botones ]
+ *   En móvil, la franja se colapsa y el form ocupa el ancho.
  *
- * - "ingresar" autentica contra POST /api/auth/login (cookie httpOnly de sesión).
- *   Al tener éxito llama onLogin(usuario, contexto) para que App conmute a la vista home.
- *   El 'contexto' trae las membresías/roles del usuario (o null si aún no tiene).
- * - "registrarme" queda visible pero SIN conectar (decisión de producto: las altas
- *   las hace un admin). Para activarlo, cablear onRegistrar; para quitarlo, borrar
- *   el bloque marcado más abajo.
+ * Lógica de auth intacta: POST /api/auth/login (cookie httpOnly) → onLogin(usuario, contexto).
  */
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
-const IconUsuario = () => (
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
-  </svg>
-);
-const IconLlave = () => (
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="7.5" cy="15.5" r="5.5" /><path d="m21 2-9.6 9.6" /><path d="m15.5 7.5 3 3L22 7l-3-3" />
-  </svg>
-);
-const IconFlecha = () => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
-  </svg>
-);
-const IconRegistro = () => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" />
-    <line x1="19" x2="19" y1="8" y2="14" /><line x1="22" x2="16" y1="11" y2="11" />
+const IconOjo = ({ abierto }) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    {abierto ? (
+      <><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></>
+    ) : (
+      <><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a13.16 13.16 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" /><line x1="2" x2="22" y1="2" y2="22" /></>
+    )}
   </svg>
 );
 
 export default function Login({ onLogin }) {
   const [usuario, setUsuario] = useState("");
   const [password, setPassword] = useState("");
+  const [verPass, setVerPass] = useState(false);
   const [error, setError] = useState(null);
   const [cargando, setCargando] = useState(false);
+
+  // Identidad del cliente (de ?cliente=N / ?municipio=N en la URL, antes de autenticar).
+  const { identidad, cargando: cargandoIdent } = useIdentidad();
+  const BASE = import.meta.env.BASE_URL;
+  const textura = identidad?.textura_url || `${BASE}marca/login-textura-guinda.png`;
+  const logo = identidad?.logo_login_url || identidad?.logo_url || `${BASE}marca/gam-marca-horizontal.png`;
+  const nombreMarca = identidad?.nombre_display || "Alcaldía Gustavo A. Madero";
 
   async function ingresar() {
     setError(null);
@@ -57,7 +50,7 @@ export default function Login({ onLogin }) {
       const r = await fetch(`${API}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include", // imprescindible para que el navegador guarde la cookie
+        credentials: "include",
         body: JSON.stringify({ usuario: usuario.trim(), password }),
       });
       const data = await r.json();
@@ -75,74 +68,83 @@ export default function Login({ onLogin }) {
 
   const enEnter = (e) => { if (e.key === "Enter") ingresar(); };
 
+  // Mientras la identidad carga, mostrar pantalla neutra (sin marca) — evita el flash.
+  if (cargandoIdent) {
+    return <div className="login-cargando" aria-busy="true" />;
+  }
+
   return (
     <div className="login-root">
-      <div
-        className="login-textura"
+      {/* Franja lateral con el patrón del cliente */}
+      <aside
+        className="login-lateral"
         aria-hidden="true"
-        style={{ backgroundImage: `url("${import.meta.env.BASE_URL}marca/login-textura-guinda.png")` }}
+        style={{ backgroundImage: `url("${textura}")` }}
       />
 
-      <div className="login-panel">
-        <img
-          className="login-marca"
-          src={`${import.meta.env.BASE_URL}marca/gam-marca-horizontal.png`}
-          alt="Alcaldía Gustavo A. Madero"
-        />
+      {/* Panel derecho: logo + formulario */}
+      <main className="login-panel">
+        <div className="login-contenido">
+          <img className="login-logo" src={logo} alt={nombreMarca} />
 
-        <div className="login-form">
-          <div className="login-campo">
-            <input
-              type="text"
-              placeholder="usuario"
-              value={usuario}
-              onChange={(e) => setUsuario(e.target.value)}
-              onKeyDown={enEnter}
-              autoComplete="username"
-              autoFocus
-            />
-            <span className="login-campo-icono"><IconUsuario /></span>
-          </div>
+          <div className="login-form">
+            <label className="login-label" htmlFor="usuario">Usuario</label>
+            <div className="login-campo">
+              <input
+                id="usuario"
+                type="text"
+                value={usuario}
+                onChange={(e) => setUsuario(e.target.value)}
+                onKeyDown={enEnter}
+                autoComplete="username"
+                autoFocus
+              />
+            </div>
 
-          <div className="login-campo">
-            <input
-              type="password"
-              placeholder="contraseña"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={enEnter}
-              autoComplete="current-password"
-            />
-            <span className="login-campo-icono"><IconLlave /></span>
-          </div>
+            <label className="login-label" htmlFor="password">Contraseña</label>
+            <div className="login-campo">
+              <input
+                id="password"
+                type={verPass ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onKeyDown={enEnter}
+                autoComplete="current-password"
+              />
+              <button
+                type="button"
+                className="login-ojo"
+                onClick={() => setVerPass((v) => !v)}
+                title={verPass ? "Ocultar" : "Mostrar"}
+                aria-label={verPass ? "Ocultar contraseña" : "Mostrar contraseña"}
+              >
+                <IconOjo abierto={verPass} />
+              </button>
+            </div>
 
-          {error && <div className="login-error">{error}</div>}
-
-          <div className="login-botones">
-            <button
-              className="login-btn"
-              onClick={ingresar}
-              disabled={cargando}
-            >
-              <span>{cargando ? "entrando…" : "ingresar"}</span>
-              <span className="login-btn-icono"><IconFlecha /></span>
+            <button className="login-olvido" type="button" onClick={() => {}}>
+              ¿Olvidaste la contraseña?
             </button>
 
-            {/* ── botón "registrarme": visible pero SIN conectar ──
-                Para activarlo: reemplaza el onClick por tu handler de registro.
-                Para quitarlo: borra este <button> completo. */}
-            <button
-              className="login-btn login-btn-registro"
-              onClick={() => {}}
-              type="button"
-              title="Las altas de usuario las realiza un administrador"
-            >
-              <span>registrarme</span>
-              <span className="login-btn-icono"><IconRegistro /></span>
-            </button>
+            {error && <div className="login-error">{error}</div>}
+
+            <div className="login-botones">
+              <button className="login-btn login-btn-primario" onClick={ingresar} disabled={cargando}>
+                {cargando ? "Entrando…" : "Iniciar sesión"}
+              </button>
+              {/* "Crear cuenta": visible pero sin conectar (altas las hace un admin) */}
+              <button
+                className="login-btn login-btn-secundario"
+                type="button"
+                onClick={() => {}}
+                title="Las altas de usuario las realiza un administrador"
+              >
+                Crear cuenta
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }
