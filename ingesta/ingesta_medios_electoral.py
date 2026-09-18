@@ -61,7 +61,7 @@ def ingerir_nota(conn, campana_id, medio, titulo, texto, url, fecha, id_externo)
 
 def procesar_rss(conn, campana_id, fuente, ventana_h):
     props = fuente["props"]; clave = fuente["clave"]; nombre = fuente["nombre"]
-    url = props.get("url") or props.get("feed_url")
+    url = props.get("url") or props.get("rss_url") or props.get("feed_url")
     if not url: return 0, 0
     encolados = 0; vistos = 0
     try:
@@ -72,10 +72,10 @@ def procesar_rss(conn, campana_id, fuente, ventana_h):
     for it in items:
         vistos += 1
         fecha = None
-        try: fecha = parsear_fecha_rss(it.get("fecha") or it.get("pubDate") or "")
+        try: fecha = parsear_fecha_rss(it.get("fecha") or "")
         except Exception: pass
         id_ext = it.get("guid") or it.get("link") or (nombre + "-" + (it.get("titulo","")[:40]))
-        r = ingerir_nota(conn, campana_id, nombre, it.get("titulo"), it.get("descripcion") or it.get("resumen"),
+        r = ingerir_nota(conn, campana_id, nombre, it.get("titulo"), it.get("desc"),
                          it.get("link"), fecha, id_ext)
         if r and r.get("insertado"): encolados += 1
     return encolados, vistos
@@ -87,18 +87,21 @@ def procesar_sitemap(conn, campana_id, fuente, ventana_h, max_notas=40):
     encolados = 0; vistos = 0
     try:
         xml = bajar_sitemap(url)
-        entradas = parsear_sitemap(xml)[:max_notas]
+        es_indice, items = parsear_sitemap(xml)
+        # Si es un índice de sitemaps, bajar el primer sub-sitemap real
+        if es_indice and items:
+            xml2 = bajar_sitemap(items[0])
+            _, items = parsear_sitemap(xml2)
+        entradas = items[:max_notas]
     except Exception as e:
         log(f"   ! {nombre}: error sitemap ({e})"); return 0, 0
     for ent in entradas:
         vistos += 1
-        loc = ent.get("loc") or ent.get("url")
+        loc = ent.get("loc")
         titulo = ent.get("titulo") or ""
         fecha = None
-        try: fecha = parsear_fecha_sm(ent.get("fecha") or ent.get("lastmod") or "")
+        try: fecha = parsear_fecha_sm(ent.get("fecha") or "")
         except Exception: pass
-        # Para sitemap, el título suele venir en la entrada; el cuerpo se puede omitir en electoral
-        # (el filtro por candidato usa título; si se requiere cuerpo, extraer_cuerpo(loc))
         id_ext = loc or (nombre + "-" + titulo[:40])
         r = ingerir_nota(conn, campana_id, nombre, titulo, titulo, loc, fecha, id_ext)
         if r and r.get("insertado"): encolados += 1
