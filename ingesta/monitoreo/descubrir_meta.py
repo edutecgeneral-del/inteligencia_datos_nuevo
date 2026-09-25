@@ -8,17 +8,15 @@
 # cada post completo (autor + contenido + comentarios). Todo se entrega al
 # flujo de menciones que ya existe (clasifica candidato/sentimiento/tema).
 #
-# De paso, el owner de cada post descubierto alimenta el índice de cuentas.
-#
 # MULTI-ÁMBITO: las queries se generan de candidato_criterio de la campaña
 # del ámbito (core.descubrir_queries_google). Cero hardcode.
 #
 # Cadena:
 #   1. core.descubrir_queries_google(ambito) → queries site:
-#   2. Social Vault /google/search?q=... → URLs de posts
+#   2. Social Vault /google/search?query=... → URLs de posts (data.results)
 #   3. guardar URLs nuevas en core.post_descubierto
-#   4. por cada URL nueva: Social Vault /{plataforma}/post-info?url=... → post
-#   5. entregar al flujo de menciones (core.mencion_ingerir o equivalente)
+#   4. por cada URL nueva: Social Vault /{plataforma}/post-info → post
+#   5. entregar al flujo de menciones
 #
 # Uso:
 #   export DATABASE_URL="postgresql://..."
@@ -38,7 +36,7 @@ def log(m): print(m, flush=True)
 def conectar(): return psycopg2.connect(DB_URL)
 
 def sv_get(path, params):
-    """Llamada GET a Social Vault con la API key."""
+    """GET a Social Vault con la API key."""
     url = SV_BASE + path + "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers={"x-api-key": SV_KEY, "User-Agent": "GAM-Inteligencia/1.0"})
     with urllib.request.urlopen(req, timeout=45) as r:
@@ -65,7 +63,21 @@ def tipo_de_url(url):
     if re.search(r"/posts/|permalink|story\.php|/videos/|/watch", url, re.I): return "post"
     return "otro"
 
-
+def buscar_google(query, num=50):
+    """Google search vía Social Vault. Param correcto: 'query'. Respuesta: data.results (dict indexado)."""
+    try:
+        data = sv_get("/google/search", {"query": query, "num": num})
+    except Exception as e:
+        log(f"   ! error Google '{query[:50]}': {e}"); return []
+    d = data.get("data") or {}
+    org = d.get("results") or d.get("organic_results") or []
+    if isinstance(org, dict): org = list(org.values())
+    urls = []
+    for r in org:
+        if isinstance(r, dict):
+            u = r.get("url") or r.get("link")
+            if u: urls.append(u)
+    return urls
 
 # ---------- 3. guardar URLs nuevas ----------
 def guardar_urls(conn, campana_id, ambito_id, plataforma, urls, query):
@@ -96,7 +108,7 @@ def traer_post(plataforma, url):
         log(f"   ! error post-info {url[:50]}: {e}"); return None
 
 def extraer_campos_ig(data):
-    """Saca autor, caption, fecha de la respuesta de instagram/post-info."""
+    """Saca autor, caption, id de la respuesta de instagram/post-info."""
     try:
         m = data["data"]["data"]["xdt_shortcode_media"]
     except Exception:
@@ -114,10 +126,7 @@ def extraer_campos_ig(data):
 
 # ---------- 5. entregar al flujo de menciones ----------
 def ingerir_mencion(conn, campana_id, plataforma, url, campos):
-    """Entrega el post descubierto al flujo de menciones existente.
-    Usa nota_mediatica_ingerir NO (eso es medios); aquí es redes → mencion.
-    Se inserta como post de redes; el clasificador de menciones hace el resto."""
-    # Nota: se adapta al esquema real de mencion_candidato en el VPS.
+    """Inserta el post descubierto como mención de redes (post). El clasificador hace el resto."""
     with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
         cur.execute(f"""
             INSERT INTO {SCHEMA}.mencion_candidato
@@ -152,7 +161,6 @@ def main():
     queries = cargar_queries(conn, args.ambito)
     log(f"── Descubrimiento Meta · ámbito {args.ambito} · campaña {campana} · {len(queries)} queries ──")
 
-    # FASE 1-3: Google → URLs → guardar
     total_nuevas = 0
     for q in queries:
         urls = buscar_google(q["query"], args.num_google)
@@ -165,7 +173,6 @@ def main():
     if args.dry_run:
         log("(dry-run) no se traen posts."); conn.close(); return
 
-    # FASE 4-5: procesar URLs nuevas (post-info → mención)
     with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
         cur.execute(f"""
             SELECT id, plataforma, url FROM {SCHEMA}.post_descubierto
