@@ -65,19 +65,7 @@ def tipo_de_url(url):
     if re.search(r"/posts/|permalink|story\.php|/videos/|/watch", url, re.I): return "post"
     return "otro"
 
-def buscar_google(query, num=50):
-    try:
-        data = sv_get("/google/search", {"q": query, "num": num})
-    except Exception as e:
-        log(f"   ! error Google '{query[:50]}': {e}"); return []
-    # organic_results puede venir como lista o dict indexado
-    org = (data.get("data") or {}).get("organic_results") or []
-    if isinstance(org, dict): org = list(org.values())
-    urls = []
-    for r in org:
-        u = r.get("url") or r.get("link")
-        if u: urls.append(u)
-    return urls
+
 
 # ---------- 3. guardar URLs nuevas ----------
 def guardar_urls(conn, campana_id, ambito_id, plataforma, urls, query):
