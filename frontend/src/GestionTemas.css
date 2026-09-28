@@ -56,3 +56,32 @@
 .ga-tipos { display: flex; gap: 5px; flex-wrap: wrap; }
 .ga-tipo-b { height: 28px; padding: 0 11px; border: 1px solid #d9d3ca; border-radius: 7px; background: #fff; cursor: pointer; font-family: inherit; font-size: 12px; color: #453e3a; }
 .ga-tipo-b:hover { border-color: var(--ident-primario, #56132C); }
+
+/* ===== Botón "ver menciones" + modal ===== */
+.gt-ver-menc { background: none; border: none; cursor: pointer; color: var(--ident-primario, #56132C);
+  font-size: 12px; font-weight: 600; padding: 0; margin-left: 10px; text-decoration: underline; }
+.gt-ver-menc:hover { opacity: .75; }
+
+.gt-modal-fondo { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1000;
+  display: flex; align-items: center; justify-content: center; padding: 20px; }
+.gt-modal { background: #fff; border-radius: 14px; width: 100%; max-width: 720px; max-height: 85vh;
+  display: flex; flex-direction: column; box-shadow: 0 8px 40px rgba(0,0,0,.2); }
+.gt-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+  padding: 18px 20px; border-bottom: 1px solid #ece7df; }
+.gt-modal-titulo { font-size: 16px; font-weight: 800; color: var(--ident-primario, #56132C); }
+.gt-modal-sub { font-size: 12.5px; color: #8a7f76; margin-top: 3px; }
+.gt-modal-x { border: none; background: none; font-size: 20px; cursor: pointer; color: #8a7f76; line-height: 1; }
+.gt-modal-lista { overflow-y: auto; padding: 12px 20px; display: flex; flex-direction: column; gap: 12px; }
+.gt-menc { border-bottom: 1px solid #f0ebe3; padding-bottom: 12px; }
+.gt-menc-cab { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 11.5px; }
+.gt-menc-autor { font-weight: 700; color: #453e3a; }
+.gt-menc-plat { color: #8a7f76; }
+.gt-menc-tipo { background: #f0eef2; color: #6b6258; padding: 1px 7px; border-radius: 8px; }
+.gt-menc-sent { font-size: 10px; }
+.gt-menc-link { color: var(--ident-primario, #56132C); text-decoration: none; margin-left: auto; }
+.gt-menc-texto { font-size: 13px; line-height: 1.45; color: #1a1614; white-space: pre-wrap; }
+.gt-modal-pag { display: flex; justify-content: center; align-items: center; gap: 14px;
+  padding: 14px 20px; border-top: 1px solid #ece7df; font-size: 12.5px; color: #6b6258; }
+.gt-modal-pag button { height: 30px; padding: 0 14px; border: 1px solid #d9d3ca; border-radius: 7px;
+  background: #fff; cursor: pointer; font-family: inherit; font-size: 12.5px; }
+.gt-modal-pag button:disabled { opacity: .4; cursor: default; }

@@ -53,14 +53,7 @@ export function LineasMenciones({ serie = [], candidatos = [], picos = [] }) {
             tick={{ fontSize: 11, fill: "var(--dg5-ink-mute, #8a8178)" }} minTickGap={28} />
           <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={30}
             tick={{ fontSize: 11, fill: "var(--dg5-ink-mute, #8a8178)" }} />
-          <Tooltip
-            labelFormatter={fechaCorta}
-            formatter={(v, name) => {
-              const c = candidatos.find((x) => "c" + x.id === name);
-              return [v, c ? c.nombre : name];
-            }}
-            contentStyle={{ fontSize: 12, borderRadius: 8, border: "0.5px solid var(--dg5-border, #e5dfd8)" }}
-          />
+          <Tooltip content={<TooltipPicos candidatos={candidatos} picos={picos} />} />
           {candidatos.map((c) => (
             <Line key={c.id} dataKey={"c" + c.id} name={"c" + c.id}
               stroke={c.color || "#8a8178"}
@@ -68,19 +61,11 @@ export function LineasMenciones({ serie = [], candidatos = [], picos = [] }) {
               dot={false} activeDot={{ r: 4 }} connectNulls
             />
           ))}
-          {/* picos: punto resaltado + etiqueta del evento si existe */}
-          {picos.map((p, k) => {
-            const c = candidatos.find((x) => x.id === p.candidato_id);
-            return (
-              <ReferenceDot key={k} x={p.fecha} y={Number(p.menciones)} r={5}
-                fill={c?.color || "#d03b3b"} stroke="#fff" strokeWidth={1.5}
-                label={p.etiqueta ? {
-                  value: p.etiqueta, position: "top",
-                  fontSize: 11, fontWeight: 600, fill: c?.color || "#1a1614",
-                } : undefined}
-              />
-            );
-          })}
+          {/* picos: marcador limpio (punto rojo). El detalle se ve en el tooltip. */}
+          {picos.map((p, k) => (
+            <ReferenceDot key={k} x={p.fecha} y={Number(p.menciones)} r={6}
+              fill="#d03b3b" stroke="#fff" strokeWidth={2} ifOverflow="extendDomain" />
+          ))}
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -432,6 +417,36 @@ export function BarraApiladaRetorno({ retorno = {} }) {
         <span className="dg5-retorno-it"><span className="dg5-retorno-pt org" /> Orgánico · {Number(retorno.organico||0).toLocaleString("es-MX")} interacciones</span>
         <span className="dg5-retorno-it"><span className="dg5-retorno-pt pag" /> Pagado · {Number(retorno.pagado||0).toLocaleString("es-MX")} interacciones</span>
       </div>
+    </div>
+  );
+}
+
+/* Tooltip personalizado: muestra el volumen y, si el día es un PICO, su detalle. */
+function TooltipPicos({ active, payload, label, candidatos = [], picos = [] }) {
+  if (!active || !payload || !payload.length) return null;
+  const fecha = label;
+  const pico = picos.find((p) => p.fecha === fecha);
+  const meses = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+  const fechaFmt = (() => {
+    const s = String(fecha).slice(0, 10); const [y, m, d] = s.split("-").map(Number);
+    return `${d} ${meses[(m || 1) - 1]} ${y}`;
+  })();
+  const colorSent = (t) => t === "positivo" ? "#2d7a3e" : t === "negativo" ? "#b1252b" : "#7a7a7a";
+  const etiSent = (t) => t === "positivo" ? "Positivo" : t === "negativo" ? "Negativo" : t === "neutral" ? "Neutro" : "";
+  return (
+    <div style={{ background: "#fff", border: "1px solid #e5dfd8", borderRadius: 8, padding: "8px 12px", fontSize: 12, boxShadow: "0 2px 10px rgba(0,0,0,.08)", maxWidth: 240 }}>
+      <div style={{ fontWeight: 600, marginBottom: 4 }}>{fechaFmt}</div>
+      {payload.map((row, i) => {
+        const cand = candidatos.find((x) => "c" + x.id === row.dataKey);
+        return <div key={i} style={{ color: row.color }}>{cand ? cand.nombre : row.name}: <b>{row.value}</b> menciones</div>;
+      })}
+      {pico && (
+        <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid #efeae2" }}>
+          <div style={{ color: "#d03b3b", fontWeight: 700, fontSize: 11 }}>● PICO detectado</div>
+          <div style={{ marginTop: 2 }}>Tema: <b>{pico.tema_detonante || pico.etiqueta}</b></div>
+          {pico.sentimiento && <div>Sentimiento: <span style={{ color: colorSent(pico.sentimiento), fontWeight: 600 }}>{etiSent(pico.sentimiento)}</span></div>}
+        </div>
+      )}
     </div>
   );
 }

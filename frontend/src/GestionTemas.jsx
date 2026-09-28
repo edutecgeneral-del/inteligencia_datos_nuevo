@@ -17,6 +17,7 @@ function PanelTemas({ ambito }) {
   const [data, setData] = useState(null);
   const [estado, setEstado] = useState("cargando");
   const [fusionando, setFusionando] = useState(null); // id del tema origen a fusionar
+  const [verMenciones, setVerMenciones] = useState(null); // {id, nombre} del tema a inspeccionar
   const [editando, setEditando] = useState(null);      // id del tema en edición de nombre
   const [nombreEdit, setNombreEdit] = useState("");
   const [msg, setMsg] = useState("");
@@ -85,7 +86,7 @@ function PanelTemas({ ambito }) {
                 ) : (
                   <>
                     <span className="gt-tema-nombre">{t.nombre_curado || t.nombre_auto}</span>
-                    <span className="gt-tema-n">{t.n_menciones} menciones</span>
+                    <button className="gt-tema-n gt-ver-menc" onClick={() => setVerMenciones({ id: t.id, nombre: t.nombre_curado || t.nombre_auto })}>{t.n_menciones} menciones →</button>
                     {t.estado === "aprobado" && <span className="gt-badge-ok">✓ aprobado</span>}
                   </>
                 )}
@@ -123,6 +124,61 @@ function PanelTemas({ ambito }) {
             )}
           </div>
         ))}
+      </div>
+
+      {/* Modal: todas las menciones del tema (para leer la conversación y decidir el nombre) */}
+      {verMenciones && (
+        <ModalMenciones ambito={ambito} tema={verMenciones} onCerrar={() => setVerMenciones(null)} />
+      )}
+    </div>
+  );
+}
+
+// Modal que lista TODAS las menciones de un tema, paginadas, con texto completo.
+function ModalMenciones({ ambito, tema, onCerrar }) {
+  const [data, setData] = useState(null);
+  const [offset, setOffset] = useState(0);
+  const LIMITE = 30;
+  useEffect(() => {
+    const p = new URLSearchParams({ ambito, tema_id: tema.id, limite: LIMITE, offset });
+    fetch(`${API}/tema-menciones?${p}`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null)).then(setData).catch(() => setData(null));
+  }, [ambito, tema.id, offset]);
+  const menciones = data?.menciones || [];
+  const total = data?.total || 0;
+  const colorSent = (s) => s === "positivo" ? "#2d7a3e" : s === "negativo" ? "#b1252b" : "#7a7a7a";
+  return (
+    <div className="gt-modal-fondo" onClick={onCerrar}>
+      <div className="gt-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="gt-modal-head">
+          <div>
+            <div className="gt-modal-titulo">{tema.nombre}</div>
+            <div className="gt-modal-sub">{total} menciones · lee la conversación para decidir el nombre</div>
+          </div>
+          <button className="gt-modal-x" onClick={onCerrar}>✕</button>
+        </div>
+        <div className="gt-modal-lista">
+          {!data && <div className="gt-loader">Cargando menciones…</div>}
+          {menciones.map((m, i) => (
+            <div className="gt-menc" key={i}>
+              <div className="gt-menc-cab">
+                <span className="gt-menc-autor">{m.autor || "—"}</span>
+                <span className="gt-menc-plat">{m.plataforma}</span>
+                {m.tipo === "comentario" && <span className="gt-menc-tipo">comentario</span>}
+                <span className="gt-menc-sent" style={{ color: colorSent(m.sentimiento) }}>●</span>
+                {m.url && <a href={m.url} target="_blank" rel="noopener noreferrer" className="gt-menc-link">ver ↗</a>}
+              </div>
+              <div className="gt-menc-texto">{m.texto}</div>
+            </div>
+          ))}
+        </div>
+        {total > LIMITE && (
+          <div className="gt-modal-pag">
+            <button disabled={offset === 0} onClick={() => setOffset((o) => Math.max(0, o - LIMITE))}>← Anterior</button>
+            <span>{offset + 1}–{Math.min(offset + LIMITE, total)} de {total}</span>
+            <button disabled={offset + LIMITE >= total} onClick={() => setOffset((o) => o + LIMITE)}>Siguiente →</button>
+          </div>
+        )}
       </div>
     </div>
   );

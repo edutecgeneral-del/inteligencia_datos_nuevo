@@ -382,4 +382,22 @@ router.get("/digital/tema-actor", requiereAuth, async (req, res) => {
   }
 });
 
+// Ver todas las menciones de un tema (para curar: leer la conversación completa)
+router.get("/digital/tema-menciones", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { tema_id, limite, offset } = req.query;
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  if (!tema_id) return res.status(400).json({ ok: false, error: "Falta tema_id" });
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.tema_menciones($1,$2,$3,$4) AS d`,
+      [ambitoId, pi(tema_id), pi(limite) || 30, pi(offset) || 0]
+    );
+    res.json(r.rows[0].d || { total: 0, menciones: [] });
+  } catch (err) {
+    console.error("\u2717 /api/digital/tema-menciones:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 export default router;
