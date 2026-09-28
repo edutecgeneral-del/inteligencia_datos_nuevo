@@ -80,6 +80,7 @@ def correr(forzar=None):
 
     # ── META (Facebook/Instagram) — ciclo aparte, con su propia frecuencia ──
     correr_meta(forzar)
+    correr_temas(forzar)
 
 
 def meta_pendientes(forzar=None):
@@ -116,6 +117,31 @@ def correr_meta(forzar=None):
             conn = clasificador.conectar(); cur = conn.cursor()
             cur.execute(f"SELECT {SCHEMA}.ingesta_meta_marcar(%s, %s, %s)", (campana, False, str(e)[:300]))
             conn.commit(); cur.close(); conn.close()
+
+
+def correr_temas(forzar=None):
+    """Topic modeling (BERTopic) — cadencia diaria decidida por la base.
+    Se corre como SUBPROCESO con --cron para no cargar el orquestador con ML pesado
+    (BERTopic/Model2Vec) en cada ciclo de 5 min."""
+    import subprocess, os
+    # ¿alguna campaña pendiente de temas? (consulta ligera antes de lanzar el subproceso)
+    conn = clasificador.conectar(); cur = conn.cursor()
+    if forzar:
+        cur.execute(f"SELECT campana_id FROM {SCHEMA}.ingesta_config WHERE campana_id=%s AND temas_activo", (forzar,))
+    else:
+        cur.execute(f"SELECT campana_id FROM {SCHEMA}.ingesta_temas_pendientes()")
+    pendientes = cur.fetchall(); cur.close(); conn.close()
+    if not pendientes:
+        return
+    print(f"── Topic modeling · {len(pendientes)} campaña(s) pendiente(s) ──")
+    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "clasificador_temas.py")
+    py = os.path.join(os.path.dirname(os.path.abspath(__file__)), "venv", "bin", "python")
+    if not os.path.exists(py): py = "python3"
+    try:
+        # --cron corre todas las pendientes y marca cada corrida
+        subprocess.run([py, ruta, "--cron"], check=False, timeout=1800)
+    except Exception as e:
+        print(f"   [✗] Error topic modeling: {e}")
 
 
 if __name__ == "__main__":

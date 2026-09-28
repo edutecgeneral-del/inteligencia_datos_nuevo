@@ -109,14 +109,17 @@ def guardar(conn, campana_id, ambito_id, corrida_id, topic_model, topics, filas)
                 continue  # -1 = outliers (sin tema claro)
             terminos = [w for w, _ in topic_model.get_topic(cid)][:10]
             nombre_auto = ", ".join(terminos[:4])
+            # preservar curacion: si un tema aprobado previo coincide, hereda nombre + estado
+            nombre_curado = heredar_curacion(conn, campana_id, nombre_auto, terminos)
+            estado_ini = 'aprobado' if nombre_curado else 'sugerido'
             cur.execute(f"""
                 INSERT INTO {SCHEMA}.tema_emergente
-                  (campana_id, ambito_id, cluster_id, nombre_auto, terminos, n_menciones, estado, corrida_id)
-                VALUES (%s,%s,%s,%s,%s,%s,'sugerido',%s)
+                  (campana_id, ambito_id, cluster_id, nombre_auto, nombre_curado, terminos, n_menciones, estado, corrida_id)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
                 ON CONFLICT (campana_id, corrida_id, cluster_id) DO UPDATE
                   SET nombre_auto=EXCLUDED.nombre_auto, terminos=EXCLUDED.terminos, n_menciones=EXCLUDED.n_menciones
                 RETURNING id
-            """, (campana_id, ambito_id, cid, nombre_auto, terminos, int(row["Count"]), corrida_id))
+            """, (campana_id, ambito_id, cid, nombre_auto, nombre_curado, terminos, int(row["Count"]), estado_ini, corrida_id))
             mapa[cid] = cur.fetchone()[0]
         conn.commit()
 
@@ -131,24 +134,31 @@ def guardar(conn, campana_id, ambito_id, corrida_id, topic_model, topics, filas)
         conn.commit()
     return len(mapa), n_asig
 
-def main():
-    ap = argparse.ArgumentParser(description="Extracción automática de temas (BERTopic + Model2Vec)")
-    ap.add_argument("--campana", type=int, required=True)
-    ap.add_argument("--ambito", type=int, default=None)
-    ap.add_argument("--desde", type=str, default=None)
-    ap.add_argument("--hasta", type=str, default=None)
-    ap.add_argument("--min-cluster", type=int, default=10, help="tamaño mínimo de cluster (temas más grandes = número mayor)")
-    args = ap.parse_args()
-    if not DB_URL: sys.exit("Define DATABASE_URL")
+def heredar_curacion(conn, campana_id, nombre_auto, terminos):
+    """Si un tema aprobado previo comparte terminos con este, hereda su nombre curado.
+    Preserva el trabajo humano entre corridas del cron."""
+    with conn.cursor() as cur:
+        cur.execute(f"""
+            SELECT nombre_curado, terminos FROM {SCHEMA}.tema_emergente
+            WHERE campana_id=%s AND estado='aprobado' AND nombre_curado IS NOT NULL
+        """, (campana_id,))
+        for nombre_curado, terms_prev in cur.fetchall():
+            if not terms_prev: continue
+            # solapamiento de terminos: si comparten 2+ terminos top, es el mismo tema
+            comunes = set((terminos or [])[:5]) & set((terms_prev or [])[:5])
+            if len(comunes) >= 2:
+                return nombre_curado
+    return None
 
+
+def correr_campana(campana_id, ambito_id, desde, hasta, min_cluster):
+    """Corre el topic modeling para UNA campaña (usado en modo manual y en cron)."""
     conn = conectar()
-    filas = traer_menciones(conn, args.campana, args.desde, args.hasta)
-    log(f"── Topic modeling · campaña {args.campana} · {len(filas)} menciones ──")
-    if len(filas) < args.min_cluster * 2:
-        log(f"   Muy pocas menciones ({len(filas)}) para descubrir temas. Aborta."); return
+    filas = traer_menciones(conn, campana_id, desde, hasta)
+    log(f"── Topic modeling · campaña {campana_id} · {len(filas)} menciones ──")
+    if len(filas) < min_cluster * 2:
+        log(f"   Muy pocas menciones ({len(filas)}) para descubrir temas. Aborta."); conn.close(); return
 
-    # Limpiar y filtrar: solo menciones con contenido real (>=3 palabras tras limpiar).
-    # Las que quedan vacias (eran puro @handle/URL) se excluyen (formarian un "tema vacio").
     filas_utiles = []
     textos = []
     for f in filas:
@@ -161,14 +171,52 @@ def main():
     corrida_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
 
     log("   descubriendo temas con BERTopic…")
-    topic_model, topics = descubrir_temas(textos, args.min_cluster)
+    topic_model, topics = descubrir_temas(textos, min_cluster)
 
-    n_temas, n_asig = guardar(conn, args.campana, args.ambito, corrida_id, topic_model, topics, filas)
+    n_temas, n_asig = guardar(conn, campana_id, ambito_id, corrida_id, topic_model, topics, filas)
     n_outliers = sum(1 for t in topics if int(t) == -1)
-    log(f"── Temas descubiertos: {n_temas} · menciones asignadas: {n_asig} · sin tema (outliers): {n_outliers} ──")
+    log(f"── Temas descubiertos: {n_temas} · menciones asignadas: {n_asig} · outliers: {n_outliers} ──")
     log(f"   corrida: {corrida_id}")
-    log("   Los temas quedan como 'sugerido'. Cúralos en la pantalla de etiquetado (Fase B).")
     conn.close()
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Extracción automática de temas (BERTopic + Model2Vec)")
+    ap.add_argument("--campana", type=int, default=None)
+    ap.add_argument("--ambito", type=int, default=None)
+    ap.add_argument("--desde", type=str, default=None)
+    ap.add_argument("--hasta", type=str, default=None)
+    ap.add_argument("--min-cluster", type=int, default=10, help="tamaño mínimo de cluster (temas más grandes = número mayor)")
+    ap.add_argument("--cron", action="store_true", help="modo cron: corre las campañas que toca según ingesta_config")
+    args = ap.parse_args()
+    if not DB_URL: sys.exit("Define DATABASE_URL")
+
+    # MODO CRON: la base decide qué campañas tocan (frecuencia diaria)
+    if args.cron:
+        conn0 = conectar()
+        with conn0.cursor() as cur:
+            cur.execute(f"SELECT campana_id, ventana_dias FROM {SCHEMA}.ingesta_temas_pendientes()")
+            pendientes = cur.fetchall()
+        conn0.close()
+        if not pendientes:
+            log("[cron] Ninguna campaña pendiente de topic modeling."); return
+        for camp, ventana in pendientes:
+            log(f"[cron] Topic modeling campaña {camp} (ventana {ventana}d)")
+            try:
+                correr_campana(camp, None, None, None, args.min_cluster)
+                cx = conectar()
+                with cx.cursor() as cur:
+                    cur.execute(f"SELECT {SCHEMA}.ingesta_temas_marcar(%s,%s,%s)", (camp, True, "ok"))
+                cx.commit(); cx.close()
+            except Exception as e:
+                log(f"[cron] error campaña {camp}: {e}")
+                cx = conectar()
+                with cx.cursor() as cur:
+                    cur.execute(f"SELECT {SCHEMA}.ingesta_temas_marcar(%s,%s,%s)", (camp, False, str(e)[:200]))
+                cx.commit(); cx.close()
+        return
+
+    correr_campana(args.campana, args.ambito, args.desde, args.hasta, args.min_cluster)
 
 if __name__ == "__main__":
     main()
