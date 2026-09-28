@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import "./PanelDigital.css";
 import MonitorDigital from "./MonitorDigital";
 import { LineasMenciones, DonaPlataformas, colorPlataforma, BarrasUnicos, BarrasVocerias, etiquetaSubtipo, BarrasTemasCandidato, MatrizCalor, BarrasVisitasPerfil, DonaOrigenes, tipoCuenta, PastelSOV, BarraApiladaRetorno } from "./graficosDigital";
+import GestionTemas from "./GestionTemas";
 
 /*
  * MÓDULO 5 — MONITOREO DIGITAL (sistema de campañas).
@@ -23,6 +24,7 @@ const APARTADOS = [
   { clave: "unicas",     nombre: "Menciones únicas",   vivo: true },
   { clave: "impulsores", nombre: "Visitas e impulsores", vivo: true },
   { clave: "temas",      nombre: "Líneas de comunicación", vivo: true },
+  { clave: "gestion_temas", nombre: "Gestión de temas",  vivo: true },
   { clave: "pauta",      nombre: "Erosión y pauta",    vivo: true },
   { clave: "comparativo", nombre: "Comparativo",       vivo: true },
   { clave: "tracker",    nombre: "Tracker de crisis",  vivo: false },
@@ -66,6 +68,8 @@ export default function PanelDigital({ municipioId = 1, ambitoId, usuario }) {
         <ApartadoUnicas ambito={ambito} />
       ) : activo === "temas" ? (
         <ApartadoTemas ambito={ambito} usuario={usuario} />
+      ) : activo === "gestion_temas" ? (
+        <GestionTemas ambito={ambito} />
       ) : activo === "impulsores" ? (
         <ApartadoImpulsores ambito={ambito} />
       ) : activo === "pauta" ? (

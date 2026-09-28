@@ -1,0 +1,81 @@
+/* ===== PanelFocusGroups — Inteligencia Cualitativa (Diagnóstico 1.3) ===== */
+.fg { font-family: var(--font-body, 'Inter', system-ui, sans-serif); color: var(--gam-ink, #1a1614); margin-top: 20px; }
+.fg-loader, .fg-error { padding: 40px; text-align: center; color: #8a7f76; }
+.fg-vacio { padding: 40px; text-align: center; }
+.fg-vacio-t { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+.fg-vacio-x { color: #8a7f76; font-size: 13px; }
+
+.fg-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+.fg-titulo { font-family: var(--font-display, 'Fraunces', Georgia, serif); font-size: 20px; font-weight: 500; }
+.fg-sub { font-size: 13px; color: #8a7f76; margin-top: 2px; }
+.fg-acciones { display: flex; gap: 10px; align-items: center; }
+.fg-select { height: 34px; padding: 0 10px; border: 1px solid #d9d3ca; border-radius: 8px; font-family: inherit; font-size: 13px; background: #fff; }
+.fg-btn-carga { height: 34px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--ident-primario, #9d1c2e); background: var(--ident-primario, #9d1c2e); color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; font-family: inherit; }
+
+/* Resumen */
+.fg-resumen { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; padding: 14px 16px; background: var(--gam-bg-card-2, #f5f1ea); border-radius: 12px; margin-bottom: 18px; }
+.fg-res-total b { font-family: var(--font-mono, monospace); font-size: 24px; color: var(--ident-primario, #9d1c2e); }
+.fg-res-sent { display: flex; gap: 14px; font-size: 13px; }
+.fg-res-sent .pos b { color: #2d7a3e; } .fg-res-sent .neu b { color: #8a7f76; } .fg-res-sent .neg b { color: #b1252b; }
+.fg-res-temas { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.fg-tema-chip { font-size: 12px; padding: 3px 10px; border-radius: 10px; background: #fff; text-transform: capitalize; }
+
+/* Layout de columnas */
+.fg-cols { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+@media (max-width: 860px) { .fg-cols { grid-template-columns: 1fr; } }
+.fg-seccion { background: #fff; border: 1px solid var(--gam-border-soft, #ebe6df); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.fg-h4 { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+
+/* Frases */
+.fg-frases { display: flex; flex-direction: column; gap: 10px; max-height: 520px; overflow-y: auto; }
+.fg-frase { border-left: 3px solid #ccc; padding: 8px 12px; background: #fbfaf8; border-radius: 0 8px 8px 0; }
+.fg-frase-txt { font-size: 14px; font-style: italic; line-height: 1.4; }
+.fg-frase-meta { display: flex; gap: 10px; margin-top: 6px; font-size: 11px; align-items: center; }
+.fg-frase-tema { background: #efe9df; padding: 1px 8px; border-radius: 8px; text-transform: capitalize; }
+.fg-frase-sent { font-weight: 700; text-transform: capitalize; }
+.fg-frase-part { color: #9a8f84; margin-left: auto; }
+
+/* Colonias */
+.fg-colonias { display: flex; flex-direction: column; gap: 14px; }
+.fg-col-grupo-lbl { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.fg-col-punto { width: 10px; height: 10px; border-radius: 50%; }
+.fg-colonia { display: flex; flex-direction: column; padding: 5px 0 5px 16px; border-bottom: 0.5px solid #f0ebe3; }
+.fg-colonia-nom { font-size: 13px; font-weight: 500; }
+.fg-colonia-nota { font-size: 11px; color: #8a7f76; }
+
+/* Postulante */
+.fg-postulante { display: flex; flex-direction: column; gap: 10px; }
+.fg-post { padding: 8px 0; border-bottom: 0.5px solid #f0ebe3; }
+.fg-post-top { display: flex; justify-content: space-between; margin-bottom: 3px; }
+.fg-post-aspecto { font-size: 12px; font-weight: 700; text-transform: capitalize; }
+.fg-post-recep { font-size: 11px; font-weight: 600; text-transform: capitalize; }
+.fg-post-hallazgo { font-size: 13px; line-height: 1.4; color: #453e3a; }
+
+/* Formulario de carga */
+.fg-form { background: #fff; border: 1px solid var(--gam-border-soft, #ebe6df); border-radius: 12px; padding: 20px; }
+.fg-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.fg-form-grid input, .fg-carga-fila input, .fg-carga-fila select, .fg-form-existente select {
+  height: 36px; padding: 0 10px; border: 1px solid #d9d3ca; border-radius: 8px; font-family: inherit; font-size: 13px;
+}
+.fg-form-ancho { grid-column: 1 / -1; }
+.fg-form-btn { height: 38px; padding: 0 18px; border-radius: 8px; border: none; background: var(--ident-primario, #9d1c2e); color: #fff; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 13px; margin-top: 6px; }
+.fg-form-msg { color: #b1252b; font-size: 12px; margin: 8px 0; }
+.fg-form-existente { margin-top: 16px; padding-top: 14px; border-top: 1px solid #f0ebe3; display: flex; align-items: center; gap: 10px; font-size: 13px; color: #8a7f76; }
+
+/* Carga de contenido */
+.fg-carga-cabecera { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.fg-carga-cont { font-size: 12px; color: #8a7f76; }
+.fg-carga-bloque { margin-bottom: 16px; }
+.fg-carga-lbl { font-size: 12px; font-weight: 700; color: #6b6258; margin-bottom: 6px; }
+.fg-carga-fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fg-carga-ancho { flex: 1; min-width: 180px; }
+.fg-carga-fila button { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--ident-primario, #9d1c2e); background: var(--ident-primario, #9d1c2e); color: #fff; font-size: 18px; cursor: pointer; }
+
+/* Mapa de colonias (Leaflet) */
+.fg-mapa-cont { position: relative; }
+.fg-mapa { height: 280px; border-radius: 10px; overflow: hidden; border: 1px solid var(--gam-border-soft, #ebe6df); }
+.fg-mapa-leyenda { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: #6b6258; }
+.fg-mapa-leyenda span { display: flex; align-items: center; gap: 5px; }
+.fg-mapa-leyenda i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+.fg-tt { font-size: 12px; }
+.leaflet-control-attribution { display: none !important; }

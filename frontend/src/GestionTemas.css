@@ -1,0 +1,58 @@
+/* ===== GestionTemas — Fase B: curación de temas ===== */
+.gt { font-family: var(--ident-fuente, 'Noto Sans', system-ui, sans-serif); color: #1a1614; }
+.gt-loader, .gt-error, .gt-vacio { padding: 40px; text-align: center; color: #8a7f76; }
+.gt-vacio-t { font-size: 17px; font-weight: 700; color: #1a1a1a; margin-bottom: 6px; }
+.gt-vacio-x { font-size: 13px; color: #8a7f76; }
+
+.gt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+.gt-titulo { font-size: 20px; font-weight: 800; color: var(--ident-primario, #56132C); margin: 0; }
+.gt-sub { font-size: 13px; color: #8a7f76; margin: 4px 0 0; }
+.gt-recargar { height: 34px; padding: 0 14px; border: 1px solid #d9d3ca; border-radius: 8px; background: #fff; cursor: pointer; font-family: inherit; font-size: 13px; }
+
+.gt-msg { background: #fbe9ea; color: #b1252b; padding: 8px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; }
+.gt-fusion-aviso { background: #fdf5e3; color: #a9791a; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+.gt-fusion-aviso button { border: none; background: #a9791a; color: #fff; padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+
+.gt-lista { display: flex; flex-direction: column; gap: 12px; }
+.gt-tema { border: 1px solid #e7e1d8; border-radius: 12px; padding: 14px 16px; background: #fff; border-left: 3px solid #c8bfb4; }
+.gt-tema.estado-aprobado { border-left-color: #2d7a3e; background: #fbfdfb; }
+.gt-tema.estado-fusionado { opacity: .5; }
+
+.gt-tema-cab { display: flex; justify-content: space-between; }
+.gt-tema-info { flex: 1; }
+.gt-tema-nombre { font-size: 15px; font-weight: 700; color: #1a1614; }
+.gt-tema-n { font-size: 12px; color: #8a7f76; margin-left: 10px; }
+.gt-badge-ok { font-size: 11px; color: #2d7a3e; background: #e6f4ea; padding: 2px 8px; border-radius: 8px; margin-left: 8px; }
+.gt-terminos { font-size: 12px; color: #9a8f84; margin-top: 4px; font-family: var(--font-mono, monospace); }
+
+.gt-ejemplos { margin: 10px 0; display: flex; flex-direction: column; gap: 4px; }
+.gt-ej { font-size: 12.5px; color: #6b6258; font-style: italic; padding-left: 10px; border-left: 2px solid #ece7df; }
+
+.gt-acciones { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+.gt-acciones button, .gt-mapear { height: 30px; padding: 0 12px; border: 1px solid #d9d3ca; border-radius: 7px; background: #fff; cursor: pointer; font-family: inherit; font-size: 12.5px; color: #453e3a; }
+.gt-acciones button:hover { border-color: var(--ident-primario, #56132C); color: var(--ident-primario, #56132C); }
+.gt-b-descartar:hover { border-color: #b1252b !important; color: #b1252b !important; }
+.gt-b-fusion-dest { background: #fdf5e3 !important; border-color: #a9791a !important; color: #a9791a !important; }
+.gt-mapear { color: #8a7f76; }
+
+.gt-edit { display: flex; gap: 6px; align-items: center; }
+.gt-edit input { height: 32px; padding: 0 10px; border: 1px solid #d9d3ca; border-radius: 7px; font-family: inherit; font-size: 13px; min-width: 220px; }
+.gt-edit button { height: 32px; padding: 0 12px; border: none; border-radius: 7px; background: var(--ident-primario, #56132C); color: #fff; cursor: pointer; font-size: 12.5px; }
+.gt-edit button.gt-b-sec { background: #fff; color: #666; border: 1px solid #d9d3ca; }
+
+/* ===== Pestañas Temas / Actores ===== */
+.gt-pestanas { display: flex; gap: 4px; border-bottom: 1px solid #e7e1d8; margin-bottom: 18px; }
+.gt-pest { padding: 10px 18px; border: none; background: none; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 600; color: #8a7f76; border-bottom: 2px solid transparent; }
+.gt-pest.on { color: var(--ident-primario, #56132C); border-bottom-color: var(--ident-primario, #56132C); }
+
+/* ===== Actores asociados ===== */
+.ga-lista { display: flex; flex-direction: column; gap: 10px; }
+.ga-actor { border: 1px solid #e7e1d8; border-radius: 10px; padding: 12px 14px; background: #fff; }
+.ga-actor-info { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.ga-handle { font-size: 14px; font-weight: 700; color: var(--ident-primario, #56132C); }
+.ga-nombre { font-size: 13px; color: #453e3a; }
+.ga-veces { font-size: 12px; color: #8a7f76; }
+.ga-tipo-badge { font-size: 11px; color: #fff; padding: 2px 9px; border-radius: 10px; margin-left: auto; }
+.ga-tipos { display: flex; gap: 5px; flex-wrap: wrap; }
+.ga-tipo-b { height: 28px; padding: 0 11px; border: 1px solid #d9d3ca; border-radius: 7px; background: #fff; cursor: pointer; font-family: inherit; font-size: 12px; color: #453e3a; }
+.ga-tipo-b:hover { border-color: var(--ident-primario, #56132C); }

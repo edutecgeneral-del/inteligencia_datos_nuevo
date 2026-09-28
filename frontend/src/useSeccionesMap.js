@@ -13,7 +13,13 @@ function pc(n) {
   const el = document.querySelector('.panel-electoral');
   return el ? getComputedStyle(el).getPropertyValue(n).trim() : '';
 }
-function tileURL() { return `https://{s}.basemaps.cartocdn.com/${pc('--map-tiles')}/{z}/{x}/{y}{r}.png`; }
+// Mapa base SIN API key. CARTO empezó a exigir key y devuelve "API key required"
+// sobre los tiles; por eso se usa OpenStreetMap (gratis, sin registro, sin key).
+// El tema día/noche se logra por CSS: en modo noche, el contenedor .pe-noche aplica
+// un filtro de inversión a .leaflet-tile (ver CSS), sin depender de un tile oscuro con key.
+function tileURL() {
+  return 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+}
 
 export function useSeccionesMap({ geo, tema, styleFn, tooltipFn, center = [19.53, -99.10], zoom = 12.4, deps = [] }) {
   const elRef = useRef(null);

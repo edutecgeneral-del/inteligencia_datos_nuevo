@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { LineasMenciones, DonaPlataformas, colorPlataforma } from "./graficosDigital";
+import ReporteDigital from "./ReporteDigital";
 
 /*
  * MonitorDigital — motor fusionado. CONSERVA el diseño del panel de Menciones
@@ -206,6 +207,7 @@ export default function MonitorDigital({ ambito }) {
         <div className="dg5-periodos" role="group">
           <button className={"dg5-periodo" + (vista === "panorama" ? " activo" : "")} onClick={() => setVista("panorama")}>Panorama</button>
           <button className={"dg5-periodo" + (vista === "detalle" ? " activo" : "")} onClick={() => setVista("detalle")}>Detalle</button>
+          <button className={"dg5-periodo" + (vista === "reporte" ? " activo" : "")} onClick={() => setVista("reporte")}>Reporte</button>
           {vista === "panorama" && (
             <button className="dg5-reporte-btn" onClick={generarReporte} disabled={generando} title="Descargar reporte PDF del panorama">
               {generando ? "Generando…" : "📄 Generar reporte"}
@@ -263,6 +265,24 @@ export default function MonitorDigital({ ambito }) {
         )}
       </div>
 
+      {/* ===== VISTA REPORTE ===== usa los MISMOS filtros de arriba; su propia estructura abajo */}
+      {vista === "reporte" && (
+        <ReporteDigital
+          ambito={ambito}
+          candidato={candidato}
+          candidatos={candidatos}
+          desde={desde}
+          hasta={hasta}
+          plataforma={plataforma}
+          origen={origen}
+          tipo={tipo}
+          sentimiento={sentimiento}
+          temaId={temaId}
+        />
+      )}
+
+      {/* Conteos + vistas Panorama/Detalle: solo cuando NO es reporte */}
+      {vista !== "reporte" && (<>
       {/* Panel de conteos (reusa dg5-conteos original) — común a ambas vistas */}
       <div className="dg5-conteos">
         <div className="dg5-conteo dg5-conteo-total">
@@ -434,6 +454,7 @@ export default function MonitorDigital({ ambito }) {
           )}
         </>
       )}
+      </>)}
       </div>
     </div>
   );

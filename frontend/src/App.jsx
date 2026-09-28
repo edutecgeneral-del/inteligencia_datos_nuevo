@@ -25,6 +25,9 @@ import "./identidad.css";
 import PanelDiagnostico from "./PanelDiagnostico";
 import PanelEstrategia from "./PanelEstrategia";
 import PanelDigital from "./PanelDigital"
+import PanelMediatico from "./PanelMediatico.jsx";
+import PanelControlLegal from "./PanelControlLegal.jsx";
+import PanelAgenda from "./PanelAgenda.jsx";
 import PanelGeoportal from "./PanelGeoportal.jsx";
 import PanelTerritorio from "./PanelTerritorio.jsx";
 import PanelCaptura from "./PanelCaptura.jsx";
@@ -45,6 +48,9 @@ const TABLEROS = {
 const PANELES_CAMPANAS = {
   diagnostico: PanelDiagnostico,
   estrategia:  PanelEstrategia,
+  mediatico:   PanelMediatico,
+  control_legal: PanelControlLegal,
+  agenda:      PanelAgenda,
   digital: PanelDigital,
   // territorio: PanelTerritorio,
   territorio: PanelGeoportal,

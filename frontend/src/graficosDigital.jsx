@@ -17,8 +17,12 @@ function fechaCorta(iso) {
 
 /* Colores de plataforma: tonos neutros consistentes (no marcas registradas) */
 const COLOR_PLATAFORMA = {
-  X: "#1a1a1a", Facebook: "#2a5fc4", Instagram: "#c13584",
-  TikTok: "#4a4a55", YouTube: "#c4302b", Bluesky: "#2787e3",
+  X: "#1DA1F2",          // celeste
+  Facebook: "#1877F2",   // azul
+  Instagram: "#E1306C",  // rosado
+  TikTok: "#25F4EE",     // cyan
+  YouTube: "#FF0000",    // rojo
+  Bluesky: "#2787e3",
 };
 export function colorPlataforma(p) { return COLOR_PLATAFORMA[p] || "#8a8178"; }
 

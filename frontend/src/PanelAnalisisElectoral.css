@@ -203,3 +203,37 @@
   .panel-electoral .grid{grid-template-columns:1fr}
   .panel-electoral .pe-ctx{gap:20px}
 }
+/* ===== Mapa base sin API key (OSM) + tema noche por filtro CSS =====
+   Agregar al final de PanelAnalisisElectoral.css.
+   Antes se usaban tiles oscuros de CARTO (ahora exigen API key). Con OSM en ambos
+   modos, el modo noche se logra invirtiendo/atenuando los tiles vía CSS. */
+
+/* En modo noche (cuando --map-tiles es dark_*), invertir los tiles OSM para que
+   combinen con el tema oscuro del panel. El selector se ata al tema del panel. */
+.panel-electoral[data-tema="noche"] .leaflet-tile,
+.pe-noche .leaflet-tile {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+}
+/* Los polígonos de sección NO deben invertirse (van sobre el tile, en su capa SVG) */
+.panel-electoral[data-tema="noche"] .leaflet-overlay-pane,
+.pe-noche .leaflet-overlay-pane { filter: none; }
+
+/* Ocultar cualquier control de atribución residual (por si algún tile lo trae) */
+.leaflet-control-attribution { display: none !important; }
+/* ===== Mapa base sin API key (OSM) + tema noche por filtro CSS =====
+   Agregar al final de PanelAnalisisElectoral.css.
+   Antes se usaban tiles oscuros de CARTO (ahora exigen API key). Con OSM en ambos
+   modos, el modo noche se logra invirtiendo/atenuando los tiles vía CSS. */
+
+/* En modo noche (cuando --map-tiles es dark_*), invertir los tiles OSM para que
+   combinen con el tema oscuro del panel. El selector se ata al tema del panel. */
+.panel-electoral[data-tema="noche"] .leaflet-tile,
+.pe-noche .leaflet-tile {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+}
+/* Los polígonos de sección NO deben invertirse (van sobre el tile, en su capa SVG) */
+.panel-electoral[data-tema="noche"] .leaflet-overlay-pane,
+.pe-noche .leaflet-overlay-pane { filter: none; }
+
+/* Ocultar cualquier control de atribución residual (por si algún tile lo trae) */
+.leaflet-control-attribution { display: none !important; }

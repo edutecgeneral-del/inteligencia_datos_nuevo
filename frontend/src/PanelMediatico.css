@@ -1,0 +1,69 @@
+/* ===== PanelMediatico — Monitoreo Mediático ===== */
+.med { font-family: var(--ident-fuente, 'Noto Sans', system-ui, sans-serif); color: #1a1614; }
+.med-loader, .med-error, .med-vacio { padding: 48px; text-align: center; color: #6b7280; }
+.med-vacio-t { font-size: 18px; font-weight: 600; color: #1a1a1a; margin-bottom: 8px; }
+.med-vacio-x { color: #9aa0a6; font-size: 13px; }
+
+.med-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+.med-titulo { font-size: 22px; font-weight: 800; color: var(--ident-primario, #56132C); }
+.med-sub { font-size: 13px; color: #646766; margin-top: 2px; }
+.med-export { height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--ident-primario, #56132C); background: #fff; color: var(--ident-primario, #56132C); font-weight: 600; font-size: 13px; cursor: pointer; font-family: inherit; }
+
+.med-filtros { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.med-filtros label { font-size: 13px; color: #555; display: flex; align-items: center; gap: 6px; }
+.med-filtros input[type=date], .med-filtros select { height: 34px; padding: 0 10px; border: 1px solid #d9dde2; border-radius: 8px; font-family: inherit; font-size: 13px; background: #fff; }
+.med-atajos { display: flex; gap: 4px; }
+.med-atajos button { height: 32px; padding: 0 12px; border: 1px solid #d9dde2; border-radius: 7px; background: #fff; font-size: 12.5px; cursor: pointer; font-family: inherit; color: #444; }
+.med-atajos button:hover { border-color: var(--ident-primario, #56132C); color: var(--ident-primario, #56132C); }
+
+.med-conteos { display: flex; gap: 14px; flex-wrap: wrap; padding: 14px 16px; background: #faf9fb; border: 1px solid #ececf0; border-radius: 12px; margin-bottom: 16px; align-items: center; }
+.med-c-total, .med-c-neto { padding-right: 18px; border-right: 1px solid #e3e0e8; }
+.med-c-num { font-size: 30px; font-weight: 800; line-height: 1; color: var(--ident-primario, #56132C); }
+.med-c-neto.pos .med-c-num { color: #2e9e5b; } .med-c-neto.neg .med-c-num { color: #d1434a; } .med-c-neto.neu .med-c-num { color: #9aa0a6; }
+.med-c-lbl { font-size: 12px; color: #6b7280; margin-top: 3px; }
+.med-c-grupo { padding-right: 16px; border-right: 1px solid #e3e0e8; font-size: 13px; }
+.med-c-grupo b { font-weight: 700; }
+.med-c-sent { display: flex; gap: 16px; font-size: 13px; }
+.med-c-sent .pos b { color: #2e9e5b; } .med-c-sent .neu b { color: #9aa0a6; } .med-c-sent .neg b { color: #d1434a; }
+
+.med-seccion { background: #fff; border: 1px solid #e5dfd8; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.med-seccion-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.med-seccion-head h4 { font-size: 15px; font-weight: 700; }
+.med-nota { font-size: 12px; color: #9aa0a6; }
+.med-svg { width: 100%; height: auto; }
+.med-svg-lbl { font-size: 10px; fill: #9aa0a6; }
+
+.med-fila2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.med-fila2 .med-seccion { margin-bottom: 0; }
+@media (max-width: 760px) { .med-fila2 { grid-template-columns: 1fr; } }
+
+/* Temas */
+.med-temas { display: flex; flex-direction: column; gap: 10px; }
+.med-tema { display: grid; grid-template-columns: 120px 1fr 36px; align-items: center; gap: 10px; font-size: 13px; }
+.med-tema-nom { color: #453e3a; }
+.med-tema-barra { height: 10px; background: #eef0f3; border-radius: 5px; overflow: hidden; }
+.med-tema-barra div { height: 100%; background: var(--ident-acento, #9B7427); }
+.med-tema-n { text-align: right; font-variant-numeric: tabular-nums; color: #1a1614; font-weight: 600; }
+
+/* Comparativo Medios vs Redes */
+.med-mr { display: flex; flex-direction: column; gap: 10px; }
+.med-mr-ley { display: flex; gap: 16px; font-size: 12px; color: #6b7280; margin-bottom: 4px; }
+.med-mr-ley i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 5px; }
+.med-mr-ley .mr-med { background: var(--ident-primario, #56132C); } .med-mr-ley .mr-red { background: var(--ident-acento, #9B7427); }
+.med-mr-fila { font-size: 12.5px; }
+.med-mr-tema { display: block; margin-bottom: 3px; color: #453e3a; }
+.med-mr-barras { display: flex; flex-direction: column; gap: 3px; }
+.med-mr-b { display: flex; align-items: center; gap: 6px; }
+.med-mr-b div { height: 9px; border-radius: 4px; min-width: 2px; }
+.med-mr-b.med div { background: var(--ident-primario, #56132C); } .med-mr-b.red div { background: var(--ident-acento, #9B7427); }
+.med-mr-b span { font-size: 11px; color: #888; font-variant-numeric: tabular-nums; }
+
+/* Tabla de notas top */
+.med-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.med-tabla th { text-align: left; font-size: 12px; font-weight: 600; color: #6b7280; padding: 8px 10px; border-bottom: 1px solid #e5dfd8; }
+.med-tabla td { padding: 10px; border-bottom: 0.5px solid #eee; vertical-align: top; }
+.med-tabla td a { color: var(--ident-primario, #56132C); text-decoration: none; }
+.med-tabla td a:hover { text-decoration: underline; }
+.med-td-medio { font-weight: 600; white-space: nowrap; }
+.med-td-score { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.med-tono { font-size: 11px; color: #fff; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }

@@ -3,6 +3,7 @@ import "./PanelDiagnostico.css";
 import PanelAnalisisElectoral from "./PanelAnalisisElectoral";
 import PanelEncuestas from "./PanelEncuestas";
 import PanelRedes from "./PanelRedes";
+import PanelFocusGroups from "./PanelFocusGroups";
 
 /*
  * PanelDiagnostico — primer módulo del Tablero Electoral (sistema de campañas).
@@ -83,34 +84,17 @@ export default function PanelDiagnostico({ municipioId = 1, ambitoId }) {
 }
 
 function Componente({ comp, ambitoId }) {
-  // El componente 2.1 (Análisis Electoral) con datos: se monta el panel completo,
-  // que trae su propia identidad visual (5 sub-tabs, mapas, tema día/noche).
   if (comp.clave === "analisis_electoral" && comp.disponible) {
-    return (
-      <div className="dg-comp dg-comp-electoral">
-        <PanelAnalisisElectoral ambitoId={ambitoId} />
-      </div>
-    );
+    return <div className="dg-comp dg-comp-electoral"><PanelAnalisisElectoral ambitoId={ambitoId} /></div>;
   }
-
-  // El componente 2.2 (Encuestas) con datos: monta el panel completo de encuestas
-  // (intención, tracking con banda, aprobación, problemas).
   if (comp.clave === "encuestas" && comp.disponible) {
-    return (
-      <div className="dg-comp dg-comp-encuestas">
-        <PanelEncuestas ambitoId={ambitoId} />
-      </div>
-    );
+    return <div className="dg-comp dg-comp-encuestas"><PanelEncuestas ambitoId={ambitoId} /></div>;
   }
-
-  // El componente 2.4 (Redes / "Radiografía Digital") con datos: monta el panel
-  // completo de redes (pulso del candidato, semáforo de tono, temas, cuentas).
   if (comp.clave === "redes" && comp.disponible) {
-    return (
-      <div className="dg-comp dg-comp-redes">
-        <PanelRedes ambitoId={ambitoId} />
-      </div>
-    );
+    return <div className="dg-comp dg-comp-redes"><PanelRedes ambitoId={ambitoId} /></div>;
+  }
+  if (comp.clave === "focus_groups" && comp.disponible) {
+    return <div className="dg-comp dg-comp-focus"><PanelFocusGroups ambitoId={ambitoId} /></div>;
   }
 
   return (
@@ -120,9 +104,7 @@ function Componente({ comp, ambitoId }) {
           <h2 className="dg-comp-nombre">{comp.nombre}</h2>
           <p className="dg-comp-desc">{comp.descripcion}</p>
         </div>
-        <span className={"dg-estado " + estadoClase(comp)}>
-          {estadoTexto(comp)}
-        </span>
+        <span className={"dg-estado " + estadoClase(comp)}>{estadoTexto(comp)}</span>
       </div>
 
       {comp.disponible
@@ -146,7 +128,7 @@ function estadoTexto(comp) {
   return "Pendiente de datos";
 }
 
-/* Componente con datos reales (redes / medios): métricas de percepción */
+/* Componente con datos reales (redes / medios): métricas de percepción + temas */
 function ComponenteConDatos({ comp }) {
   const m = comp.metricas || {};
   const total = (m.positivas || 0) + (m.negativas || 0) + (m.neutrales || 0);
@@ -176,12 +158,28 @@ function ComponenteConDatos({ comp }) {
           </div>
         </div>
       )}
+
+      {Array.isArray(m.temas) && m.temas.length > 0 && (
+        <div className="dg-temas">
+          <div className="dg-sent-label">Temas más cubiertos</div>
+          <div className="dg-temas-lista">
+            {m.temas.map((t, i) => {
+              const max = Math.max(...m.temas.map((x) => x.total), 1);
+              return (
+                <div className="dg-tema-fila" key={i}>
+                  <span className="dg-tema-nom">{t.tema}</span>
+                  <div className="dg-tema-barra"><div style={{ width: (100 * t.total / max) + "%" }} /></div>
+                  <span className="dg-tema-n">{t.total}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-/* Componente sin datos para el ámbito actual (p. ej. redes/medios en un distrito
-   que todavía no tiene monitoreo propio). Neutro, sin inventar números. */
 function ComponenteSinDatosAmbito({ comp }) {
   return (
     <div className="dg-vacio">

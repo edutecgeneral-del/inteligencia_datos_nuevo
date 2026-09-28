@@ -62,3 +62,12 @@
   .dg-kpis { grid-template-columns: repeat(2, 1fr); }
   .dg-pend-metricas { flex-direction: column; gap: 16px; }
 }
+
+/* Temas más cubiertos (diagnóstico de medios / redes) */
+.dg-temas { margin-top: 26px; }
+.dg-temas-lista { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.dg-tema-fila { display: grid; grid-template-columns: 130px 1fr 40px; align-items: center; gap: 10px; font-size: 13px; }
+.dg-tema-nom { color: var(--gam-ink-soft, #453e3a); text-transform: capitalize; }
+.dg-tema-barra { height: 10px; background: var(--gam-bg-card-2, #f5f1ea); border-radius: 5px; overflow: hidden; }
+.dg-tema-barra div { height: 100%; background: var(--ident-acento, var(--fuerza-dorado, #c8a55b)); border-radius: 5px; }
+.dg-tema-n { text-align: right; font-family: var(--font-mono, monospace); font-weight: 700; color: var(--gam-ink, #1a1614); }

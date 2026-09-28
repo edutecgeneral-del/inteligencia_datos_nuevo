@@ -37,6 +37,10 @@ import altaCsvRouter from "./routes/alta-csv.js";
 import directorioRouter from "./routes/directorio.js";
 import capturaActividadesRouter from "./routes/captura-actividades.js";
 import { sesionOpcional } from "./middleware/auth.js";
+import mediaticoRouter from "./routes/mediatico.js";
+import legalRouter from "./routes/legal.js";
+import agendaRouter from "./routes/agenda.js";
+import focusRouter from "./routes/diagnostico_focus.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -74,9 +78,12 @@ app.use("/api", altaCsvRouter);
 app.use("/api", directorioRouter);
 app.use("/api", capturaActividadesRouter);
 app.use("/api", sesionOpcional, identidadRouter);
-
-
+app.use("/api", mediaticoRouter);
 app.use("/api", capturaRouter);
+app.use("/api", legalRouter);
+app.use("/api", agendaRouter);
+app.use("/api", focusRouter);
+
 if (UPLOAD_URL_BASE.startsWith("/")) {
   app.use(UPLOAD_URL_BASE, express.static(UPLOAD_DIR));
 }

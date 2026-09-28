@@ -228,4 +228,158 @@ router.get("/digital/feed", requiereAuth, async (req, res) => {
   }
 });
 
+// ===== VISTA REPORTE — Sección 1: Resumen ejecutivo (cuadro comparativo temporal) =====
+// Filas: menciones, alcance, impresiones, sentimiento pos/neg/neu.
+// Columnas: periodos según granularidad (hora|dia|semana|mes|anio), con tope por granularidad.
+router.get("/digital/reporte/resumen-temporal", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { candidato_id, desde, hasta, granularidad, plataforma, origen, tipo, sentimiento, tema_id } = req.query;
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.reporte_resumen_temporal($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS d`,
+      [ambitoId, pi(candidato_id), desde || null, hasta || null, granularidad || "dia",
+       plataforma || null, origen || null, tipo || null, sentimiento || null, pi(tema_id)]
+    );
+    res.json(r.rows[0].d || { columnas: [] });
+  } catch (err) {
+    console.error("✗ /api/digital/reporte/resumen-temporal:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Vista Reporte — Sección 1: Resumen ejecutivo (cifras principales + desglose)
+router.get("/digital/reporte/cifras", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { candidato_id, desde, hasta, plataforma, origen, tipo, sentimiento, tema_id } = req.query;
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.reporte_resumen_cifras($1,$2,$3,$4,$5,$6,$7,$8,$9) AS d`,
+      [ambitoId, pi(candidato_id), desde || null, hasta || null,
+       plataforma || null, origen || null, tipo || null, sentimiento || null, pi(tema_id)]
+    );
+    res.json(r.rows[0].d || {});
+  } catch (err) {
+    console.error("✗ /api/digital/reporte/cifras:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Vista Reporte — Distribución por plataforma (con cambio vs periodo anterior)
+router.get("/digital/reporte/plataformas", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { candidato_id, desde, hasta, plataforma, origen, tipo, sentimiento, tema_id } = req.query;
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.reporte_plataformas($1,$2,$3,$4,$5,$6,$7,$8,$9) AS d`,
+      [ambitoId, pi(candidato_id), desde || null, hasta || null,
+       plataforma || null, origen || null, tipo || null, sentimiento || null, pi(tema_id)]
+    );
+    res.json(r.rows[0].d || {});
+  } catch (err) {
+    console.error("✗ /api/digital/reporte/plataformas:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Vista Reporte — Volumen de menciones + picos con tema detonante
+router.get("/digital/reporte/volumen-picos", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { candidato_id, desde, hasta, plataforma, origen, tipo, sentimiento, tema_id } = req.query;
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.reporte_volumen_picos($1,$2,$3,$4,$5,$6,$7,$8,$9) AS d`,
+      [ambitoId, pi(candidato_id), desde || null, hasta || null,
+       plataforma || null, origen || null, tipo || null, sentimiento || null, pi(tema_id)]
+    );
+    res.json(r.rows[0].d || {});
+  } catch (err) {
+    console.error("✗ /api/digital/reporte/volumen-picos:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Vista Reporte / Gestión de temas — Fase B: curación de temas descubiertos
+router.get("/digital/temas-curar", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  try {
+    const r = await pool.query(`SELECT ${SCHEMA}.temas_para_curar($1) AS d`, [ambitoId]);
+    res.json(r.rows[0].d || { estado: "sin_temas" });
+  } catch (err) {
+    console.error("\u2717 /api/digital/temas-curar:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Acción de curación (renombrar/aprobar/descartar/fusionar/mapear_debate)
+router.post("/digital/temas-curar", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { tema_id, accion, nombre, destino, tema_debate_id } = req.body || {};
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  if (!tema_id || !accion) return res.status(400).json({ ok: false, error: "Falta tema_id o accion" });
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.tema_curar($1,$2,$3,$4,$5,$6) AS d`,
+      [ambitoId, pi(tema_id), accion, nombre || null, pi(destino), pi(tema_debate_id)]
+    );
+    res.json(r.rows[0].d || { ok: false });
+  } catch (err) {
+    console.error("\u2717 /api/digital/temas-curar POST:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Reporte / Fase C — Actores asociados (co-menciones) con clasificación
+router.get("/digital/actores", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { candidato_id, desde, hasta, plataforma, limite } = req.query;
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.reporte_actores_asociados($1,$2,$3,$4,$5,$6) AS d`,
+      [ambitoId, pi(candidato_id), desde || null, hasta || null, plataforma || null,
+       pi(limite) || 15]
+    );
+    res.json(r.rows[0].d || {});
+  } catch (err) {
+    console.error("\u2717 /api/digital/actores:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Curar un actor (etiquetar su tipo)
+router.post("/digital/actores/curar", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { handle, tipo, nombre } = req.body || {};
+  if (!handle || !tipo) return res.status(400).json({ ok: false, error: "Falta handle o tipo" });
+  try {
+    const r = await pool.query(`SELECT ${SCHEMA}.actor_curar($1,$2,$3,$4) AS d`,
+      [ambitoId, handle, tipo, nombre || null]);
+    res.json(r.rows[0].d || { ok: false });
+  } catch (err) {
+    console.error("\u2717 /api/digital/actores/curar:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Reporte / Fase C — Co-ocurrencia tema<->actor (qué actores se asocian a cada tema)
+router.get("/digital/tema-actor", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { candidato_id, desde, hasta, min } = req.query;
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.reporte_tema_actor($1,$2,$3,$4,$5) AS d`,
+      [ambitoId, pi(candidato_id), desde || null, hasta || null, pi(min) || 3]
+    );
+    res.json(r.rows[0].d || {});
+  } catch (err) {
+    console.error("\u2717 /api/digital/tema-actor:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 export default router;

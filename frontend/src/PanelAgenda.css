@@ -1,0 +1,77 @@
+/* ===== PanelAgenda — Módulo 7 ===== */
+.ag { font-family: var(--ident-fuente, 'Noto Sans', system-ui, sans-serif); color: #1a1614; }
+.ag-loader, .ag-error { padding: 48px; text-align: center; color: #6b7280; }
+
+/* Barra superior */
+.ag-barra { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 14px; }
+.ag-titulo { font-size: 22px; font-weight: 800; color: var(--ident-primario, #56132C); }
+.ag-sub { font-size: 13px; color: #646766; margin-top: 2px; }
+.ag-nav { display: flex; align-items: center; gap: 8px; }
+.ag-nav button { height: 32px; padding: 0 12px; border: 1px solid #d9dde2; border-radius: 8px; background: #fff; font-family: inherit; font-size: 12.5px; cursor: pointer; color: #444; }
+.ag-nav button:hover { border-color: var(--ident-primario, #56132C); color: var(--ident-primario, #56132C); }
+.ag-nav .ag-hoy { background: var(--ident-primario, #56132C); color: #fff; border-color: var(--ident-primario, #56132C); }
+.ag-nav-rango { font-size: 13px; font-weight: 600; color: #453e3a; min-width: 130px; text-align: center; }
+.ag-contadores { display: flex; gap: 12px; flex-wrap: wrap; }
+.ag-cont { font-size: 12.5px; color: #6b7280; }
+.ag-cont b { font-weight: 800; color: var(--ident-primario, #56132C); margin-right: 3px; }
+.ag-cont.verde b { color: #2e9e5b; } .ag-cont.amarillo b { color: #e0a52e; } .ag-cont.rojo b { color: #d1434a; }
+
+/* Cuerpo: calendario + ficha */
+.ag-cuerpo { display: grid; grid-template-columns: 1fr 320px; gap: 16px; margin-bottom: 16px; }
+@media (max-width: 900px) { .ag-cuerpo { grid-template-columns: 1fr; } }
+
+/* Calendario semanal */
+.ag-calendario { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; background: #fff; border: 1px solid #e5dfd8; border-radius: 12px; padding: 10px; }
+.ag-col { min-height: 300px; border-radius: 8px; }
+.ag-col.hoy { background: color-mix(in srgb, var(--ident-primario, #56132C) 5%, #fff); }
+.ag-col-head { text-align: center; padding: 6px 0; border-bottom: 1px solid #eee; margin-bottom: 6px; }
+.ag-col-dia { display: block; font-size: 11px; color: #9aa0a6; text-transform: uppercase; }
+.ag-col-fecha { font-size: 16px; font-weight: 700; }
+.ag-col.hoy .ag-col-fecha { color: var(--ident-primario, #56132C); }
+.ag-col-eventos { display: flex; flex-direction: column; gap: 5px; padding: 0 3px; }
+.ag-sin-eventos { text-align: center; color: #d9d9d9; font-size: 14px; padding: 10px 0; }
+.ag-evento { text-align: left; background: #faf9fb; border: 1px solid #ececf0; border-left: 3px solid #888; border-radius: 6px; padding: 6px 7px; cursor: pointer; font-family: inherit; position: relative; }
+.ag-evento:hover { background: #f2f0f5; }
+.ag-evento.sel { background: color-mix(in srgb, var(--ident-primario, #56132C) 10%, #fff); border-color: var(--ident-primario, #56132C); }
+.ag-evento-hora { display: block; font-size: 10px; color: #9aa0a6; font-weight: 600; }
+.ag-evento-titulo { display: block; font-size: 11.5px; font-weight: 600; line-height: 1.25; }
+.ag-evento-ine { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; }
+
+/* Ficha lateral */
+.ag-ficha { background: #fff; border: 1px solid #e5dfd8; border-radius: 12px; padding: 16px; align-self: start; }
+.ag-ficha-vacia { color: #9aa0a6; font-size: 13px; text-align: center; padding: 40px 12px; }
+.ag-ficha-tipo { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; padding: 3px 10px; border-radius: 10px; text-transform: uppercase; }
+.ag-ficha-titulo { font-size: 17px; font-weight: 700; margin: 10px 0 6px; }
+.ag-ficha-cuando { font-size: 12.5px; color: #453e3a; text-transform: capitalize; }
+.ag-ficha-lugar { font-size: 12.5px; color: #6b7280; margin-top: 4px; }
+.ag-ficha-prep { margin: 12px 0; }
+.ag-prep { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 10px; background: #f0eef2; }
+.ag-prep.ejecutado { background: #eaf6ef; color: #2e7d4f; } .ag-prep.listo { background: #fdf5e3; color: #a9791a; }
+.ag-ficha-ine { border: 1.5px solid; border-radius: 10px; padding: 10px 12px; margin: 12px 0; }
+.ag-ine-head { display: flex; align-items: center; gap: 8px; }
+.ag-ine-luz { width: 12px; height: 12px; border-radius: 50%; }
+.ag-ine-txt { font-size: 13px; font-weight: 600; }
+.ag-ine-reloj { font-size: 13px; font-weight: 700; margin-top: 6px; }
+.ag-ine-ev { font-size: 12px; color: var(--ident-primario, #56132C); display: inline-block; margin-top: 6px; }
+.ag-ficha-sub { font-size: 12px; font-weight: 700; color: #6b7280; margin: 14px 0 8px; }
+.ag-equipo { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; }
+.ag-equipo-check.si { color: #2e9e5b; font-weight: 700; } .ag-equipo-check.no { color: #d9b34a; }
+.ag-equipo-area { text-transform: capitalize; flex: 1; }
+.ag-equipo-resp { font-size: 11px; color: #9aa0a6; }
+.ag-tareas-barra { height: 8px; background: #eef0f3; border-radius: 4px; overflow: hidden; }
+.ag-tareas-barra div { height: 100%; background: #2e9e5b; border-radius: 4px; }
+.ag-ficha-gasto { font-size: 12.5px; color: #453e3a; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eee; }
+.ag-gasto-nota { font-size: 11px; color: #9aa0a6; }
+
+/* Barra inferior: alertas */
+.ag-alertas { background: #fff; border: 1px solid #e5dfd8; border-radius: 12px; padding: 14px 16px; }
+.ag-alertas-titulo { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+.ag-alertas-ok { color: #2e7d4f; font-size: 13px; }
+.ag-alertas-lista { display: flex; flex-direction: column; gap: 8px; }
+.ag-alerta { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 8px 12px; border-radius: 8px; }
+.ag-alerta.rojo { background: #fbe9ea; } .ag-alerta.amarillo { background: #fdf5e3; }
+.ag-alerta-punto { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.ag-alerta.rojo .ag-alerta-punto { background: #d1434a; } .ag-alerta.amarillo .ag-alerta-punto { background: #e0a52e; }
+.ag-alerta-evento { font-weight: 600; }
+.ag-alerta-motivo { color: #6b7280; flex: 1; }
+.ag-alerta-fecha { font-size: 11.5px; color: #9aa0a6; text-transform: capitalize; }

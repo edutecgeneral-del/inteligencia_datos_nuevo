@@ -1,0 +1,99 @@
+/* ===== PanelControlLegal — Módulo 6 ===== */
+.cl { font-family: var(--ident-fuente, 'Noto Sans', system-ui, sans-serif); color: #1a1614; }
+.cl-loader, .cl-error, .cl-vacio { padding: 48px; text-align: center; color: #6b7280; }
+.cl-vacio-t { font-size: 18px; font-weight: 600; color: #1a1a1a; margin-bottom: 8px; }
+.cl-vacio-x { color: #9aa0a6; font-size: 13px; padding: 16px; text-align: center; }
+
+/* Barra superior con semáforo */
+.cl-barra { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 16px; }
+.cl-titulo { font-size: 22px; font-weight: 800; color: var(--ident-primario, #56132C); }
+.cl-sub { font-size: 13px; color: #646766; margin-top: 2px; }
+.cl-semaforo-zona { display: flex; align-items: center; gap: 20px; }
+.cl-semaforo { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 24px; font-size: 13px; font-weight: 600; }
+.cl-semaforo.verde { background: #eaf6ef; color: #2e7d4f; }
+.cl-semaforo.amarillo { background: #fdf5e3; color: #a9791a; }
+.cl-semaforo.rojo { background: #fbe9ea; color: #b23138; }
+.cl-semaforo-luz { width: 12px; height: 12px; border-radius: 50%; }
+.cl-semaforo.verde .cl-semaforo-luz { background: #2e9e5b; box-shadow: 0 0 8px #2e9e5b88; }
+.cl-semaforo.amarillo .cl-semaforo-luz { background: #e0a52e; box-shadow: 0 0 8px #e0a52e88; }
+.cl-semaforo.rojo .cl-semaforo-luz { background: #d1434a; box-shadow: 0 0 8px #d1434a88; animation: cl-pulso 1.5s infinite; }
+@keyframes cl-pulso { 0%,100% { opacity: 1; } 50% { opacity: .5; } }
+.cl-denuncias-activas { font-size: 13px; color: #453e3a; display: flex; flex-direction: column; }
+.cl-denuncias-activas b { font-size: 20px; font-weight: 800; color: var(--ident-primario, #56132C); }
+.cl-den-desglose { font-size: 11px; color: #9aa0a6; }
+
+/* Pestañas */
+.cl-tabs { display: flex; gap: 4px; border-bottom: 1px solid #e5dfd8; margin-bottom: 18px; }
+.cl-tab { padding: 10px 18px; border: none; background: none; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 600; color: #6b7280; border-bottom: 2px solid transparent; }
+.cl-tab.activo { color: var(--ident-primario, #56132C); border-bottom-color: var(--ident-primario, #56132C); }
+
+.cl-h4 { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+
+/* Calendario */
+.cl-cal-resumen { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.cl-chip { padding: 8px 14px; border-radius: 10px; font-size: 13px; background: #f5f3f7; }
+.cl-chip b { font-weight: 800; margin-right: 4px; }
+.cl-chip.cumplido { background: #eaf6ef; color: #2e7d4f; }
+.cl-chip.proceso { background: #fdf5e3; color: #a9791a; }
+.cl-chip.vencido { background: #fbe9ea; color: #b23138; }
+.cl-timeline { display: flex; flex-direction: column; gap: 12px; }
+.cl-hito { display: flex; gap: 12px; align-items: stretch; }
+.cl-hito-marca { width: 4px; border-radius: 2px; flex-shrink: 0; }
+.cl-hito-cuerpo { flex: 1; background: #fff; border: 1px solid #ececf0; border-radius: 10px; padding: 12px 14px; }
+.cl-hito-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.cl-hito-titulo { font-weight: 600; font-size: 14px; }
+.cl-hito-badge { font-size: 11px; color: #fff; padding: 2px 10px; border-radius: 12px; font-weight: 600; }
+.cl-hito-meta { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: #6b7280; align-items: center; }
+.cl-hito-estatus { font-weight: 600; }
+.cl-hito-estatus.cumplido { color: #2e9e5b; } .cl-hito-estatus.vencido { color: #d1434a; } .cl-hito-estatus.en_proceso { color: #e0a52e; }
+
+/* Batalla Legal */
+.cl-bat-metricas { display: flex; gap: 14px; margin-bottom: 20px; flex-wrap: wrap; }
+.cl-metric { background: #faf9fb; border: 1px solid #ececf0; border-radius: 12px; padding: 14px 20px; min-width: 130px; }
+.cl-metric.rojo { background: #fbe9ea; border-color: #f3d0d2; }
+.cl-metric-num { font-size: 28px; font-weight: 800; color: var(--ident-primario, #56132C); }
+.cl-metric.rojo .cl-metric-num { color: #d1434a; }
+.cl-metric-lbl { font-size: 12px; color: #6b7280; margin-top: 2px; }
+.cl-bat-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 800px) { .cl-bat-cols { grid-template-columns: 1fr; } }
+.cl-denuncia { background: #fff; border: 1px solid #ececf0; border-radius: 10px; padding: 12px; margin-bottom: 10px; border-left: 3px solid #b8bcc4; }
+.cl-denuncia.recibida { border-left-color: #d1434a; }
+.cl-den-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.cl-den-riesgo { width: 10px; height: 10px; border-radius: 50%; }
+.cl-den-motivo { font-weight: 600; font-size: 13px; flex: 1; }
+.cl-den-plazo { font-size: 11px; font-weight: 700; }
+.cl-den-meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: #6b7280; margin-bottom: 6px; }
+.cl-den-folio, .cl-den-aut { background: #f0eef2; padding: 1px 8px; border-radius: 8px; font-size: 11px; }
+.cl-den-pie { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: #888; align-items: center; }
+.cl-den-exp { color: var(--ident-primario, #56132C); text-decoration: none; font-weight: 600; }
+
+/* Fiscalización */
+.cl-fis { display: flex; flex-direction: column; gap: 20px; }
+.cl-fis-tope-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.cl-fis-tope-pct { font-size: 15px; font-weight: 700; }
+.cl-termometro { position: relative; height: 24px; background: #eef0f3; border-radius: 12px; overflow: hidden; }
+.cl-termometro-fill { height: 100%; border-radius: 12px; transition: width .5s ease; }
+.cl-termometro-marca { position: absolute; top: 0; width: 2px; height: 100%; background: #999; }
+.cl-termometro-marca.roja { background: #d1434a; }
+.cl-fis-tope-datos { display: flex; gap: 24px; margin-top: 8px; font-size: 13px; color: #555; }
+.cl-fis-margen { border: 2px solid; border-radius: 12px; padding: 16px 20px; text-align: center; max-width: 320px; }
+.cl-fis-margen-num { font-size: 28px; font-weight: 800; }
+.cl-fis-margen-lbl { font-size: 12px; color: #6b7280; margin-top: 2px; }
+.cl-fis-barras { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 700px) { .cl-fis-barras { grid-template-columns: 1fr; } }
+.cl-barra-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+.cl-barra { height: 12px; background: #eef0f3; border-radius: 6px; overflow: hidden; }
+.cl-barra div { height: 100%; background: var(--ident-primario, #56132C); border-radius: 6px; }
+.cl-barra-datos { font-size: 11px; color: #9aa0a6; margin-top: 4px; }
+
+/* Presupuesto */
+.cl-presu-nota { font-size: 13px; color: #6b7280; margin-bottom: 14px; }
+.cl-presu-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cl-presu-tabla th { text-align: left; font-size: 12px; color: #6b7280; padding: 8px 10px; border-bottom: 1px solid #e5dfd8; }
+.cl-presu-tabla th.num, .cl-presu-tabla td.num { text-align: right; }
+.cl-presu-tabla td { padding: 10px; border-bottom: 0.5px solid #eee; font-variant-numeric: tabular-nums; }
+.cl-presu-rubro { font-weight: 600; text-transform: capitalize; }
+.cl-presu-exec { display: flex; align-items: center; gap: 10px; }
+.cl-presu-barra { flex: 1; height: 8px; background: #eef0f3; border-radius: 4px; overflow: hidden; min-width: 80px; }
+.cl-presu-barra div { height: 100%; border-radius: 4px; }
+.cl-presu-exec span { font-weight: 600; min-width: 42px; text-align: right; }
