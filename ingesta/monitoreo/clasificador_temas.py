@@ -137,7 +137,7 @@ def main():
     ap.add_argument("--ambito", type=int, default=None)
     ap.add_argument("--desde", type=str, default=None)
     ap.add_argument("--hasta", type=str, default=None)
-    ap.add_argument("--min-cluster", type=int, default=8, help="tamaño mínimo de cluster (temas más grandes = número mayor)")
+    ap.add_argument("--min-cluster", type=int, default=10, help="tamaño mínimo de cluster (temas más grandes = número mayor)")
     args = ap.parse_args()
     if not DB_URL: sys.exit("Define DATABASE_URL")
 
@@ -147,7 +147,17 @@ def main():
     if len(filas) < args.min_cluster * 2:
         log(f"   Muy pocas menciones ({len(filas)}) para descubrir temas. Aborta."); return
 
-    textos = [limpiar_para_temas(f["texto"]) for f in filas]
+    # Limpiar y filtrar: solo menciones con contenido real (>=3 palabras tras limpiar).
+    # Las que quedan vacias (eran puro @handle/URL) se excluyen (formarian un "tema vacio").
+    filas_utiles = []
+    textos = []
+    for f in filas:
+        t = limpiar_para_temas(f["texto"])
+        if len(t.split()) >= 3:
+            filas_utiles.append(f)
+            textos.append(t)
+    log(f"   con contenido para modelar: {len(textos)} de {len(filas)}")
+    filas = filas_utiles
     corrida_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
 
     log("   descubriendo temas con BERTopic…")
