@@ -31,7 +31,23 @@ from datetime import datetime, timezone
 import psycopg2, psycopg2.extras
 
 DB_URL = os.getenv("DATABASE_URL"); SCHEMA = os.getenv("DB_SCHEMA", "core")
+import re
 def log(m): print(m, flush=True)
+
+# Limpieza para topic modeling: quita @handles, URLs y RT para que el modelo
+# agrupe por TEMA (palabras del contenido), no por quién menciona a quién.
+_RE_URL = re.compile(r"https?://\S+|www\.\S+", re.I)
+_RE_HANDLE = re.compile(r"@\w+")
+_RE_RT = re.compile(r"\bRT\b", re.I)
+_RE_HASH = re.compile(r"#(\w+)")
+def limpiar_para_temas(t):
+    t = t or ""
+    t = _RE_URL.sub(" ", t)
+    t = _RE_HANDLE.sub(" ", t)      # quita @usuarios
+    t = _RE_RT.sub(" ", t)          # quita "RT"
+    t = _RE_HASH.sub(r"\1", t)      # #agua -> agua (deja la palabra)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t
 def conectar(): return psycopg2.connect(DB_URL)
 
 # ---------- 1. traer menciones ----------
@@ -131,7 +147,7 @@ def main():
     if len(filas) < args.min_cluster * 2:
         log(f"   Muy pocas menciones ({len(filas)}) para descubrir temas. Aborta."); return
 
-    textos = [f["texto"] for f in filas]
+    textos = [limpiar_para_temas(f["texto"]) for f in filas]
     corrida_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
 
     log("   descubriendo temas con BERTopic…")
