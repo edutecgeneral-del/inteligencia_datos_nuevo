@@ -102,7 +102,25 @@ def guardar(conn, campana_id, ambito_id, corrida_id, topic_model, topics, filas)
     info = topic_model.get_topic_info()   # DataFrame: Topic, Count, Name, ...
     # mapa cluster_id -> tema_emergente.id
     mapa = {}
+    # 0) Cargar a MEMORIA los temas curados de corridas previas (para heredar sus nombres)
+    curados_previos = []
+    with conn.cursor() as cur0:
+        cur0.execute(f"""
+            SELECT nombre_curado, terminos FROM {SCHEMA}.tema_emergente
+            WHERE campana_id=%s AND estado='aprobado' AND nombre_curado IS NOT NULL
+        """, (campana_id,))
+        curados_previos = cur0.fetchall()
     with conn.cursor() as cur:
+        # Limpiar corridas ANTERIORES: dejar solo la corrida actual como vigente.
+        cur.execute(f"""
+            UPDATE {SCHEMA}.mencion_candidato SET tema_emergente_id=NULL
+            WHERE campana_id=%s AND tema_emergente_id IN (
+              SELECT id FROM {SCHEMA}.tema_emergente WHERE campana_id=%s AND corrida_id<>%s)
+        """, (campana_id, campana_id, corrida_id))
+        cur.execute(f"""
+            DELETE FROM {SCHEMA}.tema_emergente WHERE campana_id=%s AND corrida_id<>%s
+        """, (campana_id, corrida_id))
+        conn.commit()
         for _, row in info.iterrows():
             cid = int(row["Topic"])
             if cid == -1:
@@ -110,7 +128,7 @@ def guardar(conn, campana_id, ambito_id, corrida_id, topic_model, topics, filas)
             terminos = [w for w, _ in topic_model.get_topic(cid)][:10]
             nombre_auto = ", ".join(terminos[:4])
             # preservar curacion: si un tema aprobado previo coincide, hereda nombre + estado
-            nombre_curado = heredar_curacion(conn, campana_id, nombre_auto, terminos)
+            nombre_curado = heredar_curacion_mem(curados_previos, terminos)
             estado_ini = 'aprobado' if nombre_curado else 'sugerido'
             cur.execute(f"""
                 INSERT INTO {SCHEMA}.tema_emergente
@@ -134,20 +152,14 @@ def guardar(conn, campana_id, ambito_id, corrida_id, topic_model, topics, filas)
         conn.commit()
     return len(mapa), n_asig
 
-def heredar_curacion(conn, campana_id, nombre_auto, terminos):
-    """Si un tema aprobado previo comparte terminos con este, hereda su nombre curado.
+def heredar_curacion_mem(curados_previos, terminos):
+    """Si un tema aprobado previo (en memoria) comparte terminos, hereda su nombre curado.
     Preserva el trabajo humano entre corridas del cron."""
-    with conn.cursor() as cur:
-        cur.execute(f"""
-            SELECT nombre_curado, terminos FROM {SCHEMA}.tema_emergente
-            WHERE campana_id=%s AND estado='aprobado' AND nombre_curado IS NOT NULL
-        """, (campana_id,))
-        for nombre_curado, terms_prev in cur.fetchall():
-            if not terms_prev: continue
-            # solapamiento de terminos: si comparten 2+ terminos top, es el mismo tema
-            comunes = set((terminos or [])[:5]) & set((terms_prev or [])[:5])
-            if len(comunes) >= 2:
-                return nombre_curado
+    for nombre_curado, terms_prev in curados_previos:
+        if not terms_prev: continue
+        comunes = set((terminos or [])[:5]) & set((terms_prev or [])[:5])
+        if len(comunes) >= 2:
+            return nombre_curado
     return None
 
 
