@@ -78,11 +78,22 @@ def parse_twitter(resp):
                     "likes": legacy.get("favorite_count", 0),
                     "retweets": legacy.get("retweet_count", 0),
                     "replies": legacy.get("reply_count", 0),
+                    "quotes": legacy.get("quote_count", 0),
+                    "bookmarks": legacy.get("bookmark_count", 0),
+                    # views vienen fuera de legacy, en result.views.count (string)
+                    "views": _int_o_none((result.get("views", {}) or {}).get("count")),
                     "props": {},
                 })
     except Exception as e:
         print(f"   ! parse_twitter: {e}", file=sys.stderr)
     return out
+
+
+def _int_o_none(v):
+    """Convierte a int; None/"" quedan None (para distinguir 0 real de 'no aplica')."""
+    if v is None or v == "": return None
+    try: return int(v)
+    except (ValueError, TypeError): return None
 
 
 def _fecha_twitter(s):
@@ -112,11 +123,13 @@ def parse_youtube(resp):
                 "url": v.get("url", ""),
                 "autor": ch.get("title") or ch.get("handle") or "",
                 "followers": None,
-                "likes": None,
-                "retweets": None,
-                "replies": None,
-                "props": {"vistas": v.get("viewCountInt"), "canal": ch.get("title"),
-                          "duracion_seg": v.get("lengthSeconds")},
+                "likes": _int_o_none(v.get("likeCountInt")),
+                "retweets": None,   # N/A en YouTube (no hay reposts)
+                "replies": _int_o_none(v.get("commentCountInt")),
+                "quotes": None,     # N/A
+                "bookmarks": None,  # N/A
+                "views": _int_o_none(v.get("viewCountInt")),
+                "props": {"canal": ch.get("title"), "duracion_seg": v.get("lengthSeconds")},
             })
     except Exception as e:
         print(f"   ! parse_youtube: {e}", file=sys.stderr)
@@ -153,9 +166,12 @@ def parse_tiktok(resp):
                 "autor": autor,
                 "followers": None,
                 "likes": stats.get("digg_count"),
-                "retweets": stats.get("share_count"),
+                "retweets": stats.get("share_count"),   # shares de TikTok
                 "replies": stats.get("comment_count"),
-                "props": {"vistas": stats.get("play_count")},
+                "quotes": None,     # N/A en TikTok
+                "bookmarks": _int_o_none(stats.get("collect_count")),  # "guardados" de TikTok
+                "views": _int_o_none(stats.get("play_count")),
+                "props": {},
             })
     except Exception as e:
         print(f"   ! parse_tiktok: {e}", file=sys.stderr)

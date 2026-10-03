@@ -95,7 +95,7 @@ def clasificar_lote(campana_id, lote=200):
     # Lote de crudas pendientes.
     cur.execute(f"""
         SELECT id, texto, titulo, autor, url, plataforma, fuente_id, ambito_id,
-               fecha_post, followers, likes, retweets, replies, id_externo, props
+               fecha_post, followers, likes, retweets, replies, quotes, bookmarks, views, id_externo, props
         FROM {SCHEMA}.mencion_cruda
         WHERE campana_id = %s AND estado = 'pendiente'
         ORDER BY id
@@ -155,11 +155,13 @@ def clasificar_lote(campana_id, lote=200):
             INSERT INTO {SCHEMA}.mencion_candidato
               (ambito_id, campana_id, fuente_id, id_externo, plataforma, capa,
                fecha_mencion, texto, titulo, url, autor, followers, likes, retweets, replies,
+               quotes, bookmarks, views,
                candidato_id, sentimiento, sentimiento_label, tema_id,
                es_semilla, created_at)
             VALUES
               (%s,%s,%s,%s,%s,'redes',
                %s,%s,%s,%s,%s,%s,%s,%s,%s,
+               %s,%s,%s,
                %s,%s,%s,%s,
                false, now())
             ON CONFLICT (ambito_id, fuente_id, id_externo) DO NOTHING
@@ -169,6 +171,7 @@ def clasificar_lote(campana_id, lote=200):
             cruda["plataforma"], cruda["fecha_post"], cruda["texto"], cruda["titulo"],
             cruda["url"], cruda["autor"], cruda["followers"], cruda["likes"],
             cruda["retweets"], cruda["replies"],
+            cruda["quotes"], cruda["bookmarks"], cruda["views"],
             candidato_id, sent_score, sent_label, tema_id,
         ))
         ins = cur.fetchone()
