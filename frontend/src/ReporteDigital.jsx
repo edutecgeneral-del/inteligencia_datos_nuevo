@@ -1,9 +1,14 @@
+import { useMemo } from "react";
 import "./ReporteDigital.css";
 import SeccionCifras from "./secciones/SeccionCifras";
 import SeccionDesglose from "./secciones/SeccionDesglose";
 import SeccionPlataformas from "./secciones/SeccionPlataformas";
 import SeccionVolumen from "./secciones/SeccionVolumen";
 import SeccionComparativo from "./secciones/SeccionComparativo";
+import SeccionComparativoCandidatos from "./secciones/SeccionComparativoCandidatos";
+import SeccionTemas from "./secciones/SeccionTemas";
+import SeccionNube from "./secciones/SeccionNube";
+import SeccionImpulsores from "./secciones/SeccionImpulsores";
 
 /*
  * ReporteDigital — Vista Reporte del Monitoreo Digital (Social Listening).
@@ -22,7 +27,12 @@ export default function ReporteDigital({
   ambito, candidato, candidatos = [], desde, hasta,
   plataforma, origen, tipo, sentimiento, temaId,
 }) {
-  const filtros = { ambito, candidato, desde, hasta, plataforma, origen, tipo, sentimiento, temaId };
+  // useMemo: 'filtros' solo cambia de referencia cuando cambia algún valor real.
+  // Sin esto, se recrearía en cada render y dispararía fetches fantasma en las secciones (causa el "salto").
+  const filtros = useMemo(
+    () => ({ ambito, candidato, desde, hasta, plataforma, origen, tipo, sentimiento, temaId }),
+    [ambito, candidato, desde, hasta, plataforma, origen, tipo, sentimiento, temaId]
+  );
 
   return (
     <div className="rep">
@@ -37,6 +47,10 @@ export default function ReporteDigital({
         <SeccionPlataformas filtros={filtros} candidatos={candidatos} />
         <SeccionVolumen filtros={filtros} candidatos={candidatos} />
         <SeccionComparativo filtros={filtros} candidatos={candidatos} />
+        <SeccionComparativoCandidatos filtros={filtros} />
+        <SeccionTemas filtros={filtros} />
+        <SeccionNube filtros={filtros} />
+        <SeccionImpulsores filtros={filtros} />
       </div>
     </div>
   );

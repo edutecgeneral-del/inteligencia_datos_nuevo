@@ -400,4 +400,93 @@ router.get("/digital/tema-menciones", requiereAuth, async (req, res) => {
   }
 });
 
+// Reporte — Comparativo de conversación por candidato (columnas = candidatos, periodo puntual)
+router.get("/digital/reporte/comparativo-candidatos", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { desde, hasta, granularidad, periodo, plataforma, origen, tipo, sentimiento, tema_id } = req.query;
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.reporte_comparativo_candidatos($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS d`,
+      [ambitoId, desde || null, hasta || null, granularidad || "dia", periodo || null,
+       plataforma || null, origen || null, tipo || null, sentimiento || null, pi(tema_id)]
+    );
+    res.json(r.rows[0].d || {});
+  } catch (err) {
+    console.error("\u2717 /api/digital/reporte/comparativo-candidatos:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Reporte — Principales temas y co-ocurrencias
+router.get("/digital/reporte/temas-coocurrencia", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { desde, hasta, plataforma, limite } = req.query;
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.reporte_temas_coocurrencia($1,$2,$3,$4,$5) AS d`,
+      [ambitoId, desde || null, hasta || null, plataforma || null, pi(limite) || 5]
+    );
+    res.json(r.rows[0].d || { estado: "sin_temas" });
+  } catch (err) {
+    console.error("\u2717 /api/digital/reporte/temas-coocurrencia:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Reporte — Nube de palabras y emojis
+router.get("/digital/reporte/nube", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { desde, hasta, plataforma, candidato_id, origen, tipo, sentimiento, tema_id } = req.query;
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.reporte_nube($1,$2,$3,$4,$5,$6,$7,$8,$9) AS d`,
+      [ambitoId, desde || null, hasta || null, plataforma || null, pi(candidato_id),
+       origen || null, tipo || null, sentimiento || null, pi(tema_id)]
+    );
+    res.json(r.rows[0].d || {});
+  } catch (err) {
+    console.error("\u2717 /api/digital/reporte/nube:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Reporte — Principales cuentas y medios impulsores (por alcance)
+router.get("/digital/reporte/impulsores", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { desde, hasta, plataforma, candidato_id, origen, tipo, sentimiento, tema_id, limite } = req.query;
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.reporte_impulsores($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS d`,
+      [ambitoId, desde || null, hasta || null, plataforma || null, pi(candidato_id),
+       origen || null, tipo || null, sentimiento || null, pi(tema_id), pi(limite) || 10]
+    );
+    res.json(r.rows[0].d || {});
+  } catch (err) {
+    console.error("\u2717 /api/digital/reporte/impulsores:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Reporte — Menciones de una cuenta/medio específico (para el modal de impulsores)
+router.get("/digital/cuenta-menciones", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { autor, desde, hasta, limite, offset } = req.query;
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  if (!autor) return res.status(400).json({ ok: false, error: "Falta autor" });
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.cuenta_menciones($1,$2,$3,$4,$5,$6) AS d`,
+      [ambitoId, autor, desde || null, hasta || null, pi(limite) || 30, pi(offset) || 0]
+    );
+    res.json(r.rows[0].d || { total: 0, menciones: [] });
+  } catch (err) {
+    console.error("\u2717 /api/digital/cuenta-menciones:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 export default router;

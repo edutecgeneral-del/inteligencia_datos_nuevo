@@ -48,7 +48,7 @@ export default function SeccionComparativo({ filtros, candidatos }) {
 
   useEffect(() => {
     let vivo = true;
-    setEstado("cargando");
+    setEstado((prev) => (data ? prev : "cargando")); // loader solo en 1a carga; no colapsa al cambiar granularidad
     const p = paramsFiltros(filtros);
     p.set("granularidad", granularidad);
     fetch(`${API}/reporte/resumen-temporal?${p}`, { credentials: "include" })
@@ -86,7 +86,7 @@ export default function SeccionComparativo({ filtros, candidatos }) {
         </div>
       </div>
 
-      {estado === "cargando" && <div className="rep-loader">Cargando…</div>}
+      {estado === "cargando" && !data && <div className="rep-loader">Cargando…</div>}
       {estado === "error" && <div className="rep-error">No se pudo cargar: {err}</div>}
       {estado === "listo" && columnas.length === 0 && (
         <div className="rep-vacio">Sin datos para este periodo. Ajusta los filtros o la granularidad.</div>
