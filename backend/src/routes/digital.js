@@ -489,4 +489,22 @@ router.get("/digital/cuenta-menciones", requiereAuth, async (req, res) => {
   }
 });
 
+// Reporte — Contenidos de mayor impacto (top por engagement, 6 métricas)
+router.get("/digital/reporte/contenidos-impacto", requiereAuth, async (req, res) => {
+  const ambitoId = resolverAmbito(req);
+  const { desde, hasta, plataforma, candidato_id, origen, tipo, sentimiento, tema_id, limite } = req.query;
+  const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
+  try {
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.reporte_contenidos_impacto($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS d`,
+      [ambitoId, desde || null, hasta || null, plataforma || null, pi(candidato_id),
+       origen || null, tipo || null, sentimiento || null, pi(tema_id), pi(limite) || 8]
+    );
+    res.json(r.rows[0].d || {});
+  } catch (err) {
+    console.error("\u2717 /api/digital/reporte/contenidos-impacto:", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 export default router;

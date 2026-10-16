@@ -9,6 +9,7 @@ import SeccionComparativoCandidatos from "./secciones/SeccionComparativoCandidat
 import SeccionTemas from "./secciones/SeccionTemas";
 import SeccionNube from "./secciones/SeccionNube";
 import SeccionImpulsores from "./secciones/SeccionImpulsores";
+import SeccionContenidos from "./secciones/SeccionContenidos";
 
 /*
  * ReporteDigital — Vista Reporte del Monitoreo Digital (Social Listening).
@@ -51,6 +52,7 @@ export default function ReporteDigital({
         <SeccionTemas filtros={filtros} />
         <SeccionNube filtros={filtros} />
         <SeccionImpulsores filtros={filtros} />
+        <SeccionContenidos filtros={filtros} />
       </div>
     </div>
   );
