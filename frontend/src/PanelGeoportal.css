@@ -116,6 +116,16 @@
 .gp-cat-sw { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0;
   border: 1px solid rgba(0,0,0,.15); }
 
+/* ── Seleccionar / deseleccionar todas las categorías ── */
+.gp-cat-todas { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--gp-tinta); opacity: .9; }
+.gp-cat-todas button { background: none; border: 0; padding: 0; font: inherit; color: inherit;
+  text-decoration: underline; cursor: pointer; }
+.gp-cat-todas button:hover { opacity: .7; }
+
+/* ── Aviso fijo de sección (p. ej. Movilización y defensa) ── */
+.gp-aviso { margin: 4px 0 8px; padding: 6px 8px; font-size: 12px; line-height: 1.35;
+  color: var(--gp-tinta); background: rgba(224,165,42,.15); border-left: 3px solid #e0a52a; border-radius: 3px; }
+
 /* ── Leyenda de gradiente ── */
 .gp-grad { padding: 6px 0 4px 26px; }
 .gp-grad-barra { height: 10px; border-radius: 4px; border: 1px solid rgba(0,0,0,.12); }

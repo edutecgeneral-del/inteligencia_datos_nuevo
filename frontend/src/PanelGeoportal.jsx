@@ -54,7 +54,7 @@ const bloquesDeGrupo = (g) => (g.subgrupos
       id: sg.id, titulo: sg.titulo, compartido: false,
       capas: capasDeGrupo(g.id).filter((c) => c.subgrupo === sg.id),
     }))
-  : [{ id: g.id, titulo: g.titulo, compartido: !!g.compartido, capas: capasDeGrupo(g.id) }]);
+  : [{ id: g.id, titulo: g.titulo, compartido: !!g.compartido, aviso: g.aviso, capas: capasDeGrupo(g.id) }]);
 
 export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
   const ambito = ambitoId ?? municipioId ?? null;
@@ -213,6 +213,14 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
   const setCat = useCallback((id, valor, visible) => {
     setEstadoCapas((prev) => ({
       ...prev, [id]: { ...prev[id], cats: { ...(prev[id].cats || {}), [valor]: visible } },
+    }));
+  }, []);
+
+  // Encender/apagar TODAS las categorías de una capa de una vez (Todas / Ninguna).
+  const setTodasCats = useCallback((id, valores, visible) => {
+    setEstadoCapas((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], cats: { ...(prev[id].cats || {}), ...Object.fromEntries(valores.map((v) => [v, visible])) } },
     }));
   }, []);
 
@@ -399,6 +407,7 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
                       <h4 className="gp-grupo-h" onClick={() => toggleGrupo(g.id)}>
                         {g.titulo} {abierto ? '▾' : '▸'}
                       </h4>
+                      {g.aviso && <p className="gp-aviso" role="note">{g.aviso}</p>}
                       {abierto && <p className="gp-proximo">En construcción</p>}
                     </section>
                   );
@@ -408,6 +417,7 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
                     <h4 className="gp-grupo-h" onClick={() => toggleGrupo(g.id)}>
                       {g.titulo} {abierto ? '▾' : '▸'}
                     </h4>
+                    {g.aviso && <p className="gp-aviso" role="note">{g.aviso}</p>}
                     {abierto && capas.map((c) => {
                       const est = estadoCapas[c.id];
                       const activa = c.fija ? true : est.activa;
@@ -466,6 +476,13 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
                           {/* Leyenda + filtro por CATEGORÍA (tipo de votante, relato). */}
                           {activa && c.categoria && (
                             <div className="gp-cat-lista">
+                              {c.categoria.valores.length > 2 && (
+                                <div className="gp-cat-todas">
+                                  <button type="button" onClick={() => setTodasCats(c.id, c.categoria.valores, true)}>Todas</button>
+                                  <span aria-hidden="true">·</span>
+                                  <button type="button" onClick={() => setTodasCats(c.id, c.categoria.valores, false)}>Ninguna</button>
+                                </div>
+                              )}
                               {c.categoria.valores.map((v) => (
                                 <label key={v} className="gp-cat-item">
                                   <input

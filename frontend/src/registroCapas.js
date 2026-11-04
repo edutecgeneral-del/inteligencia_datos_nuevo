@@ -27,7 +27,9 @@ export const GRUPOS = [
       { id: 'promo_brigada', titulo: 'Actividades de brigada' },
       { id: 'promo_otras',   titulo: 'Otras actividades' },
     ] },
-  { id: 'movilizacion', titulo: 'Movilización y defensa', panelModulo: true },
+  { id: 'movilizacion', titulo: 'Movilización y defensa', panelModulo: true,
+    // Aviso fijo bajo el encabezado de la sección en el panel de capas.
+    aviso: 'Este apartado solo está operativo el día de la jornada electoral.' },
 ];
 
 // KPIs del encabezado del geoportal (barra bajo las pestañas de sección). Declarativos: el
