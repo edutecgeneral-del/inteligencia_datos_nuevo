@@ -6,9 +6,9 @@ import { pool, SCHEMA } from "../db.js";
 
 const router = Router();
 
-// Valida y normaliza el parámetro de fecha (o null).
-function fechaParam(q) {
-  const f = q?.fecha;
+// Valida y normaliza el parámetro de fecha (o null). `campo` por omisión: 'fecha'.
+function fechaParam(q, campo = "fecha") {
+  const f = q?.[campo];
   if (!f || !/^\d{4}-\d{2}-\d{2}$/.test(f)) return null;
   return f;
 }
@@ -100,7 +100,8 @@ router.get("/geoportal/brigadeo-fechas", async (req, res) => {
 });
 
 // Avance por brigadista (punto 6): efectivos/rechazados/cancelados + efectividad.
-// Acepta ?fecha, y filtros ?secciones=1,2,3 y ?colonias=4,5,6 (opcionales).
+// Acepta ?fecha (día) o ?desde / ?hasta (rango, ambos opcionales), y filtros
+// ?secciones=1,2,3 y ?colonias=4,5,6 (opcionales).
 router.get("/geoportal/brigadeo-por-brigadista", async (req, res) => {
   const ambito = parseInt(req.query.ambito, 10);
   if (!ambito) return res.status(400).json({ ok: false, error: "Falta ámbito" });
@@ -111,9 +112,10 @@ router.get("/geoportal/brigadeo-por-brigadista", async (req, res) => {
   };
   try {
     const r = await pool.query(
-      `SELECT ${SCHEMA}.brigadeo_por_brigadista($1, $2, $3, $4, $5) AS d`,
+      `SELECT ${SCHEMA}.brigadeo_por_brigadista($1, $2, $3, $4, $5, $6, $7) AS d`,
       [ambito, fechaParam(req.query), parseIds(req.query.secciones), parseIds(req.query.colonias),
-       req.query.agrupar === 'brigada' ? 'brigada' : 'brigadista']
+       req.query.agrupar === 'brigada' ? 'brigada' : 'brigadista',
+       fechaParam(req.query, "desde"), fechaParam(req.query, "hasta")]
     );
     res.json({ ok: true, data: r.rows[0].d });
   } catch (e) {

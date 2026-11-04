@@ -7,7 +7,7 @@
   --gp-fondo: var(--gam-fondo, #f6f7f9);
   --gp-tenue: var(--gam-tenue, #6b7280);
   display: flex; flex-direction: column;
-  height: 100%; min-height: 560px;
+  height: 100%; min-height: 420px;
   font-family: var(--gam-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   color: var(--gp-tinta); background: var(--gp-fondo);
 }
@@ -163,7 +163,7 @@
 .pm-tog { position: absolute; top: 8px; left: 4px; z-index: 2; width: 20px; height: 24px;
   border: 1px solid var(--gp-borde); background: #fff; border-radius: 6px; cursor: pointer;
   color: var(--gp-tenue); font-size: 14px; line-height: 1; }
-.pm-cont { padding: 12px 14px 20px 14px; }
+.pm-cont { padding: 36px 14px 20px 14px; } /* deja libre el botón de colapsar */
 .pm-titulo { font-size: 14px; font-weight: 700; color: var(--gp-tinta); margin: 2px 0 12px 14px; }
 .pm-bloque { border: 1px solid var(--gp-borde); border-radius: 10px; padding: 12px; margin-bottom: 12px;
   background: var(--gp-fondo); }
@@ -428,3 +428,133 @@
   flex-shrink: 0;
 }
 .gp-chip-mas:hover { background: #cfd8e3; }
+
+/* ── Secciones del módulo (pestañas superiores, derivadas del registro de capas) ── */
+.gp-secciones { display: flex; gap: 6px; flex-shrink: 0; padding: 8px 12px;
+  background: var(--gp-panel); border-bottom: 1px solid var(--gp-borde); overflow-x: auto; }
+.gp-seccion-b { border: 1px solid var(--gp-borde); background: var(--gp-fondo);
+  color: var(--gp-tenue); border-radius: 8px; padding: 8px 16px; font-size: 13.5px;
+  font-weight: 600; cursor: pointer; white-space: nowrap; transition: all .12s; }
+.gp-seccion-b:hover { border-color: var(--gp-guinda); color: var(--gp-guinda); }
+.gp-seccion-b.on { background: var(--gp-guinda); border-color: var(--gp-guinda); color: #fff; }
+.gp-seccion-b:focus-visible { outline: 2px solid var(--gp-guinda); outline-offset: 2px; }
+
+/* ── KPIs del encabezado (bajo las pestañas de sección) ── */
+.gp-kpis { display: flex; gap: 10px; flex-shrink: 0; padding: 8px 12px;
+  background: var(--gp-panel); border-bottom: 1px solid var(--gp-borde); overflow-x: auto; }
+.gp-kpi { flex: 1 1 0; min-width: 130px; max-width: 260px; padding: 6px 12px;
+  background: var(--gp-fondo); border: 1px solid var(--gp-borde); border-radius: 8px; }
+.gp-kpi-n { font-size: 20px; font-weight: 700; color: var(--gp-guinda); line-height: 1.2; }
+.gp-kpi-l { font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--gp-tenue); margin-top: 1px; }
+/* Capas base (sin encabezado): separadas de las capas propias de la sección */
+.gp-grupo-base { margin-top: 0; padding-bottom: 8px; border-bottom: 1px solid var(--gp-borde); }
+
+/* ── Widgets sobre el mapa (Capas / Filtros), estilo control de Leaflet ── */
+.gp-widgets { position: absolute; z-index: 1100; top: 96px; left: 10px; display: flex;
+  flex-direction: column; background: #fff; border: 2px solid rgba(0,0,0,.2);
+  border-radius: 4px; background-clip: padding-box; overflow: visible; }
+.gp-widget { position: relative; width: 30px; height: 30px; display: flex; align-items: center;
+  justify-content: center; padding: 0; border: none; background: #fff; color: #333; cursor: pointer; }
+.gp-widget + .gp-widget { border-top: 1px solid #ccc; }
+.gp-widget:hover { background: #f4f4f4; }
+.gp-widget.on { background: var(--gp-guinda); color: #fff; }
+.gp-widget:focus-visible { outline: 2px solid var(--gp-guinda); outline-offset: 1px; }
+/* Etiqueta al pasar el puntero */
+.gp-widget::after { content: attr(data-tip); position: absolute; left: calc(100% + 10px); top: 50%;
+  transform: translateY(-50%); background: rgba(31,39,51,.92); color: #fff; font-size: 12px;
+  font-weight: 600; padding: 4px 9px; border-radius: 5px; white-space: nowrap;
+  pointer-events: none; opacity: 0; transition: opacity .12s; }
+.gp-widget:hover::after, .gp-widget:focus-visible::after { opacity: 1; }
+.gp-widget.on::after { display: none; }
+
+/* ── Panel inferior "Panorama general" (tercer widget): métricas en horizontal ── */
+.gp-pano-tabs { display: flex; gap: 4px; margin-left: auto; background: #eef0f3;
+  padding: 3px; border-radius: 9px; }
+.gp-pano-tab { border: none; background: transparent; border-radius: 6px; padding: 6px 14px;
+  font-size: 12.5px; font-weight: 600; color: #6b7280; cursor: pointer; }
+.gp-pano-tab.on { background: #fff; color: var(--gp-guinda); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.gp-pano .pm-titulo { display: none; }
+
+/* Otras actividades (PanelPromocion): calendario | cobertura | KPIs | avance por actividad */
+.gp-pano .bd-cal { max-width: 260px; }
+.gp-pano .pm-bloque { display: grid; grid-template-columns: minmax(200px,1fr) minmax(280px,1.2fr) minmax(320px,2fr);
+  column-gap: 24px; align-items: start; margin-bottom: 0; }
+.gp-pano .pm-bloque > .pm-barra { grid-column: 1; grid-row: 1; }
+.gp-pano .pm-bloque > .pm-cob-pct { grid-column: 1; grid-row: 2; }
+.gp-pano .pm-bloque > .pm-kpis { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+.gp-pano .pm-bloque > .pm-sub { grid-column: 3; grid-row: 1 / 3; margin-top: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); column-gap: 18px; }
+.gp-pano .pm-sub-h { grid-column: 1 / -1; }
+
+/* Brigadas (PanelBrigadeo): calendario + pestañas arriba; cifras y gráficas en fila */
+.gp-pano .bd { display: grid; grid-template-columns: auto 1fr; column-gap: 18px; max-height: none; }
+.gp-pano .bd > .bd-cal { grid-column: 1; grid-row: 1; }
+.gp-pano .bd > .bd-cal-nota { grid-column: 1; grid-row: 2; }
+.gp-pano .bd > .bd-tabs { grid-column: 2; grid-row: 1 / 3; align-self: end; max-width: 460px; }
+.gp-pano .bd > .bd-cargando, .gp-pano .bd > .bd-cuerpo, .gp-pano .bd > .bd-exp,
+.gp-pano .bd > .bd-grafica { grid-column: 1 / -1; grid-row: 3; }
+.gp-pano .bd-cuerpo { display: flex; flex-direction: row; align-items: flex-start; gap: 22px;
+  overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; }
+.gp-pano .bd-cifras { flex: 0 0 auto; width: 560px; margin-bottom: 0;
+  grid-template-columns: repeat(4, minmax(120px, 1fr)); }
+.gp-pano .bd-cifra.ancho { grid-column: span 2; }
+.gp-pano .bd-grafica { flex: 0 0 270px; margin-bottom: 0; }
+
+/* Asas de redimensionado (bordes y esquinas) */
+.gp-rs { position: absolute; z-index: 2; touch-action: none; }
+.gp-rs-n  { top: -4px; left: 12px; right: 12px; height: 9px; cursor: ns-resize; }
+.gp-rs-s  { bottom: -4px; left: 12px; right: 12px; height: 9px; cursor: ns-resize; }
+.gp-rs-e  { right: -4px; top: 12px; bottom: 12px; width: 9px; cursor: ew-resize; }
+.gp-rs-w  { left: -4px; top: 12px; bottom: 12px; width: 9px; cursor: ew-resize; }
+.gp-rs-ne { top: -4px; right: -4px; width: 16px; height: 16px; cursor: nesw-resize; }
+.gp-rs-sw { bottom: -4px; left: -4px; width: 16px; height: 16px; cursor: nesw-resize; }
+.gp-rs-nw { top: -4px; left: -4px; width: 16px; height: 16px; cursor: nwse-resize; }
+.gp-rs-se { bottom: -4px; right: -4px; width: 16px; height: 16px; cursor: nwse-resize; }
+
+/* ── Ventanas flotantes de los widgets (movibles, redimensionables, expandibles) ── */
+.gp-vent { position: absolute; z-index: 1100; display: flex; flex-direction: column;
+  background: var(--gp-panel); border: 1px solid var(--gp-borde); border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.18); max-width: 100%; }
+.gp-vent-h { display: flex; align-items: center; gap: 10px; flex-shrink: 0; padding: 8px 12px;
+  border-bottom: 1px solid var(--gp-borde); cursor: move; user-select: none; touch-action: none; }
+.gp-vent-t { font-weight: 700; font-size: 13px; color: var(--gp-guinda); }
+.gp-vent-extra { margin-left: auto; }
+.gp-vent-h .gp-vent-t + .gp-vent-b, .gp-vent-extra + .gp-vent-b { margin-left: auto; }
+.gp-vent-extra + .gp-vent-b { margin-left: 0; }
+.gp-vent-b { border: none; background: none; cursor: pointer; color: var(--gp-tenue);
+  font-size: 14px; padding: 2px 5px; border-radius: 4px; line-height: 1; }
+.gp-vent-b:hover { color: var(--gp-guinda); background: #f1f2f5; }
+.gp-vent-cuerpo { overflow: auto; min-height: 0; flex: 1 1 auto; }
+.gp-vent-exp { left: 56px; right: 10px; top: 10px; bottom: 10px; width: auto; height: auto; max-height: none; }
+.gp-vent-exp .gp-vent-h { cursor: default; }
+
+/* posiciones por omisión */
+.gp-vent-capas   { top: 96px; left: 56px;  width: 300px; max-height: calc(100% - 110px); }
+.gp-vent-filtros { top: 96px; left: 372px; width: 300px; max-height: calc(100% - 110px); }
+.gp-vent-pano    { z-index: 1090; left: 56px; right: 10px; bottom: 10px; max-height: 46%; }
+.gp-vent-capas .gp-capas-scroll { overflow: visible; }
+.gp-vent-filtros .gp-filtros-campos { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 14px; }
+.gp-vent-pano .gp-vent-cuerpo { padding: 10px 12px 12px; }
+
+/* ── Mapa a toda la ventana: el panel ocupa el viewport completo (sin el margen del tablero) ── */
+.app-tablero-cuerpo:has(> .gp-root) { max-width: none; padding: 0; }
+
+/* ── Cuadros del panel derecho (mismo diseño que la caja de la capa: .gc) ── */
+.gp-caja, .bd-caja { border: 1px solid var(--gp-borde); border-radius: 10px; padding: 12px;
+  margin-bottom: 12px; background: var(--gp-fondo); }
+.gp-caja-h, .bd-caja-h { font-size: 13px; font-weight: 700; color: var(--gp-tinta); margin-bottom: 8px; }
+.gp-caja-nota, .bd-caja-nota { font-size: 11px; color: var(--gp-tenue); margin-top: 8px; line-height: 1.35; }
+.gp-caja-x { margin-left: 8px; border: none; background: none; padding: 0; cursor: pointer;
+  color: var(--gp-guinda); font-size: 11px; text-decoration: underline; }
+.gp-rango-f { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gp-rango-f label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.gp-rango-f label span { font-size: 11px; font-weight: 600; color: var(--gp-tenue); }
+.gp-rango-f input { width: 100%; box-sizing: border-box; border: 1px solid var(--gp-borde);
+  border-radius: 8px; padding: 6px 8px; font-size: 12.5px; background: #fff; color: var(--gp-tinta); }
+.gp-rango-f input:focus { outline: none; border-color: var(--gp-guinda);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gp-guinda) 15%, transparent); }
+.bd-caja .bd-det-fila { padding: 3px 0; border-bottom: 1px dashed #e3e6ea; }
+.bd-caja .bd-det-fila:last-of-type { border-bottom: none; }
+.bd-caja .bd-brig-tot { margin-bottom: 10px; }
+.bd-caja .bd-verdetalle { margin-top: 2px; }

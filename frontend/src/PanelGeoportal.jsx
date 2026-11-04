@@ -1,7 +1,6 @@
 // Shell del Geoportal de Territorio.
-// Panel de capas (izq) colapsable: dentro van los FILTROS (sección / UT-colonia) —también
-// colapsables— y los grupos de capas con sus controles y leyenda-filtro. El visualizador
-// ocupa el centro. El panel derecho de métricas (Promoción/Movilización) llega en F4–F5.
+// Capas y FILTROS viven en dos widgets sobre el mapa (estilo control de Leaflet): al hacer clic
+// cada uno despliega su panel flotante. El visualizador ocupa todo el ancho útil. El panel derecho de métricas (Promoción/Movilización) llega en F4–F5.
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import GeoportalMapa from './GeoportalMapa.jsx';
 import PanelPromocion from './PanelPromocion.jsx';
@@ -13,6 +12,8 @@ import GraficaCategorias from './GraficaCategorias.jsx';
 import GraficaBrigadistas from './GraficaBrigadistas.jsx';
 import GraficaExtremos from './GraficaExtremos.jsx';
 import TablaAtributos from './TablaAtributos.jsx';
+import KpisEncabezado from './KpisEncabezado.jsx';
+import VentanaFlotante from './VentanaFlotante.jsx';
 import { CAPAS, GRUPOS, capasDeGrupo } from './registroCapas.js';
 import './PanelGeoportal.css';
 
@@ -31,8 +32,43 @@ const ORDEN_ESCALAS = ['distrito_federal', 'distrito_local', 'zona_territorial',
 // Escalas que NO son filtro interno (son el propio ámbito o más grandes).
 const ESCALAS_EXCLUIDAS = ['municipio', 'entidad', 'pais', 'nacional'];
 
+// SECCIONES del módulo: se derivan del registro (GRUPOS), nada escrito a mano.
+// Cada sección = grupos compartidos (capas base) + un grupo propio (electoral / promoción /
+// movilización…). Los títulos, el orden y las capas vienen de registroCapas.js, así que
+// cualquier cliente (tenant) ve la misma estructura; lo que cambia es el DATO por ámbito.
+const GRUPOS_COMPARTIDOS = GRUPOS.filter((g) => g.compartido).map((g) => g.id);
+const SECCIONES = GRUPOS.filter((g) => !g.compartido).map((g) => ({
+  id: g.id,
+  titulo: g.titulo,
+  panelModulo: !!g.panelModulo,
+  panorama: !!g.panoramaGeneral,
+  grupos: [...GRUPOS_COMPARTIDOS, g.id],
+  // Claves de apertura de los encabezados propios de la sección (subgrupos, o el grupo mismo).
+  claves: g.subgrupos ? g.subgrupos.map((x) => x.id) : [g.id],
+}));
+// Clave del encabezado colapsable al que pertenece una capa (su subgrupo o su grupo).
+const claveGrupo = (c) => c.subgrupo || c.grupo;
+// Bloques del panel izquierdo de un grupo: uno por subgrupo (si los declara) o uno solo.
+const bloquesDeGrupo = (g) => (g.subgrupos
+  ? g.subgrupos.map((sg) => ({
+      id: sg.id, titulo: sg.titulo, compartido: false,
+      capas: capasDeGrupo(g.id).filter((c) => c.subgrupo === sg.id),
+    }))
+  : [{ id: g.id, titulo: g.titulo, compartido: !!g.compartido, capas: capasDeGrupo(g.id) }]);
+
 export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
   const ambito = ambitoId ?? municipioId ?? null;
+
+  // Sección activa (pestaña superior). Los filtros y su estado son COMUNES a todas las secciones.
+  const [seccionId, setSeccionId] = useState(() => SECCIONES[0]?.id ?? null);
+  const seccion = SECCIONES.find((s) => s.id === seccionId) || null;
+  // Grupos que se dibujan en el panel izquierdo: los de la sección (o todos si no hay secciones).
+  const gruposVisibles = seccion
+    ? seccion.grupos.map((id) => GRUPOS.find((g) => g.id === id)).filter(Boolean)
+    : GRUPOS;
+  const bloquesVisibles = gruposVisibles.flatMap(bloquesDeGrupo);
+  // Capas encendidas de cada sección al salir de ella (para restaurarlas al volver).
+  const activasPorSeccion = useRef({});
 
   // Estado por capa: activa / relleno / opacidad / cats (categorías o bandas visibles).
   const [estadoCapas, setEstadoCapas] = useState(() =>
@@ -48,29 +84,52 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
   const [orden, setOrden] = useState(() => CAPAS.map((c) => c.id));
   const [ordenZ, setOrdenZ] = useState(() => CAPAS.map((c) => c.id));
 
-  const [panelAbierto, setPanelAbierto] = useState(true);
-  const [filtrosAbiertos, setFiltrosAbiertos] = useState(true);
-  // Cada grupo de capas (base/electoral/promoción/movilización) colapsable, todos abiertos al inicio.
+  // Ventanas de los widgets sobre el mapa. Cada una se abre/cierra por separado y es una
+  // VentanaFlotante (movible, redimensionable y expandible).
+  const [capasAbiertas, setCapasAbiertas] = useState(false);
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
+  const [panoramaAbierto, setPanoramaAbierto] = useState(false);
+  const [vistaPanorama, setVistaPanorama] = useState('actividades'); // 'actividades' | 'brigadas'
+  const visorRef = useRef(null);
+  // El geoportal ocupa toda la ventana: alto = ventana − barra superior del tablero (si existe).
+  const rootRef = useRef(null);
+  const [alto, setAlto] = useState(null);
+  useEffect(() => {
+    const medir = () => {
+      const barra = document.querySelector('.app-topbar');
+      setAlto(Math.max(420, window.innerHeight - (barra ? barra.getBoundingClientRect().height : 0)));
+    };
+    medir();
+    window.addEventListener('resize', medir);
+    return () => window.removeEventListener('resize', medir);
+  }, []);
+  // Rango de fechas del filtro de brigadeos: { desde, hasta } (YYYY-MM-DD, cualquiera puede faltar).
+  const [fechaBrigadeo, setFechaBrigadeo] = useState(null); // filtro de día del brigadeo
+  const [rangoBrigadeo, setRangoBrigadeo] = useState({ desde: null, hasta: null });
+  const hayRango = !!(rangoBrigadeo.desde || rangoBrigadeo.hasta);
+  // Día y rango son excluyentes: elegir uno limpia el otro.
+  const cambiarDiaBrigadeo = useCallback((f) => {
+    setFechaBrigadeo(f);
+    if (f) setRangoBrigadeo({ desde: null, hasta: null });
+  }, []);
+  const cambiarRangoBrigadeo = useCallback((campo, valor) => {
+    setRangoBrigadeo((r) => {
+      const n = { ...r, [campo]: valor || null };
+      if (n.desde && n.hasta && n.desde > n.hasta) { if (campo === 'desde') n.hasta = n.desde; else n.desde = n.hasta; }
+      if (n.desde || n.hasta) setFechaBrigadeo(null);
+      return n;
+    });
+  }, []);
+  // Cada encabezado (capas base, grupo de la sección o subgrupo) es colapsable por clic y
+  // inicia abierto. Colapsar sólo oculta la lista en el panel: no apaga las capas del mapa.
   const [gruposAbiertos, setGruposAbiertos] = useState(() =>
-    Object.fromEntries(GRUPOS.map((g) => [g.id, false])));
+    Object.fromEntries(GRUPOS.flatMap((g) => [g.id, ...(g.subgrupos || []).map((x) => x.id)])
+      .map((id) => [id, true])));
   // Qué módulo muestra el panel derecho (el último de promoción/movilización que se expandió).
   const [moduloLateral, setModuloLateral] = useState('promocion');
-  // Punto 2: selector Actividades/Brigadas dentro del grupo de promoción del voto.
-  const [vistaPromocion, setVistaPromocion] = useState('actividades'); // 'actividades' | 'brigadas'
-
-  // Sincroniza el selector con la capa activa del grupo promoción: si se enciende
-  // la capa de brigadas, el selector pasa a "Brigadas"; si se enciende una de
-  // actividades/conocimiento, pasa a "Actividades".
-  useEffect(() => {
-    const brigActiva = estadoCapas['brigadeo_puntos']?.activa;
-    const actActiva = ['promocion_puntos', 'promocion_cobertura', 'conocimiento_seccion', 'conocimiento_ut']
-      .some((id) => estadoCapas[id]?.activa);
-    if (brigActiva && !actActiva) setVistaPromocion('brigadas');
-    else if (actActiva && !brigActiva) setVistaPromocion('actividades');
-  }, [estadoCapas]);
   const toggleGrupo = useCallback((id) => setGruposAbiertos((p) => {
     const nuevo = { ...p, [id]: !p[id] };
-    if ((id === 'promocion' || id === 'movilizacion') && nuevo[id]) setModuloLateral(id);
+    if (SECCIONES.some((s) => s.id === id && s.panelModulo) && nuevo[id]) setModuloLateral(id);
     return nuevo;
   }), []);
 
@@ -94,7 +153,6 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
   const [filasTabla, setFilasTabla] = useState({}); // { capaId: [propsCompletas] }
   const recibirFilas = useCallback((f) => setFilasTabla(f), []);
   const [tablaAbierta, setTablaAbierta] = useState(false);
-  const [fechaBrigadeo, setFechaBrigadeo] = useState(null); // filtro de calendario del brigadeo
   const [fechaPromocion, setFechaPromocion] = useState(null); // filtro de calendario de actividades
   const [fechasPromocion, setFechasPromocion] = useState([]);  // fechas disponibles de actividades
 
@@ -102,6 +160,11 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
   useEffect(() => {
     fetch(`${API}/promocion-fechas?ambito=${ambito}`, { credentials: 'include' })
       .then((r) => r.json()).then((d) => d.ok && setFechasPromocion(d.fechas || [])).catch(() => {});
+  }, [ambito]);
+  const [fechasBrigadeo, setFechasBrigadeo] = useState([]);   // fechas disponibles de brigadeo
+  useEffect(() => {
+    fetch(`${API}/brigadeo-fechas?ambito=${ambito}`)
+      .then((r) => r.json()).then((d) => d.ok && setFechasBrigadeo(d.fechas || [])).catch(() => {});
   }, [ambito]);
   const [fotosAbiertas, setFotosAbiertas] = useState(null); // { fotos, titulo } o null
 
@@ -171,28 +234,166 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
     setOrdenZ(mover);
   }, []);
 
+  // Cambiar de sección: el mapa muestra SOLO capas base + las de la sección elegida.
+  // Se recuerdan las capas que cada sección tenía encendidas para restaurarlas al volver.
+  // Filtros, orden de capas, opacidades y rangos NO se tocan.
+  const cambiarSeccion = useCallback((nuevaId) => {
+    if (nuevaId === seccionId) return;
+    const guardar = seccionId;
+    setEstadoCapas((prev) => {
+      if (guardar) {
+        activasPorSeccion.current[guardar] = CAPAS
+          .filter((c) => c.grupo === guardar && prev[c.id]?.activa).map((c) => c.id);
+      }
+      const restaurar = activasPorSeccion.current[nuevaId]; // undefined = primera visita
+      const sig = { ...prev };
+      CAPAS.forEach((c) => {
+        if (GRUPOS_COMPARTIDOS.includes(c.grupo)) return;        // las capas base no se tocan
+        if (c.grupo !== nuevaId) sig[c.id] = { ...prev[c.id], activa: false };
+        else if (restaurar) sig[c.id] = { ...prev[c.id], activa: restaurar.includes(c.id) };
+      });
+      return sig;
+    });
+    if (!SECCIONES.some((x) => x.id === nuevaId && x.panorama)) setPanoramaAbierto(false);
+    setSeleccion(null);
+    setGraficaSel(null);
+    setGraficaExpandida(false);
+    setTablaAbierta(false);
+    setGruposAbiertos((p) => ({
+      ...p, [nuevaId]: true,
+      ...Object.fromEntries((SECCIONES.find((x) => x.id === nuevaId)?.claves || []).map((k) => [k, true])),
+    }));
+    if (SECCIONES.some((s) => s.id === nuevaId && s.panelModulo)) setModuloLateral(nuevaId);
+    setSeccionId(nuevaId);
+  }, [seccionId]);
+
   const alSeleccionar = useCallback((capaId, props) => setSeleccion({ capaId, props }), []);
   const recibirMeta = useCallback((endpoint, meta) => {
     setMetas((prev) => (prev[endpoint] ? prev : { ...prev, [endpoint]: meta }));
   }, []);
 
   return (
-    <div className="gp-root">
+    <div className="gp-root" ref={rootRef} style={alto ? { height: alto } : undefined}>
+      {/* Secciones del módulo (derivadas del registro): capas base + una sección a la vez */}
+      {SECCIONES.length > 1 && (
+        <nav className="gp-secciones" role="tablist" aria-label="Secciones del geoportal">
+          {SECCIONES.map((s) => (
+            <button
+              key={s.id}
+              role="tab"
+              aria-selected={s.id === seccionId}
+              className={'gp-seccion-b' + (s.id === seccionId ? ' on' : '')}
+              onClick={() => cambiarSeccion(s.id)}
+            >
+              {s.titulo}
+            </button>
+          ))}
+        </nav>
+      )}
+      {/* KPIs generales (también siguen en el panel derecho de su módulo) */}
+      <KpisEncabezado ambito={ambito} fechaBrigadeo={fechaBrigadeo} fechaPromocion={fechaPromocion} />
       <div className="gp-cuerpo">
-        {/* Panel de capas (izq): filtros + capas */}
-        <aside className={`gp-capas ${panelAbierto ? '' : 'gp-capas-col'}`}>
-          <button className="gp-capas-tog" onClick={() => setPanelAbierto((v) => !v)}>
-            {panelAbierto ? '‹ Capas' : '›'}
-          </button>
-          {panelAbierto && (
-            <>
+        {/* Visualizador */}
+        <div className="gp-visor" ref={visorRef}>
+          <GeoportalMapa
+            ambito={ambito}
+            estadoCapas={estadoCapas}
+            orden={ordenZ}
+            filtros={filtros}
+            onTooltip={alSeleccionar}
+            onMeta={recibirMeta}
+            onConteos={recibirConteos}
+            onCruces={recibirCruces}
+            onResumen={recibirResumen}
+            onFilas={recibirFilas}
+            fechaBrigadeo={fechaBrigadeo}
+            fechaPromocion={fechaPromocion}
+            rangoFecha={rangoBrigadeo}
+          />
+
+          {/* WIDGETS sobre el mapa (estilo control de Leaflet): cada uno abre su ventana. */}
+          <div className="gp-widgets leaflet-bar" role="toolbar" aria-label="Paneles del mapa">
+            <button
+              className={'gp-widget' + (capasAbiertas ? ' on' : '')}
+              data-tip="Capas" aria-label="Capas" aria-expanded={capasAbiertas}
+              onClick={() => setCapasAbiertas((v) => !v)}
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+                <polygon points="12 3 3 8 12 13 21 8 12 3" />
+                <polyline points="3 12.5 12 17.5 21 12.5" />
+                <polyline points="3 17 12 22 21 17" />
+              </svg>
+            </button>
+            <button
+              className={'gp-widget' + (filtrosAbiertos ? ' on' : '')}
+              data-tip="Filtros" aria-label="Filtros" aria-expanded={filtrosAbiertos}
+              onClick={() => setFiltrosAbiertos((v) => !v)}
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+                <polygon points="3 4 21 4 14 12.5 14 20 10 18 10 12.5 3 4" />
+              </svg>
+            </button>
+            {seccion?.panorama && (
+            <button
+              className={'gp-widget' + (panoramaAbierto ? ' on' : '')}
+              data-tip="Métricas generales" aria-label="Métricas generales" aria-expanded={panoramaAbierto}
+              onClick={() => setPanoramaAbierto((v) => !v)}
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+                <line x1="4" y1="20" x2="20" y2="20" />
+                <rect x="5" y="11" width="3.5" height="9" />
+                <rect x="10.25" y="5" width="3.5" height="15" />
+                <rect x="15.5" y="8" width="3.5" height="12" />
+              </svg>
+            </button>
+            )}
+          </div>
+
+          {/* PANORAMA GENERAL (panel inferior): métricas generales en horizontal */}
+          {panoramaAbierto && seccion?.panorama && (
+            <VentanaFlotante
+              id="panorama" titulo="Panorama general" className="gp-vent-pano gp-pano"
+              contenedorRef={visorRef} onCerrar={() => setPanoramaAbierto(false)}
+              extraEncabezado={(
+                <div className="gp-pano-tabs" role="tablist">
+                  <button role="tab" aria-selected={vistaPanorama === 'actividades'}
+                    className={'gp-pano-tab' + (vistaPanorama === 'actividades' ? ' on' : '')}
+                    onClick={() => setVistaPanorama('actividades')}>Otras actividades</button>
+                  <button role="tab" aria-selected={vistaPanorama === 'brigadas'}
+                    className={'gp-pano-tab' + (vistaPanorama === 'brigadas' ? ' on' : '')}
+                    onClick={() => setVistaPanorama('brigadas')}>Brigadas</button>
+                </div>
+              )}
+            >
+              {vistaPanorama === 'actividades' && (
+                <PanelPromocion ambito={ambito} seleccion={null} abierto={true} embebido
+                  fecha={fechaPromocion} onFecha={setFechaPromocion} />
+              )}
+              {vistaPanorama === 'brigadas' && (
+                <PanelBrigadeo ambito={ambito} fecha={fechaBrigadeo} onFecha={cambiarDiaBrigadeo}
+                  filtros={filtros}
+                  capaActiva={estadoCapas['brigadeo_puntos']?.activa}
+                  seleccion={null}
+                  onFotos={(fotos, titulo) => setFotosAbiertas({ fotos, titulo })} />
+              )}
+            </VentanaFlotante>
+          )}
+
+          {/* CAPAS */}
+          {capasAbiertas && (
+            <VentanaFlotante id="capas" titulo="Capas" className="gp-vent-capas"
+              contenedorRef={visorRef} onCerrar={() => setCapasAbiertas(false)}>
             <div className="gp-capas-scroll">
-              {GRUPOS.map((g) => {
-                const capas = capasDeGrupo(g.id)
+              {bloquesVisibles.map((g) => {
+                const capas = g.capas
                   .slice()
                   .sort((a, b) => orden.indexOf(b.id) - orden.indexOf(a.id));
                 const abierto = gruposAbiertos[g.id];
                 if (!capas.length) {
+                  if (g.compartido) return null;
                   return (
                     <section key={g.id} className="gp-grupo gp-grupo-vacio">
                       <h4 className="gp-grupo-h" onClick={() => toggleGrupo(g.id)}>
@@ -203,7 +404,7 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
                   );
                 }
                 return (
-                  <section key={g.id} className="gp-grupo">
+                  <section key={g.id} className={'gp-grupo' + (g.compartido ? ' gp-grupo-base' : '')}>
                     <h4 className="gp-grupo-h" onClick={() => toggleGrupo(g.id)}>
                       {g.titulo} {abierto ? '▾' : '▸'}
                     </h4>
@@ -353,57 +554,41 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
                 );
               })}
             </div>
-
-              {/* Filtros: bloque FIJO al pie del panel (no scrollea con las capas). */}
-              <section className="gp-grupo gp-filtros-b gp-filtros-fijos">
-                <h4 className="gp-grupo-h" onClick={() => setFiltrosAbiertos((v) => !v)}>
-                  Filtros {filtrosAbiertos ? '▾' : '▸'}
-                </h4>
-                {filtrosAbiertos && (
-                  <div className="gp-filtros-campos">
-                    {ORDEN_ESCALAS
-                      .filter((e) => (opcionesFiltro.escalas || []).includes(e) && !ESCALAS_EXCLUIDAS.includes(e))
-                      .map((e) => (
-                        <MultiTypeahead
-                          key={e}
-                          etiqueta={ESCALAS_FILTRO[e].etiqueta}
-                          placeholder={ESCALAS_FILTRO[e].ph}
-                          opciones={(opcionesFiltro[e] || []).map(String)}
-                          seleccion={filtros[e] || []}
-                          onCambiar={(sel) => setFiltros((p) => ({ ...p, [e]: sel }))}
-                        />
-                      ))}
-                    {ORDEN_ESCALAS.filter((e) => (opcionesFiltro.escalas || []).includes(e) && !ESCALAS_EXCLUIDAS.includes(e)).length === 0 && (
-                      <div className="gp-leyenda-vacia">Sin filtros disponibles para este ámbito.</div>
-                    )}
-                  </div>
-                )}
-              </section>
-            </>
+            </VentanaFlotante>
           )}
-        </aside>
 
-        {/* Visualizador */}
-        <div className="gp-visor">
-          <GeoportalMapa
-            ambito={ambito}
-            estadoCapas={estadoCapas}
-            orden={ordenZ}
-            filtros={filtros}
-            onTooltip={alSeleccionar}
-            onMeta={recibirMeta}
-            onConteos={recibirConteos}
-            onCruces={recibirCruces}
-            onResumen={recibirResumen}
-            onFilas={recibirFilas}
-            fechaBrigadeo={fechaBrigadeo}
-            fechaPromocion={fechaPromocion}
-          />
+          {/* FILTROS */}
+          {filtrosAbiertos && (
+            <VentanaFlotante id="filtros" titulo="Filtros" className="gp-vent-filtros"
+              contenedorRef={visorRef} onCerrar={() => setFiltrosAbiertos(false)}>
+              <div className="gp-filtros-campos">
+                {ORDEN_ESCALAS
+                  .filter((e) => (opcionesFiltro.escalas || []).includes(e) && !ESCALAS_EXCLUIDAS.includes(e))
+                  .map((e) => (
+                    <MultiTypeahead
+                      key={e}
+                      etiqueta={ESCALAS_FILTRO[e].etiqueta}
+                      placeholder={ESCALAS_FILTRO[e].ph}
+                      opciones={(opcionesFiltro[e] || []).map(String)}
+                      seleccion={filtros[e] || []}
+                      onCambiar={(sel) => setFiltros((p) => ({ ...p, [e]: sel }))}
+                    />
+                  ))}
+                {ORDEN_ESCALAS.filter((e) => (opcionesFiltro.escalas || []).includes(e) && !ESCALAS_EXCLUIDAS.includes(e)).length === 0 && (
+                  <div className="gp-leyenda-vacia">Sin filtros disponibles para este ámbito.</div>
+                )}
+              </div>
+            </VentanaFlotante>
+          )}
+
           {/* VENTANA FLOTANTE: tabla de atributos de la capa dominante */}
           {tablaAbierta && (() => {
-            const capaDom = ordenZ
+            // Capa dominante de la sección en pantalla (la propia primero; si no, una base).
+            const candidatas = ordenZ
               .map((id) => CAPAS.find((c) => c.id === id))
-              .find((c) => c && estadoCapas[c.id]?.activa && gruposAbiertos[c.grupo]);
+              .filter((c) => c && estadoCapas[c.id]?.activa && gruposAbiertos[claveGrupo(c)]
+                && (!seccion || seccion.grupos.includes(c.grupo)));
+            const capaDom = candidatas.find((c) => c.grupo === seccionId) || candidatas[0];
             if (!capaDom) return null;
             return (
               <TablaAtributos
@@ -440,15 +625,24 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
             return 'elementos';
           };
 
-          // Capa activa dominante: la más arriba en el orden del panel, entre grupos desplegados.
-          const capaDominante = orden
+          // Capa activa dominante: misma regla de siempre, pero acotada a la SECCIÓN en pantalla:
+          // las capas base compartidas no definen el contenido del panel derecho (son lienzo).
+          const capasSeccion = orden
             .map((id) => CAPAS.find((c) => c.id === id))
-            .find((c) => c && estadoCapas[c.id]?.activa && gruposAbiertos[c.grupo]);
+            .filter((c) => c && estadoCapas[c.id]?.activa && gruposAbiertos[claveGrupo(c)]
+              && (!seccion || c.grupo === seccion.id));
+          const capaDominante = capasSeccion[0] || null;
+          // Capa para el botón de tabla: la de la sección o, si no hay, una base encendida.
+          const capaTabla = capaDominante || orden
+            .map((id) => CAPAS.find((c) => c.id === id))
+            .find((c) => c && estadoCapas[c.id]?.activa && gruposAbiertos[claveGrupo(c)]
+              && (!seccion || seccion.grupos.includes(c.grupo))) || null;
           let grupoActivo = capaDominante?.grupo || null;
-          // Sin capa activa: cae al módulo desplegado (promoción o movilización).
-          if (!grupoActivo)
-            grupoActivo = gruposAbiertos.promocion ? 'promocion'
-              : gruposAbiertos.movilizacion ? 'movilizacion' : null;
+          // Sin capa activa: si la sección tiene panel de módulo y está desplegada, se muestra.
+          if (!grupoActivo && seccion?.panelModulo && seccion.claves.some((k) => gruposAbiertos[k]))
+            grupoActivo = seccion.id;
+          // Sólo capas base encendidas: panel sin métricas, con el acceso a la tabla de datos.
+          if (!grupoActivo) grupoActivo = capaTabla?.grupo || null;
           if (!grupoActivo) return null;
 
           // Capas CON gráfica del grupo activo (en orden del panel); la [0] es la más arriba.
@@ -456,6 +650,10 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
             .map((id) => CAPAS.find((c) => c.id === id))
             .filter((c) => c && c.grupo === grupoActivo && c.categoria && estadoCapas[c.id]?.activa);
           const capaGraf = capasGraficaGrupo.find((c) => c.id === graficaSel) || capasGraficaGrupo[0] || null;
+
+          // Detalle propio de la capa dominante (registro: panelDetalle). Las métricas generales de
+          // actividades y brigadas ya no van aquí: viven en el panel inferior "Panorama general".
+          const detalleCapa = capaDominante?.panelDetalle || null;
 
           return (
             <aside className={`pm-root ${derechaColapsada ? 'pm-col' : ''}`}>
@@ -465,34 +663,76 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
               </button>
               {!derechaColapsada && (
                 <div className="pm-cont">
-                  {/* Punto 2: selector Actividades/Brigadas en el grupo de promoción */}
-                  {grupoActivo === 'promocion' && !graficaExpandida && (
-                    <div className="pm-selvista">
-                      <button className={'pm-selvista-b' + (vistaPromocion === 'actividades' ? ' on' : '')}
-                        onClick={() => setVistaPromocion('actividades')}>Actividades</button>
-                      <button className={'pm-selvista-b' + (vistaPromocion === 'brigadas' ? ' on' : '')}
-                        onClick={() => setVistaPromocion('brigadas')}>Brigadas</button>
-                    </div>
+                  {/* BRIGADEOS: filtros de fecha + detalle de la capa (gráfica, registro seleccionado,
+                      avance por capturista), cada sección en su cuadro */}
+                  {detalleCapa === 'brigadeo' && !graficaExpandida && (
+                    <>
+                      <div className="gp-caja">
+                        <div className="gp-caja-h">Rango de fechas</div>
+                        <div className="gp-rango-f">
+                          <label>
+                            <span>De</span>
+                            <input type="date" value={rangoBrigadeo.desde || ''}
+                              min={fechasBrigadeo[0] || undefined}
+                              max={rangoBrigadeo.hasta || fechasBrigadeo[fechasBrigadeo.length - 1] || undefined}
+                              onChange={(e) => cambiarRangoBrigadeo('desde', e.target.value)} />
+                          </label>
+                          <label>
+                            <span>Hasta</span>
+                            <input type="date" value={rangoBrigadeo.hasta || ''}
+                              min={rangoBrigadeo.desde || fechasBrigadeo[0] || undefined}
+                              max={fechasBrigadeo[fechasBrigadeo.length - 1] || undefined}
+                              onChange={(e) => cambiarRangoBrigadeo('hasta', e.target.value)} />
+                          </label>
+                        </div>
+                        {hayRango ? (
+                          <div className="gp-caja-nota">
+                            {rangoBrigadeo.desde ? `Desde ${rangoBrigadeo.desde}` : 'Desde el inicio'}
+                            {rangoBrigadeo.hasta ? ` hasta ${rangoBrigadeo.hasta}` : ' hasta hoy'}
+                            <button className="gp-caja-x"
+                              onClick={() => setRangoBrigadeo({ desde: null, hasta: null })}>limpiar</button>
+                          </div>
+                        ) : (
+                          <div className="gp-caja-nota">Sin rango: se muestra todo el periodo.</div>
+                        )}
+                      </div>
+                      <div className="gp-caja">
+                        <div className="gp-caja-h">Día</div>
+                        <div className="bd-cal">
+                          <input type="date" value={fechaBrigadeo || ''}
+                            min={fechasBrigadeo[0] || undefined} max={fechasBrigadeo[fechasBrigadeo.length - 1] || undefined}
+                            onChange={(e) => cambiarDiaBrigadeo(e.target.value || null)} />
+                          {fechaBrigadeo && <button className="bd-cal-x" onClick={() => cambiarDiaBrigadeo(null)} title="Ver histórico">✕</button>}
+                        </div>
+                        {!fechaBrigadeo && !hayRango && <div className="gp-caja-nota">Mostrando histórico (toda la campaña).</div>}
+                        {!fechaBrigadeo && hayRango && <div className="gp-caja-nota">Elegir un día reemplaza el rango.</div>}
+                      </div>
+                      <GraficaCategorias
+                        titulo={capaDominante.nombre}
+                        unidad={unidadDe(capaDominante)}
+                        conteos={conteos[capaDominante.id] || {}}
+                        categoria={capaDominante.categoria}
+                      />
+                      <PanelBrigadeo modo="detalle" ambito={ambito} fecha={fechaBrigadeo} onFecha={cambiarDiaBrigadeo}
+                        filtros={filtros}
+                        capaActiva={estadoCapas['brigadeo_puntos']?.activa}
+                        rango={rangoBrigadeo}
+                        seleccion={seleccion?.capaId === 'brigadeo_puntos' ? seleccion.props : null}
+                        onFotos={(fotos, titulo) => setFotosAbiertas({ fotos, titulo })} />
+                    </>
                   )}
 
-                  {/* BRIGADAS: métricas de brigadeo (resumen, diálogo, contacto) */}
-                  {grupoActivo === 'promocion' && vistaPromocion === 'brigadas' && (
-                    <PanelBrigadeo ambito={ambito} fecha={fechaBrigadeo} onFecha={setFechaBrigadeo}
-                      filtros={filtros}
-                      capaActiva={estadoCapas['brigadeo_puntos']?.activa}
-                      seleccion={seleccion?.capaId === 'brigadeo_puntos' ? seleccion.props : null}
-                      onFotos={(fotos, titulo) => setFotosAbiertas({ fotos, titulo })} />
-                  )}
-
-                  {/* DATOS GENERALES del módulo — siempre ARRIBA */}
+                  {/* MOVILIZACIÓN: datos generales del módulo (sin cambios) */}
                   {grupoActivo === 'movilizacion' &&
                     <PanelMovilizacion ambito={ambito} seleccion={seleccion} abierto={true} embebido />}
-                  {grupoActivo === 'promocion' && vistaPromocion === 'actividades' && !graficaExpandida && !capaDominante?.conocimiento &&
-                    <PanelPromocion ambito={ambito} seleccion={seleccion} abierto={true} embebido
+
+                  {/* OTRAS ACTIVIDADES: calendario + detalle de la sección / actividad seleccionada */}
+                  {detalleCapa === 'promocion' && !graficaExpandida &&
+                    <PanelPromocion modo="detalle" ambito={ambito} seleccion={seleccion} abierto={true} embebido
                       fecha={fechaPromocion} onFecha={setFechaPromocion} />}
 
                   {/* PASTEL de conocimiento del candidato (ámbito o unidad seleccionada) */}
-                  {grupoActivo === 'promocion' && vistaPromocion === 'brigadas' ? null : capaDominante?.conocimiento && (() => {
+                  {capaDominante?.conocimiento && (() => {
                     const filas = filasTabla[capaDominante.id] || [];
                     const selMismaCapa = seleccion?.capaId === capaDominante.id ? seleccion.props : null;
                     let conoce, efectivos, alcance;
@@ -514,7 +754,7 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
                   })()}
 
                   {/* PANEL DE EXTREMOS (secciones/colonias): cifras del ámbito + top/bottom */}
-                  {!(grupoActivo === 'promocion' && vistaPromocion === 'brigadas') && capaDominante?.resumen && (() => {
+                  {capaDominante?.resumen && (() => {
                     const R = capaDominante.resumen;
                     const filas = resumenes[capaDominante.id] || [];
                     const n = filas.length;
@@ -550,8 +790,8 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
                     );
                   })()}
 
-                  {/* GRÁFICA de la capa activa — ABAJO. En promoción, solo en vista actividades. */}
-                  {!(grupoActivo === 'promocion' && vistaPromocion !== 'actividades') && !capaDominante?.resumen && capaGraf && (
+                  {/* GRÁFICA de la capa activa — ABAJO (brigadeos la muestra en su propio detalle). */}
+                  {detalleCapa !== 'brigadeo' && !capaDominante?.resumen && capaGraf && (
                     <>
                       {capasGraficaGrupo.length > 1 && (
                         <div className="gc-sel">
@@ -598,7 +838,7 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
                   )}
 
                   {/* Botón: mostrar tabla de datos de la capa dominante */}
-                  {capaDominante && (
+                  {capaTabla && (
                     <button className="pm-tabla-btn" title="Mostrar tabla de datos"
                       onClick={() => setTablaAbierta(true)}>
                       <span className="pm-tabla-ico">▤</span> Tabla de datos

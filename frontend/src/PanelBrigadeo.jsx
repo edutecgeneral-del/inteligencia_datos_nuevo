@@ -62,8 +62,8 @@ function DetallePunto({ props, onFotos }) {
       <b style={tono ? { color: tono } : undefined}>{valor}</b></div>
   );
   return (
-    <div className="bd-grafica bd-det">
-      <div className="bd-grafica-h">Registro seleccionado</div>
+    <div className="bd-caja bd-det">
+      <div className="bd-caja-h">Registro seleccionado</div>
       {fila("Brigadista", props.brigadista || "—")}
       {fila("Diálogo efectivo", esEfectivo ? "Sí" : "No", esEfectivo ? "#2e9e5b" : "#d1434a")}
       {esEfectivo && fila("Duración ideal", props.duracion_ideal ? "Sí" : "No",
@@ -100,11 +100,12 @@ function AvanceBrigadistas({ data, agrupar, onAgrupar, expandido, onExpandir, on
   // Vista NORMAL (compacta): título + botón para expandir.
   if (!expandido) {
     return (
-      <div className="bd-grafica">
-        <div className="bd-grafica-h">Avance por capturista</div>
+      <div className="bd-caja">
+        <div className="bd-caja-h">Avance por capturista</div>
         <div className="bd-brig-tot">
           <b>{data.total_grupos}</b> {agrupar === "brigada" ? "brigadas" : "capturistas"} · <b>{Number(data.total_visitas).toLocaleString("es-MX")}</b> viviendas
         </div>
+
         <button className="bd-verdetalle" onClick={onExpandir}>Ver detalle por capturista →</button>
       </div>
     );
@@ -163,7 +164,10 @@ function AvanceBrigadistas({ data, agrupar, onAgrupar, expandido, onExpandir, on
   );
 }
 
-export default function PanelBrigadeo({ ambito, fecha, onFecha, filtros, seleccion, onFotos, capaActiva }) {
+// modo 'general'  → métricas generales (calendario, pestañas, cifras y gráficas): panel "Panorama general".
+// modo 'detalle'  → sólo lo propio de la capa de brigadeos: detalle del punto seleccionado y avance
+//                   por capturista (panel derecho; el calendario y la gráfica de la capa los pone el shell).
+export default function PanelBrigadeo({ ambito, fecha, onFecha, filtros, seleccion, onFotos, capaActiva, modo = "general", rango }) {
   const [m, setM] = useState(null);       // métricas
   const [g, setG] = useState(null);       // gráficas
   const [brig, setBrig] = useState(null); // avance por brigadista (punto 6)
@@ -192,6 +196,7 @@ export default function PanelBrigadeo({ ambito, fecha, onFecha, filtros, selecci
 
   // Métricas + gráficas, re-cargando cuando cambia la fecha.
   useEffect(() => {
+    if (modo === "detalle") return; // el detalle de capa no usa las métricas generales
     setCargando(true);
     const qf = fecha ? `&fecha=${fecha}` : "";
     Promise.all([
@@ -201,14 +206,15 @@ export default function PanelBrigadeo({ ambito, fecha, onFecha, filtros, selecci
       if (dm.ok) setM(dm.metricas);
       if (dg.ok) setG(dg.graficas);
     }).catch(() => {}).finally(() => setCargando(false));
-  }, [ambito, fecha]);
+  }, [ambito, fecha, modo]);
 
   // Avance por brigadista/brigada — afectado por fecha, filtros de sección/colonia y modo.
   useEffect(() => {
     const qf = fecha ? `&fecha=${fecha}` : "";
-    fetch(`${API}/geoportal/brigadeo-por-brigadista?ambito=${ambito}${qf}${qFiltros}&agrupar=${agrupar}`)
+    const qr = (rango?.desde ? `&desde=${rango.desde}` : "") + (rango?.hasta ? `&hasta=${rango.hasta}` : "");
+    fetch(`${API}/geoportal/brigadeo-por-brigadista?ambito=${ambito}${qf}${qr}${qFiltros}&agrupar=${agrupar}`)
       .then((r) => r.json()).then((d) => { if (d.ok) setBrig(d.data); }).catch(() => {});
-  }, [ambito, fecha, qFiltros, agrupar]);
+  }, [ambito, fecha, rango?.desde, rango?.hasta, qFiltros, agrupar]);
 
   // Vista expandida: solo la gráfica de detalle por capturista, a panel completo.
   if (expandido) {
@@ -217,6 +223,19 @@ export default function PanelBrigadeo({ ambito, fecha, onFecha, filtros, selecci
         <AvanceBrigadistas data={brig} agrupar={agrupar} onAgrupar={setAgrupar}
           expandido={true} onVolver={() => setExpandido(false)}
           fecha={fecha} onFecha={onFecha} fechas={fechas} />
+      </div>
+    );
+  }
+
+  // Detalle de capa (panel derecho): punto seleccionado + avance por capturista.
+  if (modo === "detalle") {
+    return (
+      <div className="bd">
+        {seleccion && <DetallePunto props={seleccion} onFotos={onFotos} />}
+        {capaActiva && (
+          <AvanceBrigadistas data={brig} agrupar={agrupar} onAgrupar={setAgrupar}
+            expandido={false} onExpandir={() => setExpandido(true)} />
+        )}
       </div>
     );
   }
@@ -269,13 +288,8 @@ export default function PanelBrigadeo({ ambito, fecha, onFecha, filtros, selecci
                   { clave: "no_sabe", etiqueta: "No sabe", valor: g?.opinion?.no_sabe || 0 },
                 ]} />
               </div>
-              {/* Punto 7: detalle del registro seleccionado (si hay uno) */}
-              {seleccion && <DetallePunto props={seleccion} onFotos={onFotos} />}
-              {/* Avance por capturista — solo si la capa de brigadas está activa */}
-              {capaActiva && (
-                <AvanceBrigadistas data={brig} agrupar={agrupar} onAgrupar={setAgrupar}
-                  expandido={false} onExpandir={() => setExpandido(true)} />
-              )}
+              {/* El detalle del punto y el avance por capturista (propios de la capa) viven en
+                  modo "detalle", en el panel derecho. */}
             </>
           )}
 

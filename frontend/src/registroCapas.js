@@ -4,11 +4,45 @@
 // Cada sección del módulo (base/electoral/promocion/movilizacion) es un GRUPO de capas.
 
 // Grupos y su orden de aparición en el panel.
+// El shell (PanelGeoportal) DERIVA las secciones de esta lista, sin nombres escritos a mano:
+//   · compartido: true  → el grupo acompaña a TODAS las secciones (p. ej. capas base).
+//   · cada grupo sin `compartido` es una SECCIÓN = grupos compartidos + ese grupo.
+//   · panelModulo: true → la sección tiene panel derecho de módulo (métricas generales
+//                         arriba, aun sin capa encendida).
+//   · panoramaGeneral: true → la sección muestra el widget "Métricas generales" (panel inferior).
+//   · subgrupos: [...]  → el panel izquierdo divide la sección en estos encabezados
+//                         colapsables; cada capa elige el suyo con `subgrupo`.
+// Opción de capa para el panel derecho de Promoción (sólo detalle de la capa; las métricas
+// generales viven en el panel inferior "Panorama general"):
+//   · panelDetalle: 'brigadeo' | 'promocion' → qué detalle propio muestra la capa.
+//   · campoFecha: 'fecha' → propiedad de fecha de cada registro; habilita el filtro por rango.
+// Agregar una sección nueva = agregar un grupo aquí + sus capas en CAPAS.
 export const GRUPOS = [
-  { id: 'base',         titulo: 'Capas base' },
+  { id: 'base',         titulo: 'Capas base', compartido: true },
   { id: 'electoral',    titulo: 'Mapa electoral' },
-  { id: 'promocion',    titulo: 'Promoción del voto' },
-  { id: 'movilizacion', titulo: 'Movilización y defensa' },
+  { id: 'promocion',    titulo: 'Promoción del voto',     panoramaGeneral: true,
+    // Subgrupos: la sección se muestra dividida en estos encabezados (el título del grupo
+    // sólo da nombre a la pestaña). Cada capa se asigna con `subgrupo` en CAPAS.
+    subgrupos: [
+      { id: 'promo_brigada', titulo: 'Actividades de brigada' },
+      { id: 'promo_otras',   titulo: 'Otras actividades' },
+    ] },
+  { id: 'movilizacion', titulo: 'Movilización y defensa', panelModulo: true },
+];
+
+// KPIs del encabezado del geoportal (barra bajo las pestañas de sección). Declarativos: el
+// componente KpisEncabezado sólo lee estos descriptores. Todos respetan el ámbito del tenant
+// y el calendario de su módulo (`fecha`: 'brigadeo' | 'promocion').
+//   · campo   → lee un campo de las métricas del módulo.
+//   · suma    → suma esos campos sobre todas las filas del desglose por brigadista.
+//   · cuenta  → cuenta los registros de una capa de puntos cuyo `campo` valga `valor`.
+export const KPIS_ENCABEZADO = [
+  { id: 'brigadas_activas', etiqueta: 'Brigadas activas', fecha: 'brigadeo',
+    fuente: 'brigadeo-metricas', campo: 'brigadas_activas' },
+  { id: 'dialogos_totales', etiqueta: 'Diálogos totales', fecha: 'brigadeo',
+    fuente: 'brigadeo-por-brigadista', suma: ['efectivos', 'rechazados', 'cancelados'] },
+  { id: 'visitas_candidato', etiqueta: 'Visitas del candidato', fecha: 'promocion',
+    fuente: 'promocion-puntos', cuenta: { campo: 'actividad', valor: 'visita' } },
 ];
 
 // Actividades de promoción (mismas claves/colores que el catálogo core.campana_actividad_cat).
@@ -428,6 +462,7 @@ export const CAPAS = [
     id: 'conocimiento_seccion',
     nombre: 'Conocimiento del candidato (sección)',
     grupo: 'promocion',
+    subgrupo: 'promo_brigada',
     escala: 'seccion',
     geom: 'poligono',
     endpoint: '/api/geoportal/conocimiento-seccion',
@@ -455,6 +490,7 @@ export const CAPAS = [
     id: 'conocimiento_ut',
     nombre: 'Conocimiento del candidato (UT-colonia)',
     grupo: 'promocion',
+    subgrupo: 'promo_brigada',
     escala: 'ut',
     geom: 'poligono',
     endpoint: '/api/geoportal/conocimiento-ut',
@@ -480,8 +516,10 @@ export const CAPAS = [
   // Cobertura por sección: coroplético continuo por nº de actividades (0 → rojo, más → verde).
   {
     id: 'promocion_cobertura',
-    nombre: 'Actividades por sección',
+    nombre: 'Otras actividades (sección)',
     grupo: 'promocion',
+    subgrupo: 'promo_otras',
+    panelDetalle: 'promocion',
     escala: 'seccion',
     geom: 'poligono',
     endpoint: '/api/geoportal/promocion-cobertura',
@@ -506,8 +544,10 @@ export const CAPAS = [
   // Puntos de actividad: círculo coloreado por tipo de actividad, con filtro por actividad.
   {
     id: 'promocion_puntos',
-    nombre: 'Actividades (puntos)',
+    nombre: 'Otras actividades',
     grupo: 'promocion',
+    subgrupo: 'promo_otras',
+    panelDetalle: 'promocion',
     escala: 'seccion',
     geom: 'punto',
     radio: 5,
@@ -546,6 +586,7 @@ export const CAPAS = [
     id: 'promocion_rutas',
     nombre: 'Rutas de brigada',
     grupo: 'promocion',
+    subgrupo: 'promo_brigada',
     escala: 'seccion',
     geom: 'linea',
     endpoint: '/api/geoportal/promocion-rutas',
@@ -566,8 +607,11 @@ export const CAPAS = [
   // Brigadeo puerta a puerta: cada punto es una vivienda visitada / persona entrevistada.
   {
     id: 'brigadeo_puntos',
-    nombre: 'Brigadas (puntos)',
+    nombre: 'Brigadeos',
     grupo: 'promocion',
+    subgrupo: 'promo_brigada',
+    panelDetalle: 'brigadeo',
+    campoFecha: 'fecha',   // propiedad con la fecha del registro (filtro por rango de fechas)
     escala: 'seccion',
     geom: 'punto',
     radio: 5,

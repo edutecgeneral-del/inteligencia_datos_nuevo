@@ -14,7 +14,7 @@ const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/ge
 
 export default function GeoportalMapa({
   ambito, estadoCapas, orden, filtros, onTooltip, onMeta, onConteos, onCruces, onResumen, onFilas,
-  fechaBrigadeo, fechaPromocion,
+  fechaBrigadeo, fechaPromocion, rangoFecha,
 }) {
   const L = useLeaflet();
   const contenedorRef = useRef(null);
@@ -131,6 +131,14 @@ export default function GeoportalMapa({
       // esa clave debe coincidir (unión dentro de la escala); si no la posee, esa escala no lo
       // excluye. Entre escalas distintas: intersección (todas deben pasar).
       const pasaFiltro = (props) => {
+        // Rango de fechas (sólo capas que declaran `campoFecha`, p. ej. brigadeos): lo aplica el
+        // cliente sobre la propiedad de fecha de cada registro.
+        if (capa.campoFecha && rangoFecha && (rangoFecha.desde || rangoFecha.hasta)) {
+          const d = String(props[capa.campoFecha] || '').slice(0, 10);
+          if (!d) return false;
+          if (rangoFecha.desde && d < rangoFecha.desde) return false;
+          if (rangoFecha.hasta && d > rangoFecha.hasta) return false;
+        }
         const f = filtros || {};
         const inc = (arr, val) => arr.map(String).includes(String(val));
         // Distrito federal
@@ -299,7 +307,7 @@ export default function GeoportalMapa({
     if (onCrucesRef.current) onCrucesRef.current(cruces);
     if (onResumenRef.current) onResumenRef.current(resumenes);
     if (onFilasRef.current) onFilasRef.current(filasTabla);
-  }, [L, mapaListo, datos, estadoCapas, orden, filtros, fechaBrigadeo, fechaPromocion]);
+  }, [L, mapaListo, datos, estadoCapas, orden, filtros, fechaBrigadeo, fechaPromocion, rangoFecha]);
 
   return <div ref={contenedorRef} className="gp-mapa" />;
 }

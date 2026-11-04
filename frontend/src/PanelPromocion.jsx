@@ -26,7 +26,9 @@ function Kpi({ valor, etiqueta }) {
   );
 }
 
-export default function PanelPromocion({ ambito, seleccion, abierto, embebido, fecha, onFecha }) {
+// modo 'general' → métricas generales (cobertura, KPIs, avance por actividad): panel "Panorama general".
+// modo 'detalle' → calendario + detalle de lo seleccionado en el mapa (panel derecho).
+export default function PanelPromocion({ ambito, seleccion, abierto, embebido, fecha, onFecha, modo = 'general' }) {
   const [colapsado, setColapsado] = useState(false);
   const [gen, setGen] = useState(null);
   const [detalle, setDetalle] = useState(null);
@@ -40,13 +42,14 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
   }, [ambito]);
 
   useEffect(() => {
+    if (modo === 'detalle') return undefined; // el detalle no usa las métricas generales
     let vivo = true;
     setGen(null);
     const qf = fecha ? `&fecha=${fecha}` : '';
     fetch(`${API}/promocion-metricas?ambito=${ambito}${qf}`, { credentials: 'include' })
       .then((r) => r.json()).then((m) => { if (vivo) setGen(m); }).catch(() => {});
     return () => { vivo = false; };
-  }, [ambito, fecha]);
+  }, [ambito, fecha, modo]);
 
   useEffect(() => {
     if (!seleccion) { setDetalle(null); return; }
@@ -80,7 +83,7 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
 
   const cuerpo = (
     <>
-      <h3 className="pm-titulo">Promoción del voto</h3>
+      {modo === 'general' && <h3 className="pm-titulo">Promoción del voto</h3>}
       {/* Calendario: afecta capa de actividades y métricas (como en brigadas) */}
       {onFecha && (
         <>
@@ -94,7 +97,7 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
           {!fecha && <div className="bd-cal-nota">Mostrando histórico (toda la campaña)</div>}
         </>
       )}
-      {gen && (
+      {modo === 'general' && gen && (
         <div className="pm-bloque">
           <Barra label="Cobertura acumulada" realizado={gen.secciones_cubiertas}
             meta={gen.secciones_total} color="#2e9e5b" />
@@ -114,9 +117,9 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
           )}
         </div>
       )}
-      {!gen && <div className="pm-vacio">Cargando métricas…</div>}
+      {modo === 'general' && !gen && <div className="pm-vacio">Cargando métricas…</div>}
 
-      {detalle?.tipo === 'seccion' && (
+      {modo === 'detalle' && detalle?.tipo === 'seccion' && (
         <div className="pm-bloque pm-detalle">
           <div className="pm-detalle-h">Sección {detalle.data.seccion}</div>
           <Barra label="Cobertura de la sección" realizado={detalle.data.total_actividades}
@@ -140,7 +143,7 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
         </div>
       )}
 
-      {detalle?.tipo === 'actividad' && (
+      {modo === 'detalle' && detalle?.tipo === 'actividad' && (
         <div className="pm-bloque pm-detalle">
           <div className="pm-detalle-h" style={{ color: detalle.data.color }}>{detalle.data.actividad}</div>
           <dl className="pm-dl">
