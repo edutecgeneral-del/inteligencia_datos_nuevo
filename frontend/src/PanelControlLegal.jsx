@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import "./PanelControlLegal.css";
 
+import { opcionesCampana } from "./campanaActiva.js";
 /*
  * PanelControlLegal — Módulo 6: Control Legal, Fiscalización y Defensa.
  * Centro de control del blindaje jurídico. Barra superior con semáforo de riesgo
@@ -24,7 +25,7 @@ export default function PanelControlLegal({ municipioId = 1, ambitoId, usuario }
   useEffect(() => {
     let vivo = true;
     setEstado("cargando");
-    fetch(`${API}/monitor?ambito=${ambito}`, { credentials: "include" })
+    fetch(`${API}/monitor?ambito=${ambito}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { if (!vivo) return; setData(d); setEstado(d.estado === "ok" ? "listo" : "sin_datos"); })
       .catch((e) => { if (vivo) { setErrMsg(e.message); setEstado("error"); } });

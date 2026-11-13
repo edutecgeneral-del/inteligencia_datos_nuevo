@@ -5,6 +5,7 @@ import MapaCoropletico from "./MapaCoropletico";
 import "./PanelEstrategia.css";
 import "./ResumenTarjeta.css";
 
+import { opcionesCampana } from "./campanaActiva.js";
 /*
  * PanelEstrategia — módulo 2 del Tablero Electoral.
  * CAPA 1: lienzo de 3 columnas con las 10 tarjetas colapsables.
@@ -24,7 +25,7 @@ const ESTADO_INFO = {
 };
 const ORDEN_COLUMNAS = ["identidad", "posicionamiento", "despliegue"];
 
-export default function PanelEstrategia({ municipioId = 1, usuario }) {
+export default function PanelEstrategia({ municipioId = 1, usuario, campana }) {
   const [config, setConfig] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
@@ -32,12 +33,14 @@ export default function PanelEstrategia({ municipioId = 1, usuario }) {
   const [editando, setEditando] = useState(null);    // tarjeta en edición (panel detalle)
   const [verMapa, setVerMapa] = useState(false);     // vista de mapa conceptual (Estrategia General)
 
-  const puedeEditar = usuario?.rol === "admin";
+  // Fase 1: edita quien tenga permiso de configurar en la campaña elegida (admin de
+  // cliente o admin global); el backend exige lo mismo (requierePermiso("configurar")).
+  const puedeEditar = campana ? campana.permisos?.configurar === true : usuario?.rol === "admin";
 
   const cargar = useCallback(() => {
     let vivo = true;
     setCargando(true); setError(null);
-    fetch(`${API}/api/estrategia?municipio=${municipioId}`, { credentials: "include" })
+    fetch(`${API}/api/estrategia?municipio=${municipioId}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { if (vivo) { setConfig(d); setCargando(false); } })
       .catch((e) => { if (vivo) { setError(e.message); setCargando(false); } });

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import GestionActores from "./GestionActores";
 import "./GestionTemas.css";
 
+import { opcionesCampana } from "./campanaActiva.js";
 /*
  * GestionTemas — Fase B del topic modeling: curación de temas descubiertos.
  * El equipo revisa los temas que sugirió el modelo (BERTopic) y los:
@@ -24,7 +25,7 @@ function PanelTemas({ ambito }) {
 
   function cargar() {
     setEstado("cargando");
-    fetch(`${API}/temas-curar?ambito=${ambito}`, { credentials: "include" })
+    fetch(`${API}/temas-curar?ambito=${ambito}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { setData(d); setEstado(d?.estado === "ok" ? "listo" : "sin_temas"); })
       .catch(() => setEstado("error"));
@@ -32,11 +33,10 @@ function PanelTemas({ ambito }) {
   useEffect(cargar, [ambito]);
 
   async function accion(tema_id, acc, extra = {}) {
-    const r = await fetch(`${API}/temas-curar`, {
-      method: "POST", credentials: "include",
-      headers: { "Content-Type": "application/json" },
+    const r = await fetch(`${API}/temas-curar`, opcionesCampana({
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tema_id, accion: acc, ambito, ...extra }),
-    }).then((x) => x.json());
+    })).then((x) => x.json());
     if (r.ok) { setMsg(""); cargar(); }
     else setMsg(r.error || "Error en la acción");
   }
@@ -141,7 +141,7 @@ function ModalMenciones({ ambito, tema, onCerrar }) {
   const LIMITE = 30;
   useEffect(() => {
     const p = new URLSearchParams({ ambito, tema_id: tema.id, limite: LIMITE, offset });
-    fetch(`${API}/tema-menciones?${p}`, { credentials: "include" })
+    fetch(`${API}/tema-menciones?${p}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null)).then(setData).catch(() => setData(null));
   }, [ambito, tema.id, offset]);
   const menciones = data?.menciones || [];

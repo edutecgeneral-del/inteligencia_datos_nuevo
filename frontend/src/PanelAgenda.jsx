@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import "./PanelAgenda.css";
 
+import { opcionesCampana } from "./campanaActiva.js";
 /*
  * PanelAgenda — Módulo 7: Agenda del Candidato.
  * Centro de mando operativo. Estructura del documento:
@@ -43,7 +44,7 @@ export default function PanelAgenda({ municipioId = 1, ambitoId, usuario }) {
     setEstado("cargando");
     const { desde, hasta } = rangoSemana(semanaOffset);
     const p = new URLSearchParams({ ambito, desde: desde.toISOString(), hasta: hasta.toISOString() });
-    fetch(`${API}/monitor?${p}`, { credentials: "include" })
+    fetch(`${API}/monitor?${p}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { if (!vivo) return; setData(d); setEstado(d.estado === "ok" ? "listo" : "sin_datos"); })
       .catch((e) => { if (vivo) { setErrMsg(e.message); setEstado("error"); } });

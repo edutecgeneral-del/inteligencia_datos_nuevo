@@ -3,6 +3,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./PanelFocusGroups.css";
 
+import { opcionesCampana } from "./campanaActiva.js";
 /*
  * PanelFocusGroups — Componente 1.3 del Diagnóstico: Inteligencia Cualitativa.
  * Muestra los hallazgos de grupos focales (subidos por el equipo de investigación):
@@ -29,7 +30,7 @@ export default function PanelFocusGroups({ ambitoId }) {
     setEstado("cargando");
     const p = new URLSearchParams({ ambito: ambitoId });
     if (grupo) p.set("grupo", grupo);
-    fetch(`${API}?${p}`, { credentials: "include" })
+    fetch(`${API}?${p}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { setData(d); setEstado(d.estado === "con_datos" ? "listo" : "sin_datos"); })
       .catch((e) => { setErr(e.message); setEstado("error"); });
@@ -154,10 +155,10 @@ function FormularioCarga({ ambitoId, grupos, onGuardado }) {
   const [grupoId, setGrupoId] = useState("");
   const [g, setG] = useState({ titulo: "", fecha: "", sede: "", moderador: "", n_participantes: "", perfil_participantes: "", casa_encuestadora: "" });
   const [msg, setMsg] = useState("");
-  const post = (url, body) => fetch(`${API}/${url}`, {
-    method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+  const post = (url, body) => fetch(`${API}/${url}`, opcionesCampana({
+    method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-  }).then((r) => r.json());
+  })).then((r) => r.json());
 
   async function crearGrupo() {
     if (!g.titulo || !g.fecha) { setMsg("Título y fecha son obligatorios"); return; }
@@ -292,7 +293,7 @@ function MapaColonias({ ambitoId, grupo }) {
     let vivo = true;
     const p = new URLSearchParams({ ambito: ambitoId });
     if (grupo) p.set("grupo", grupo);
-    fetch(`${API}/colonias-geo?${p}`, { credentials: "include" })
+    fetch(`${API}/colonias-geo?${p}`, opcionesCampana())
       .then((r) => r.json())
       .then((geo) => {
         if (!vivo || !elRef.current) return;

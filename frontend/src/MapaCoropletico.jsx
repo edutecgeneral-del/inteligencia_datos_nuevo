@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import "./MapaCoropletico.css";
 
+import { opcionesCampana } from "./campanaActiva.js";
 /*
  * MapaCoropletico — mini-mapa de secciones electorales coloreadas por tipo de
  * votante (Relato Territorial, documento §1.1). SVG puro, sin librería de mapas.
@@ -35,7 +36,7 @@ export default function MapaCoropletico({ municipioId = 1, alto = 220, onSeccion
   useEffect(() => {
     let vivo = true;
     setCargando(true); setError(null);
-    fetch(`${API}/api/estrategia/relato-mapa?municipio=${municipioId}`, { credentials: "include" })
+    fetch(`${API}/api/estrategia/relato-mapa?municipio=${municipioId}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { if (vivo) { setGeo(d); setCargando(false); } })
       .catch((e) => { if (vivo) { setError(e.message); setCargando(false); } });

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import "./PanelMediatico.css";
 
+import { opcionesCampana } from "./campanaActiva.js";
 /*
  * PanelMediatico — Módulo 4: Monitoreo Mediático (medios de comunicación).
  * Distinto del Digital (redes): notas de prensa/radio/TV/portales del Directorio
@@ -52,8 +53,8 @@ export default function PanelMediatico({ municipioId = 1, ambitoId, usuario }) {
     let vivo = true;
     setEstado("cargando");
     Promise.all([
-      fetch(`${API}/monitor?${params()}`, { credentials: "include" }).then((r) => r.json()),
-      fetch(`${API}/vs-redes?${params()}`, { credentials: "include" }).then((r) => r.json()),
+      fetch(`${API}/monitor?${params()}`, opcionesCampana()).then((r) => r.json()),
+      fetch(`${API}/vs-redes?${params()}`, opcionesCampana()).then((r) => r.json()),
     ]).then(([mon, vs]) => {
       if (!vivo) return;
       setData(mon); setVsRedes(vs);

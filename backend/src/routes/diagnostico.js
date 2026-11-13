@@ -3,15 +3,26 @@
 // Devuelve el estado real de sus 5 componentes desde core.diagnostico_config:
 // datos donde existen (redes/medios), contrato donde aún no (electoral/encuestas/focus).
 import { Router } from "express";
-import { pool, SCHEMA } from "../db.js";
+import { SCHEMA } from "../db.js";
+import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+import { consultaCampana } from "../lib/campana.js";
 
 const router = Router();
 
+// ── Fase 1 (contexto de campaña) ──────────────────────────────────────────────
+// La campaña elegida llega en la cabecera 'x-campana-id'. requierePermiso valida que el
+// usuario tenga acceso a ella y deja req.contexto { campana_id, ambito_id, cliente_id,
+// rol_sistema, permisos }. El ámbito SIEMPRE sale de la campaña (se ignoran ?ambito= y
+// ?municipio=), y las consultas corren con consultaCampana() para que las funciones SQL
+// que derivan la campaña del ámbito (territorio_campana_activa) usen la elegida.
+const lectura   = [requiereAuth, requierePermiso("consultar")];
+const escritura = [requiereAuth, requierePermiso("editar")];
+
 // GET /api/diagnostico?municipio=1
-router.get("/diagnostico", async (req, res) => {
-  const municipioId = parseInt(req.query.municipio, 10) || 1;
+router.get("/diagnostico", ...lectura, async (req, res) => {
+  const municipioId = req.contexto.ambito_id;   // ámbito de la campaña elegida
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.diagnostico_config($1) AS config`,
       [municipioId]
     );

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import "./PanelRedes.css";
+import { opcionesCampana } from "./campanaActiva.js";
 import {
   SemaforoTono, BarrasDiariasTono, BarrasTemas, ListaCuentas,
 } from "./graficosRedes";
@@ -35,7 +36,7 @@ export default function PanelRedes({ ambitoId = null }) {
     let vivo = true;
     setEstado("cargando");
     const q = ambitoId != null ? `?ambito=${encodeURIComponent(ambitoId)}` : "";
-    fetch(`${API}${q}`, { credentials: "include" })
+    fetch(`${API}${q}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => {
         if (!vivo) return;

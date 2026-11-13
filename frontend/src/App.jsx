@@ -52,8 +52,13 @@ const TABLEROS = {
   servicios_urbanos: PanelServiciosUrbanos,
 };
 
-// Módulos que ya trabajan por CAMPAÑA ELEGIDA (fase 1). Se agregan conforme se migran.
-const MODULOS_POR_CAMPANA = new Set(["territorio"]);
+// Módulos que trabajan por CAMPAÑA ELEGIDA (fase 1). Reciben la campaña, mandan
+// 'x-campana-id' en cada petición y se remontan al cambiarla.
+// 'captura' queda fuera: la app de campo toma la campaña de la membresía del capturista.
+const MODULOS_POR_CAMPANA = new Set([
+  "diagnostico", "estrategia", "territorio", "digital", "mediatico",
+  "control_legal", "agenda", "altas",
+]);
 
 // CAMPAÑAS: mapea la clave del módulo a su panel.
 // Se agrega aquí cada módulo del tablero electoral conforme se construye.
@@ -198,8 +203,8 @@ function AppPlataforma() {
           : porCampana && !campana
             ? <div className="app-vacio">Tu usuario no tiene una campaña con acceso a este módulo.</div>
             : porCampana
-              ? <Detalle key={campana.id} campana={campana} ambitoId={campana.ambito.id}
-                         municipioId={usuario.municipio_id} usuario={usuario} contexto={contexto} />
+              ? <Detalle key={campana.id} campana={campana} campanaId={campana.id} ambitoId={campana.ambito.id}
+                         municipioId={campana.ambito.id} usuario={usuario} contexto={contexto} />
               : <Detalle municipioId={usuario.municipio_id} usuario={usuario} contexto={contexto} />}
       </div>
     </div>

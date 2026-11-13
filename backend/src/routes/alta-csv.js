@@ -14,6 +14,8 @@ import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 
+import { asignarContrasena, rolUsaTablero } from "../lib/credenciales.js";
+
 const router = Router();
 
 // Resuelve la campaña activa a partir del contexto. Sigue el patrón del sistema
@@ -334,7 +336,13 @@ router.post("/alta-individual",
       );
       const salida = r.rows[0].r;
       if (!salida.ok) return res.status(422).json(salida); // p.ej. "un coordinador no puede crear admin"
-      res.json({ ok: true, ...salida,
+      // Fase 1: si el rol entra al tablero (coordinador, admin de cliente), se le genera
+      // usuario y contraseña. Se devuelven UNA sola vez para entregarlos a la persona.
+      let acceso_tablero = null;
+      if (salida.usuario_id && (await rolUsaTablero(pool, b.rol))) {
+        acceso_tablero = await asignarContrasena(pool, salida.usuario_id);
+      }
+      res.json({ ok: true, ...salida, acceso_tablero,
         nombre: `${b.nombre} ${b.apellido_pat} ${b.apellido_mat || ""}`.trim() });
     } catch (e) {
       console.error("✗ alta-individual:", e.message);

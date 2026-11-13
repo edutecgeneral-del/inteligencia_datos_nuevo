@@ -4,41 +4,44 @@
 //   GET /api/electoral/analisis        -> core.analisis_electoral(ambito_id, ...)  (5 indicadores + config + resumen)
 //   GET /api/electoral/secciones-geo   -> GeoJSON de polígonos reales de geo.secciones (simplificados)
 //
-// El ámbito sale de la sesión del usuario (req.usuario.municipio_id, que apunta a
-// core.ambito). Un superusuario (rol 'admin') puede mirar otro ámbito con ?ambito=N.
+// El ámbito sale de la CAMPAÑA elegida (fase 1). El admin global puede afinar el análisis
+// (nivel/tipo/entidad/...), pero no cambiar de ámbito por URL.
 import { Router } from "express";
-import { pool, SCHEMA } from "../db.js";
-import { requiereAuth } from "../middleware/auth.js";
+import { SCHEMA } from "../db.js";
+import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+import { consultaCampana } from "../lib/campana.js";
 
 const router = Router();
 
-// Resuelve el id de ámbito a partir del usuario logueado (req.usuario.municipio_id
-// apunta a core.ambito). Si no lo trae, cae al default 1.
-function ambitoDe(req) {
-  const m = req.usuario && req.usuario.municipio_id;
-  return Number.isInteger(m) ? m : 1;
-}
+// ── Fase 1 (contexto de campaña) ──────────────────────────────────────────────
+// La campaña elegida llega en la cabecera 'x-campana-id'. requierePermiso valida que el
+// usuario tenga acceso a ella y deja req.contexto { campana_id, ambito_id, cliente_id,
+// rol_sistema, permisos }. El ámbito SIEMPRE sale de la campaña (se ignoran ?ambito= y
+// ?municipio=), y las consultas corren con consultaCampana() para que las funciones SQL
+// que derivan la campaña del ámbito (territorio_campana_activa) usen la elegida.
+const lectura   = [requiereAuth, requierePermiso("consultar")];
+const escritura = [requiereAuth, requierePermiso("editar")];
 
-// ¿el usuario puede cambiar el ámbito de análisis? Solo el rol 'admin'
-// (mismo criterio que requiereRol("admin") del middleware).
+// Ámbito de la campaña elegida.
+function ambitoDe(req) { return req.contexto.ambito_id; }
+// Ajuste fino del análisis (nivel/tipo/entidad/...): solo admin global o superusuario.
+// Ya NO se cambia de ámbito por URL: para otro ámbito se elige otra campaña.
 function esSuperusuario(req) {
-  return (req.usuario && req.usuario.rol) === "admin";
+  return req.contexto?.es_admin_global === true || req.contexto?.es_superusuario === true;
 }
 
 // parsea un entero de query o devuelve null
 function qInt(v) { const n = parseInt(v, 10); return Number.isInteger(n) ? n : null; }
 
 // GET /api/electoral/analisis
-// Por defecto usa el ámbito de la sesión. Un superusuario puede anularlo con
-// ?ambito=N (id de core.ambito) o con nivel/tipo/entidad/... para anulación fina.
+// Usa el ámbito de la campaña elegida. El admin global puede afinar con
+// nivel/tipo/entidad/... (anulación fina).
 // Devuelve el JSON completo de la función maestra: { config, resumen, secciones[] }
-router.get("/electoral/analisis", requiereAuth, async (req, res) => {
+router.get("/electoral/analisis", ...lectura, async (req, res) => {
   let ambitoId = ambitoDe(req);
 
   let nivel = null, tipo = null, ent = null, mun = null, df = null, dl = null;
   if (esSuperusuario(req)) {
-    const ambito = qInt(req.query.ambito);
-    if (ambito != null) ambitoId = ambito;
     nivel = req.query.nivel || null;
     tipo  = req.query.tipo || null;
     ent   = qInt(req.query.entidad);
@@ -48,7 +51,7 @@ router.get("/electoral/analisis", requiereAuth, async (req, res) => {
   }
 
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.analisis_electoral($1,$2,$3,$4,$5,$6,$7) AS data`,
       [ambitoId, nivel, tipo, ent, mun, df, dl]
     );
@@ -67,14 +70,10 @@ router.get("/electoral/analisis", requiereAuth, async (req, res) => {
 // FeatureCollection de polígonos de sección del ámbito del usuario.
 // Geometría simplificada para el mapa (tolerancia ~0.0002°, ~20 m) conservando topología.
 // La propiedad 'seccion' es la llave que el frontend une con el array de indicadores.
-router.get("/electoral/secciones-geo", requiereAuth, async (req, res) => {
+router.get("/electoral/secciones-geo", ...lectura, async (req, res) => {
   let ambitoId = ambitoDe(req);
-  if (esSuperusuario(req)) {
-    const ambito = qInt(req.query.ambito);
-    if (ambito != null) ambitoId = ambito;
-  }
   try {
-    const cfg = await pool.query(
+    const cfg = await consultaCampana(req,
       `SELECT nivel_analisis, entidad_cve, municipio_cve, distrito_f_cve, distrito_l_cve
        FROM ${SCHEMA}.ambito_config_electoral WHERE ambito_id = $1`,
       [ambitoId]
@@ -107,7 +106,7 @@ router.get("/electoral/secciones-geo", requiereAuth, async (req, res) => {
       : nivel === "municipio" ? mun : null;
     const params = nivel === "nacional" ? [] : (clave2 == null ? [ent] : [ent, clave2]);
 
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT jsonb_build_object(
          'type', 'FeatureCollection',
          'features', COALESCE(jsonb_agg(

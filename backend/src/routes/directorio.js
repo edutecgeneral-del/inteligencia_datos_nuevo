@@ -5,6 +5,7 @@
 import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+import { asignarContrasena, rolUsaTablero } from "../lib/credenciales.js";
 
 const router = Router();
 
@@ -117,6 +118,39 @@ router.post("/directorio/editar",
       res.status(500).json({ ok: false, error: "No se pudo editar" });
     } finally {
       cliente.release();
+    }
+  }
+);
+
+// — Contraseña del tablero (fase 1): generar o restablecer —
+// Solo para personas de ESTA campaña cuyo rol entra al tablero (coordinador, admin de
+// cliente) y que estén por debajo del rol de quien la genera. La contraseña se devuelve
+// una sola vez; la anterior deja de funcionar. Los capturistas siguen con su código.
+router.post("/directorio/contrasena",
+  requiereAuth, requierePermiso("dar_alta"),
+  async (req, res) => {
+    const cc = await resolverCampana(req.contexto);
+    if (!cc) return res.status(400).json({ ok: false, error: "No hay campaña activa" });
+    const membresiaId = parseInt(req.body?.membresia_id, 10);
+    if (!Number.isInteger(membresiaId)) return res.status(400).json({ ok: false, error: "Falta la persona" });
+    try {
+      const m = (await pool.query(
+        `SELECT m.usuario_id, m.rol_sistema, u.nombre
+           FROM ${SCHEMA}.membresia m JOIN ${SCHEMA}.usuarios u ON u.id = m.usuario_id
+          WHERE m.id = $1 AND m.campana_id = $2 AND m.eliminado IS NOT TRUE AND m.activo`,
+        [membresiaId, cc.campana_id])).rows[0];
+      if (!m) return res.status(404).json({ ok: false, error: "La persona no existe o está inactiva en esta campaña" });
+      if (!(await rolUsaTablero(pool, m.rol_sistema))) {
+        return res.status(422).json({ ok: false, error: "Este rol entra con código de acceso, no con contraseña" });
+      }
+      if (!(await puedeTocarRol(req.contexto?.rol_sistema, m.rol_sistema))) {
+        return res.status(403).json({ ok: false, error: "No puedes cambiar la contraseña de alguien de tu mismo nivel o superior" });
+      }
+      const cred = await asignarContrasena(pool, m.usuario_id);
+      res.json({ ok: true, nombre: m.nombre, ...cred });
+    } catch (e) {
+      console.error("✗ contrasena:", e.message);
+      res.status(500).json({ ok: false, error: "No se pudo generar la contraseña" });
     }
   }
 );

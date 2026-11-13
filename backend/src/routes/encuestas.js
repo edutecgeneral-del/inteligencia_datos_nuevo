@@ -4,27 +4,26 @@
 // El ámbito sale de la sesión (req.usuario.municipio_id); un superusuario
 // (rol 'admin') puede mirar otro con ?ambito=N.
 import { Router } from "express";
-import { pool, SCHEMA } from "../db.js";
-import { requiereAuth } from "../middleware/auth.js";
+import { SCHEMA } from "../db.js";
+import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+import { consultaCampana } from "../lib/campana.js";
 
 const router = Router();
 
-function ambitoDe(req) {
-  const m = req.usuario && req.usuario.municipio_id;
-  return Number.isInteger(m) ? m : 1;
-}
-function esSuperusuario(req) {
-  return (req.usuario && req.usuario.rol) === "admin";
-}
+// ── Fase 1 (contexto de campaña) ──────────────────────────────────────────────
+// La campaña elegida llega en la cabecera 'x-campana-id'. requierePermiso valida que el
+// usuario tenga acceso a ella y deja req.contexto { campana_id, ambito_id, cliente_id,
+// rol_sistema, permisos }. El ámbito SIEMPRE sale de la campaña (se ignoran ?ambito= y
+// ?municipio=), y las consultas corren con consultaCampana() para que las funciones SQL
+// que derivan la campaña del ámbito (territorio_campana_activa) usen la elegida.
+const lectura   = [requiereAuth, requierePermiso("consultar")];
+const escritura = [requiereAuth, requierePermiso("editar")];
 
-router.get("/encuestas", requiereAuth, async (req, res) => {
-  let ambitoId = ambitoDe(req);
-  if (esSuperusuario(req)) {
-    const a = parseInt(req.query.ambito, 10);
-    if (Number.isInteger(a)) ambitoId = a;
-  }
+
+router.get("/encuestas", ...lectura, async (req, res) => {
+  let ambitoId = req.contexto.ambito_id;
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.encuestas_config($1) AS cfg`,
       [ambitoId]
     );

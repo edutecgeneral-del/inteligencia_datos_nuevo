@@ -5,6 +5,7 @@ import PanelEncuestas from "./PanelEncuestas";
 import PanelRedes from "./PanelRedes";
 import PanelFocusGroups from "./PanelFocusGroups";
 
+import { opcionesCampana } from "./campanaActiva.js";
 /*
  * PanelDiagnostico — primer módulo del Tablero Electoral (sistema de campañas).
  * Consume /api/diagnostico?municipio=N (core.diagnostico_config).
@@ -32,7 +33,7 @@ export default function PanelDiagnostico({ municipioId = 1, ambitoId }) {
   useEffect(() => {
     let vivo = true;
     setCargando(true); setError(null);
-    fetch(`${API}/api/diagnostico?municipio=${ambito}`, { credentials: "include" })
+    fetch(`${API}/api/diagnostico?municipio=${ambito}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { if (vivo) { setConfig(d); setActivo(d.componentes?.[0]?.clave || null); setCargando(false); } })
       .catch((e) => { if (vivo) { setError(e.message); setCargando(false); } });

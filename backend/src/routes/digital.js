@@ -3,33 +3,29 @@
 // F1: GET /api/digital/menciones?ambito=N&dias=D → core.digital_menciones_config
 // Los apartados siguientes agregan sus endpoints aquí (unicas, impulsores, temas, pauta, comparativo).
 import { Router } from "express";
-import { pool, SCHEMA } from "../db.js";
-import { requiereAuth } from "../middleware/auth.js";
+import { SCHEMA } from "../db.js";
+import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+import { consultaCampana } from "../lib/campana.js";
 
 const router = Router();
 
-function ambitoDe(req) {
-  const m = req.usuario && req.usuario.municipio_id;
-  return Number.isInteger(m) ? m : 1;
-}
-function esSuperusuario(req) {
-  return (req.usuario && req.usuario.rol) === "admin";
-}
-function resolverAmbito(req) {
-  let ambitoId = ambitoDe(req);
-  if (esSuperusuario(req)) {
-    const a = parseInt(req.query.ambito, 10);
-    if (Number.isInteger(a)) ambitoId = a;
-  }
-  return ambitoId;
-}
+// ── Fase 1 (contexto de campaña) ──────────────────────────────────────────────
+// La campaña elegida llega en la cabecera 'x-campana-id'. requierePermiso valida que el
+// usuario tenga acceso a ella y deja req.contexto { campana_id, ambito_id, cliente_id,
+// rol_sistema, permisos }. El ámbito SIEMPRE sale de la campaña (se ignoran ?ambito= y
+// ?municipio=), y las consultas corren con consultaCampana() para que las funciones SQL
+// que derivan la campaña del ámbito (territorio_campana_activa) usen la elegida.
+const lectura   = [requiereAuth, requierePermiso("consultar")];
+const escritura = [requiereAuth, requierePermiso("editar")];
+const configuracion = [requiereAuth, requierePermiso("configurar")];   // antes: rol admin global
+
 
 // Apartado 1: Menciones totales (candidato vs oposición)
-router.get("/digital/menciones", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/menciones", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const dias = parseInt(req.query.dias, 10);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.digital_menciones_config($1, $2) AS cfg`,
       [ambitoId, Number.isInteger(dias) ? dias : null]
     );
@@ -41,11 +37,11 @@ router.get("/digital/menciones", requiereAuth, async (req, res) => {
 });
 
 // Apartado 2: Menciones únicas (usuarios únicos, ratio, retención, vocerías)
-router.get("/digital/unicas", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/unicas", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const dias = parseInt(req.query.dias, 10);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.digital_unicas_config($1, $2) AS cfg`,
       [ambitoId, Number.isInteger(dias) ? dias : null]
     );
@@ -57,11 +53,11 @@ router.get("/digital/unicas", requiereAuth, async (req, res) => {
 });
 
 // Apartado 6: Panel comparativo integrador
-router.get("/digital/comparativo", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/comparativo", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const dias = parseInt(req.query.dias, 10);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.digital_comparativo_config($1, $2) AS cfg`,
       [ambitoId, Number.isInteger(dias) ? dias : null]
     );
@@ -73,11 +69,11 @@ router.get("/digital/comparativo", requiereAuth, async (req, res) => {
 });
 
 // Apartado 5: Erosión y pauta
-router.get("/digital/pauta", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/pauta", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const dias = parseInt(req.query.dias, 10);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.digital_pauta_config($1, $2) AS cfg`,
       [ambitoId, Number.isInteger(dias) ? dias : null]
     );
@@ -89,11 +85,11 @@ router.get("/digital/pauta", requiereAuth, async (req, res) => {
 });
 
 // Apartado 3: Visitas y principales impulsores
-router.get("/digital/impulsores", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/impulsores", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const dias = parseInt(req.query.dias, 10);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.digital_impulsores_config($1, $2) AS cfg`,
       [ambitoId, Number.isInteger(dias) ? dias : null]
     );
@@ -105,11 +101,11 @@ router.get("/digital/impulsores", requiereAuth, async (req, res) => {
 });
 
 // Apartado 4: Líneas de comunicación (temas)
-router.get("/digital/temas", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/temas", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const dias = parseInt(req.query.dias, 10);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.digital_temas_config($1, $2) AS cfg`,
       [ambitoId, Number.isInteger(dias) ? dias : null]
     );
@@ -121,15 +117,13 @@ router.get("/digital/temas", requiereAuth, async (req, res) => {
 });
 
 // Aprobar un tema emergente → lo agrega a la taxonomía (solo admin)
-router.post("/digital/temas/aprobar", requiereAuth, async (req, res) => {
-  if ((req.usuario && req.usuario.rol) !== "admin") {
-    return res.status(403).json({ ok: false, error: "Requiere rol admin" });
-  }
-  const ambitoId = resolverAmbito(req);
+// Aprobar un tema de debate es configuración de la campaña (reclasifica sus menciones).
+router.post("/digital/temas/aprobar", ...configuracion, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { clave, nombre, color } = req.body || {};
   if (!clave) return res.status(400).json({ ok: false, error: "Falta la clave del tema" });
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.digital_aprobar_tema($1, $2, $3, $4) AS res`,
       [ambitoId, clave, nombre || null, color || null]
     );
@@ -142,8 +136,8 @@ router.post("/digital/temas/aprobar", requiereAuth, async (req, res) => {
 
 // Motor unificado del monitoreo: Panorama + Detalle con filtros compartidos.
 // Una sola fuente de verdad; ambas vistas siempre coinciden. Incluye export=csv.
-router.get("/digital/monitor", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/monitor", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { vista, candidato_id, desde, hasta, plataforma, sentimiento, tema_id, tipo, origen } = req.query;
   const orden = req.query.orden === "engagement" ? "engagement" : "reciente";
   const exportar = req.query.export === "csv";
@@ -152,7 +146,7 @@ router.get("/digital/monitor", requiereAuth, async (req, res) => {
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
 
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.digital_monitor($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) AS d`,
       [ambitoId, exportar ? "detalle" : (vista || "ambos"), pi(candidato_id),
        desde || null, hasta || null, plataforma || null, sentimiento || null,
@@ -177,8 +171,8 @@ router.get("/digital/monitor", requiereAuth, async (req, res) => {
 });
 
 // Apartado 8 (legado): feed — se mantiene por compatibilidad.
-router.get("/digital/feed", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/feed", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { desde, hasta, plataforma, sentimiento, tipo, origen } = req.query;
   const orden = req.query.orden === "engagement" ? "engagement" : "reciente";
   const temaId = parseInt(req.query.tema_id, 10);
@@ -187,7 +181,7 @@ router.get("/digital/feed", requiereAuth, async (req, res) => {
   const offset = exportar ? 0 : (Number.isInteger(parseInt(req.query.offset, 10)) ? parseInt(req.query.offset, 10) : 0);
 
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.digital_feed_config($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS cfg`,
       [ambitoId,
        desde || null,
@@ -231,12 +225,12 @@ router.get("/digital/feed", requiereAuth, async (req, res) => {
 // ===== VISTA REPORTE — Sección 1: Resumen ejecutivo (cuadro comparativo temporal) =====
 // Filas: menciones, alcance, impresiones, sentimiento pos/neg/neu.
 // Columnas: periodos según granularidad (hora|dia|semana|mes|anio), con tope por granularidad.
-router.get("/digital/reporte/resumen-temporal", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/reporte/resumen-temporal", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { candidato_id, desde, hasta, granularidad, plataforma, origen, tipo, sentimiento, tema_id } = req.query;
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.reporte_resumen_temporal($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS d`,
       [ambitoId, pi(candidato_id), desde || null, hasta || null, granularidad || "dia",
        plataforma || null, origen || null, tipo || null, sentimiento || null, pi(tema_id)]
@@ -249,12 +243,12 @@ router.get("/digital/reporte/resumen-temporal", requiereAuth, async (req, res) =
 });
 
 // Vista Reporte — Sección 1: Resumen ejecutivo (cifras principales + desglose)
-router.get("/digital/reporte/cifras", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/reporte/cifras", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { candidato_id, desde, hasta, plataforma, origen, tipo, sentimiento, tema_id } = req.query;
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.reporte_resumen_cifras($1,$2,$3,$4,$5,$6,$7,$8,$9) AS d`,
       [ambitoId, pi(candidato_id), desde || null, hasta || null,
        plataforma || null, origen || null, tipo || null, sentimiento || null, pi(tema_id)]
@@ -267,12 +261,12 @@ router.get("/digital/reporte/cifras", requiereAuth, async (req, res) => {
 });
 
 // Vista Reporte — Distribución por plataforma (con cambio vs periodo anterior)
-router.get("/digital/reporte/plataformas", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/reporte/plataformas", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { candidato_id, desde, hasta, plataforma, origen, tipo, sentimiento, tema_id } = req.query;
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.reporte_plataformas($1,$2,$3,$4,$5,$6,$7,$8,$9) AS d`,
       [ambitoId, pi(candidato_id), desde || null, hasta || null,
        plataforma || null, origen || null, tipo || null, sentimiento || null, pi(tema_id)]
@@ -285,12 +279,12 @@ router.get("/digital/reporte/plataformas", requiereAuth, async (req, res) => {
 });
 
 // Vista Reporte — Volumen de menciones + picos con tema detonante
-router.get("/digital/reporte/volumen-picos", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/reporte/volumen-picos", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { candidato_id, desde, hasta, plataforma, origen, tipo, sentimiento, tema_id } = req.query;
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.reporte_volumen_picos($1,$2,$3,$4,$5,$6,$7,$8,$9) AS d`,
       [ambitoId, pi(candidato_id), desde || null, hasta || null,
        plataforma || null, origen || null, tipo || null, sentimiento || null, pi(tema_id)]
@@ -303,10 +297,10 @@ router.get("/digital/reporte/volumen-picos", requiereAuth, async (req, res) => {
 });
 
 // Vista Reporte / Gestión de temas — Fase B: curación de temas descubiertos
-router.get("/digital/temas-curar", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/temas-curar", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   try {
-    const r = await pool.query(`SELECT ${SCHEMA}.temas_para_curar($1) AS d`, [ambitoId]);
+    const r = await consultaCampana(req, `SELECT ${SCHEMA}.temas_para_curar($1) AS d`, [ambitoId]);
     res.json(r.rows[0].d || { estado: "sin_temas" });
   } catch (err) {
     console.error("\u2717 /api/digital/temas-curar:", err.message);
@@ -315,13 +309,22 @@ router.get("/digital/temas-curar", requiereAuth, async (req, res) => {
 });
 
 // Acción de curación (renombrar/aprobar/descartar/fusionar/mapear_debate)
-router.post("/digital/temas-curar", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.post("/digital/temas-curar", ...escritura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { tema_id, accion, nombre, destino, tema_debate_id } = req.body || {};
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   if (!tema_id || !accion) return res.status(400).json({ ok: false, error: "Falta tema_id o accion" });
   try {
-    const r = await pool.query(
+    // El tema (y el destino, al fusionar) deben ser de la campaña elegida: tema_curar
+    // reasigna menciones por id de tema sin filtrar por campaña.
+    const ids = [pi(tema_id), pi(destino)].filter((x) => x != null);
+    const v = await consultaCampana(req,
+      `SELECT count(*)::int AS n FROM ${SCHEMA}.tema_emergente WHERE id = ANY($1::bigint[]) AND campana_id = $2`,
+      [ids, req.contexto.campana_id]);
+    if (v.rows[0].n !== ids.length) {
+      return res.status(404).json({ ok: false, error: "El tema no existe en esta campaña." });
+    }
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.tema_curar($1,$2,$3,$4,$5,$6) AS d`,
       [ambitoId, pi(tema_id), accion, nombre || null, pi(destino), pi(tema_debate_id)]
     );
@@ -333,12 +336,12 @@ router.post("/digital/temas-curar", requiereAuth, async (req, res) => {
 });
 
 // Reporte / Fase C — Actores asociados (co-menciones) con clasificación
-router.get("/digital/actores", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/actores", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { candidato_id, desde, hasta, plataforma, limite } = req.query;
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.reporte_actores_asociados($1,$2,$3,$4,$5,$6) AS d`,
       [ambitoId, pi(candidato_id), desde || null, hasta || null, plataforma || null,
        pi(limite) || 15]
@@ -351,12 +354,12 @@ router.get("/digital/actores", requiereAuth, async (req, res) => {
 });
 
 // Curar un actor (etiquetar su tipo)
-router.post("/digital/actores/curar", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.post("/digital/actores/curar", ...escritura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { handle, tipo, nombre } = req.body || {};
   if (!handle || !tipo) return res.status(400).json({ ok: false, error: "Falta handle o tipo" });
   try {
-    const r = await pool.query(`SELECT ${SCHEMA}.actor_curar($1,$2,$3,$4) AS d`,
+    const r = await consultaCampana(req, `SELECT ${SCHEMA}.actor_curar($1,$2,$3,$4) AS d`,
       [ambitoId, handle, tipo, nombre || null]);
     res.json(r.rows[0].d || { ok: false });
   } catch (err) {
@@ -366,12 +369,12 @@ router.post("/digital/actores/curar", requiereAuth, async (req, res) => {
 });
 
 // Reporte / Fase C — Co-ocurrencia tema<->actor (qué actores se asocian a cada tema)
-router.get("/digital/tema-actor", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/tema-actor", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { candidato_id, desde, hasta, min } = req.query;
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.reporte_tema_actor($1,$2,$3,$4,$5) AS d`,
       [ambitoId, pi(candidato_id), desde || null, hasta || null, pi(min) || 3]
     );
@@ -383,13 +386,13 @@ router.get("/digital/tema-actor", requiereAuth, async (req, res) => {
 });
 
 // Ver todas las menciones de un tema (para curar: leer la conversación completa)
-router.get("/digital/tema-menciones", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/tema-menciones", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { tema_id, limite, offset } = req.query;
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   if (!tema_id) return res.status(400).json({ ok: false, error: "Falta tema_id" });
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.tema_menciones($1,$2,$3,$4) AS d`,
       [ambitoId, pi(tema_id), pi(limite) || 30, pi(offset) || 0]
     );
@@ -401,12 +404,12 @@ router.get("/digital/tema-menciones", requiereAuth, async (req, res) => {
 });
 
 // Reporte — Comparativo de conversación por candidato (columnas = candidatos, periodo puntual)
-router.get("/digital/reporte/comparativo-candidatos", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/reporte/comparativo-candidatos", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { desde, hasta, granularidad, periodo, plataforma, origen, tipo, sentimiento, tema_id } = req.query;
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.reporte_comparativo_candidatos($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS d`,
       [ambitoId, desde || null, hasta || null, granularidad || "dia", periodo || null,
        plataforma || null, origen || null, tipo || null, sentimiento || null, pi(tema_id)]
@@ -419,12 +422,12 @@ router.get("/digital/reporte/comparativo-candidatos", requiereAuth, async (req, 
 });
 
 // Reporte — Principales temas y co-ocurrencias
-router.get("/digital/reporte/temas-coocurrencia", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/reporte/temas-coocurrencia", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { desde, hasta, plataforma, limite } = req.query;
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.reporte_temas_coocurrencia($1,$2,$3,$4,$5) AS d`,
       [ambitoId, desde || null, hasta || null, plataforma || null, pi(limite) || 5]
     );
@@ -436,12 +439,12 @@ router.get("/digital/reporte/temas-coocurrencia", requiereAuth, async (req, res)
 });
 
 // Reporte — Nube de palabras y emojis
-router.get("/digital/reporte/nube", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/reporte/nube", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { desde, hasta, plataforma, candidato_id, origen, tipo, sentimiento, tema_id } = req.query;
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.reporte_nube($1,$2,$3,$4,$5,$6,$7,$8,$9) AS d`,
       [ambitoId, desde || null, hasta || null, plataforma || null, pi(candidato_id),
        origen || null, tipo || null, sentimiento || null, pi(tema_id)]
@@ -454,12 +457,12 @@ router.get("/digital/reporte/nube", requiereAuth, async (req, res) => {
 });
 
 // Reporte — Principales cuentas y medios impulsores (por alcance)
-router.get("/digital/reporte/impulsores", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/reporte/impulsores", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { desde, hasta, plataforma, candidato_id, origen, tipo, sentimiento, tema_id, limite } = req.query;
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.reporte_impulsores($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS d`,
       [ambitoId, desde || null, hasta || null, plataforma || null, pi(candidato_id),
        origen || null, tipo || null, sentimiento || null, pi(tema_id), pi(limite) || 10]
@@ -472,13 +475,13 @@ router.get("/digital/reporte/impulsores", requiereAuth, async (req, res) => {
 });
 
 // Reporte — Menciones de una cuenta/medio específico (para el modal de impulsores)
-router.get("/digital/cuenta-menciones", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/cuenta-menciones", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { autor, desde, hasta, limite, offset } = req.query;
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   if (!autor) return res.status(400).json({ ok: false, error: "Falta autor" });
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.cuenta_menciones($1,$2,$3,$4,$5,$6) AS d`,
       [ambitoId, autor, desde || null, hasta || null, pi(limite) || 30, pi(offset) || 0]
     );
@@ -490,12 +493,12 @@ router.get("/digital/cuenta-menciones", requiereAuth, async (req, res) => {
 });
 
 // Reporte — Contenidos de mayor impacto (top por engagement, 6 métricas)
-router.get("/digital/reporte/contenidos-impacto", requiereAuth, async (req, res) => {
-  const ambitoId = resolverAmbito(req);
+router.get("/digital/reporte/contenidos-impacto", ...lectura, async (req, res) => {
+  const ambitoId = req.contexto.ambito_id;
   const { desde, hasta, plataforma, candidato_id, origen, tipo, sentimiento, tema_id, limite } = req.query;
   const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
   try {
-    const r = await pool.query(
+    const r = await consultaCampana(req,
       `SELECT ${SCHEMA}.reporte_contenidos_impacto($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS d`,
       [ambitoId, desde || null, hasta || null, plataforma || null, pi(candidato_id),
        origen || null, tipo || null, sentimiento || null, pi(tema_id), pi(limite) || 8]

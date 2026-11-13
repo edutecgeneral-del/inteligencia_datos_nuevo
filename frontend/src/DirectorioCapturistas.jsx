@@ -35,6 +35,7 @@ export default function DirectorioCapturistas({ campanaId, version }) {
   const [reasignarA, setReasignarA] = useState(""); // membresía del nuevo superior
   const [editar, setEditar] = useState(null);       // persona en edición
   const [asignables, setAsignables] = useState([]); // roles que puedo asignar
+  const [cred, setCred] = useState(null);            // { nombre, usuario, password } recién generadas
   const cabecera = campanaId != null ? { "x-campana-id": String(campanaId) } : {};
 
   const recargar = () => {
@@ -106,6 +107,27 @@ export default function DirectorioCapturistas({ campanaId, version }) {
   });
 
   // — Acciones —
+  // Fase 1: genera (o restablece) la contraseña del tablero de un coordinador / admin.
+  // El backend valida campaña, rol y jerarquía; la contraseña se muestra una sola vez.
+  const generarContrasena = async (p) => {
+    if (!window.confirm(`¿Generar una contraseña nueva para ${p.nombre}? La anterior dejará de funcionar.`)) return;
+    setOcupado(true); setError("");
+    try {
+      const r = await fetch(`${API}/directorio/contrasena`, {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json", ...cabecera },
+        body: JSON.stringify({ membresia_id: p.membresia_id }),
+      });
+      const d = await r.json();
+      if (!d.ok) { setError(d.error || "No se pudo generar la contraseña"); return; }
+      setCred(d);
+    } catch {
+      setError("No se pudo conectar con el servidor");
+    } finally {
+      setOcupado(false);
+    }
+  };
+
   const cambiarEstado = async (ids, activo) => {
     setOcupado(true);
     try {
@@ -264,6 +286,10 @@ export default function DirectorioCapturistas({ campanaId, version }) {
                 <td>{p.superior || "—"}</td>
                 <td className="tdir-acciones">
                   <button title="Editar" disabled={ocupado} onClick={() => abrirEditar(p)}>✎</button>
+                  {p.rol !== "capturista" && p.activo && (
+                    <button title="Generar contraseña del tablero" disabled={ocupado}
+                      onClick={() => generarContrasena(p)}>🔑</button>
+                  )}
                   <button title={p.activo ? "Inactivar" : "Activar"} disabled={ocupado}
                     onClick={() => cambiarEstado([p.membresia_id], !p.activo)}>
                     {p.activo ? "⏸" : "▶"}
@@ -360,6 +386,24 @@ export default function DirectorioCapturistas({ campanaId, version }) {
               <button className="tdir-modal-ok tdir-modal-guardar" disabled={ocupado} onClick={guardarEdicion}>
                 {ocupado ? "Guardando…" : "Guardar"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {cred && (
+        <div className="tdir-modal-fondo" onClick={() => setCred(null)}>
+          <div className="tdir-modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Acceso al tablero</h3>
+            <p><b>{cred.nombre}</b> ya puede entrar al tablero con:</p>
+            <div className="ind-cred">
+              <div className="ind-cred-fila"><span>Usuario</span><code>{cred.usuario}</code></div>
+              <div className="ind-cred-fila"><span>Contraseña</span><code>{cred.password}</code></div>
+              <div className="ind-cred-nota">
+                Anótala y entrégasela: no se podrá volver a ver. Si se pierde, genera otra.
+              </div>
+            </div>
+            <div className="tdir-modal-btns">
+              <button className="tdir-modal-cancel" onClick={() => setCred(null)}>Listo</button>
             </div>
           </div>
         </div>

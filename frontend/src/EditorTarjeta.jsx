@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import "./EditorTarjeta.css";
 
+import { opcionesCampana } from "./campanaActiva.js";
 /*
  * EditorTarjeta — panel de detalle editable (documento §1.2).
  * Se abre al pulsar "Editar" en una tarjeta. Formulario GENÉRICO: se arma
@@ -89,12 +90,11 @@ export default function EditorTarjeta({ tarjeta, municipioId, onCerrar, onGuarda
   async function guardar() {
     setGuardando(true); setError(null);
     try {
-      const r = await fetch(`${API}/api/estrategia/${tarjeta.clave}`, {
+      const r = await fetch(`${API}/api/estrategia/${tarjeta.clave}`, opcionesCampana({
         method: "PUT",
-        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ municipio: municipioId, contenido: construirContenido() }),
-      });
+      }));
       const d = await r.json();
       if (!r.ok || !d.ok) throw new Error(d.error || `HTTP ${r.status}`);
       onGuardado();

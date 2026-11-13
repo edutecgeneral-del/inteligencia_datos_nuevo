@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { LineasMenciones, DonaPlataformas, colorPlataforma } from "./graficosDigital";
 import ReporteDigital from "./ReporteDigital";
 
+import { opcionesCampana } from "./campanaActiva.js";
 /*
  * MonitorDigital — motor fusionado. CONSERVA el diseño del panel de Menciones
  * (clases dg5-* originales, misma tipografía) y le añade la lógica de Publicaciones.
@@ -59,7 +60,7 @@ export default function MonitorDigital({ ambito }) {
   useEffect(() => {
     let vivo = true;
     if (data) setRefrescando(true); else setEstado("cargando");
-    fetch(`${API}/monitor?${params({ vista: "ambos", limite: POR_PAGINA, offset: pagina * POR_PAGINA })}`, { credentials: "include" })
+    fetch(`${API}/monitor?${params({ vista: "ambos", limite: POR_PAGINA, offset: pagina * POR_PAGINA })}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { if (!vivo) return; setData(d); setEstado(d.estado === "con_datos" ? "listo" : "sin_datos"); setRefrescando(false); })
       .catch((e) => { if (vivo) { setErrMsg(e.message); setEstado("error"); setRefrescando(false); } });

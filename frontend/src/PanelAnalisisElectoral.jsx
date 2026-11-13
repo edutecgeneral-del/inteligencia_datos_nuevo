@@ -12,6 +12,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import 'leaflet/dist/leaflet.css';
 import './PanelAnalisisElectoral.css';
+import { opcionesCampana } from './campanaActiva.js';
 import {
   PanelLealtad, PanelVolatilidad, PanelVotoDuro, PanelParticipacion, PanelBrecha
 } from './panelesElectoral';
@@ -34,7 +35,7 @@ export default function PanelAnalisisElectoral({ ambitoId = null }) {
     let vivo = true;
     (async () => {
       try {
-        const opts = { credentials: 'include' };
+        const opts = opcionesCampana();   // sesión + campaña elegida
         // ambitoId opcional: cuando se incrusta en el Diagnóstico de un ámbito
         // concreto (o un superusuario mira otro), se pasa como query param.
         // Sin él, el backend deriva el ámbito de la sesión (flujo normal).

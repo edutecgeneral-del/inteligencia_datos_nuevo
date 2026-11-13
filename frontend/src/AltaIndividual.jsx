@@ -61,7 +61,8 @@ export default function AltaIndividual({ campanaId, onAlta }) {
       });
       const d = await r.json();
       if (!d.ok) { setError(d.error || "No se pudo dar de alta"); return; }
-      setAlta({ codigo: d.codigo, nombre: d.nombre, alcance: d.alcance, rol: f.rol });
+      setAlta({ codigo: d.codigo, nombre: d.nombre, alcance: d.alcance, rol: f.rol,
+                acceso: d.acceso_tablero || null });   // usuario/contraseña del tablero (fase 1)
       onAlta?.();
     } catch {
       setError("No se pudo conectar con el servidor");
@@ -79,6 +80,7 @@ export default function AltaIndividual({ campanaId, onAlta }) {
         <div className="ind-exito-lbl">Código de acceso</div>
         <div className="ind-codigo">{alta.codigo}</div>
         <div className="ind-alcance">{alta.alcance}</div>
+        {alta.acceso && <CredencialesTablero acceso={alta.acceso} />}
         <button className="ind-otro" onClick={() => { setAlta(null); setF((p) => ({ ...vacio, rol: p.rol })); }}>
           Dar de alta a otro
         </button>
@@ -120,6 +122,22 @@ export default function AltaIndividual({ campanaId, onAlta }) {
       <button className="ind-guardar" onClick={guardar} disabled={!listo || guardando}>
         {guardando ? "Dando de alta…" : "Dar de alta y generar código"}
       </button>
+    </div>
+  );
+}
+
+// Usuario y contraseña para entrar al tablero (coordinadores y admins de cliente).
+// Se muestran una sola vez: el sistema solo guarda la contraseña cifrada.
+export function CredencialesTablero({ acceso }) {
+  return (
+    <div className="ind-cred">
+      <div className="ind-exito-lbl">Acceso al tablero</div>
+      <div className="ind-cred-fila"><span>Usuario</span><code>{acceso.usuario}</code></div>
+      <div className="ind-cred-fila"><span>Contraseña</span><code>{acceso.password}</code></div>
+      <div className="ind-cred-nota">
+        Anótala y entrégasela a la persona: no se podrá volver a ver. Si se pierde, genera una
+        nueva desde el Directorio (botón 🔑).
+      </div>
     </div>
   );
 }

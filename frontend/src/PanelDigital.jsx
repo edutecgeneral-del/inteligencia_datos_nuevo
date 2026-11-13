@@ -4,6 +4,7 @@ import MonitorDigital from "./MonitorDigital";
 import { LineasMenciones, DonaPlataformas, colorPlataforma, BarrasUnicos, BarrasVocerias, etiquetaSubtipo, BarrasTemasCandidato, MatrizCalor, BarrasVisitasPerfil, DonaOrigenes, tipoCuenta, PastelSOV, BarraApiladaRetorno } from "./graficosDigital";
 import GestionTemas from "./GestionTemas";
 
+import { opcionesCampana } from "./campanaActiva.js";
 /*
  * MÓDULO 5 — MONITOREO DIGITAL (sistema de campañas).
  * Shell con 7 apartados en sub-tabs; se construyen por fases.
@@ -30,7 +31,7 @@ const APARTADOS = [
   { clave: "tracker",    nombre: "Tracker de crisis",  vivo: false },
 ];
 
-export default function PanelDigital({ municipioId = 1, ambitoId, usuario }) {
+export default function PanelDigital({ municipioId = 1, ambitoId, usuario, campana }) {
   const ambito = ambitoId ?? municipioId;
   const [activo, setActivo] = useState("monitoreo");
   // Puente de trazabilidad: filtros con los que abrir Publicaciones desde otra vista.
@@ -67,7 +68,7 @@ export default function PanelDigital({ municipioId = 1, ambitoId, usuario }) {
       ) : activo === "unicas" ? (
         <ApartadoUnicas ambito={ambito} />
       ) : activo === "temas" ? (
-        <ApartadoTemas ambito={ambito} usuario={usuario} />
+        <ApartadoTemas ambito={ambito} usuario={usuario} campana={campana} />
       ) : activo === "gestion_temas" ? (
         <GestionTemas ambito={ambito} />
       ) : activo === "impulsores" ? (
@@ -98,7 +99,7 @@ function ApartadoMenciones({ ambito, irADetalle }) {
     const params = new URLSearchParams();
     if (ambito != null) params.set("ambito", ambito);
     if (dias != null) params.set("dias", dias);
-    fetch(`${API}/menciones?${params}`, { credentials: "include" })
+    fetch(`${API}/menciones?${params}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => {
         if (!vivo) return;
@@ -275,7 +276,7 @@ function ApartadoFeed({ ambito, filtrosIniciales, onConsumirFiltros }) {
     // Primera carga: "cargando" (pantalla vacía). Cambios de filtro: "refrescando" (mantiene la vista).
     if (data) setRefrescando(true); else setEstado("cargando");
     const params = construirParams({ limite: POR_PAGINA, offset: pagina * POR_PAGINA });
-    fetch(`${API}/feed?${params}`, { credentials: "include" })
+    fetch(`${API}/feed?${params}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => {
         if (!vivo) return;
@@ -467,7 +468,7 @@ function ApartadoUnicas({ ambito }) {
     const params = new URLSearchParams();
     if (ambito != null) params.set("ambito", ambito);
     if (dias != null) params.set("dias", dias);
-    fetch(`${API}/unicas?${params}`, { credentials: "include" })
+    fetch(`${API}/unicas?${params}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => {
         if (!vivo) return;
@@ -610,21 +611,23 @@ function ApartadoUnicas({ ambito }) {
 /* ============================================================
  * Apartado 4 — LÍNEAS DE COMUNICACIÓN (temas)
  * ============================================================ */
-function ApartadoTemas({ ambito, usuario }) {
+function ApartadoTemas({ ambito, usuario, campana }) {
   const [estado, setEstado] = useState("cargando");
   const [data, setData] = useState(null);
   const [dias, setDias] = useState(null);
   const [errMsg, setErrMsg] = useState("");
   const [modalEmergente, setModalEmergente] = useState(null); // término a aprobar
   const [aprobando, setAprobando] = useState(false);
-  const esAdmin = usuario?.rol === "admin";
+  // Fase 1: aprueba temas quien tenga permiso de configurar en la campaña elegida
+  // (admin de cliente o admin global); el backend exige lo mismo.
+  const esAdmin = campana ? campana.permisos?.configurar === true : usuario?.rol === "admin";
 
   const cargar = () => {
     setEstado("cargando");
     const params = new URLSearchParams();
     if (ambito != null) params.set("ambito", ambito);
     if (dias != null) params.set("dias", dias);
-    fetch(`${API}/temas?${params}`, { credentials: "include" })
+    fetch(`${API}/temas?${params}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { setData(d); setEstado(d.estado === "con_datos" ? "listo" : "sin_datos"); })
       .catch((e) => { setErrMsg(e.message); setEstado("error"); });
@@ -633,11 +636,10 @@ function ApartadoTemas({ ambito, usuario }) {
 
   const aprobarTema = (termino) => {
     setAprobando(true);
-    fetch(`${API}/temas/aprobar`, {
-      method: "POST", credentials: "include",
-      headers: { "Content-Type": "application/json" },
+    fetch(`${API}/temas/aprobar`, opcionesCampana({
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ clave: termino }),
-    })
+    }))
       .then((r) => r.json())
       .then(() => { setModalEmergente(null); setAprobando(false); cargar(); })
       .catch(() => { setAprobando(false); });
@@ -795,7 +797,7 @@ function ApartadoImpulsores({ ambito }) {
     const params = new URLSearchParams();
     if (ambito != null) params.set("ambito", ambito);
     if (dias != null) params.set("dias", dias);
-    fetch(`${API}/impulsores?${params}`, { credentials: "include" })
+    fetch(`${API}/impulsores?${params}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { if (!vivo) return; setData(d); setEstado(d.estado === "con_datos" ? "listo" : "sin_datos"); })
       .catch((e) => { if (vivo) { setErrMsg(e.message); setEstado("error"); } });
@@ -932,7 +934,7 @@ function ApartadoPauta({ ambito }) {
     const params = new URLSearchParams();
     if (ambito != null) params.set("ambito", ambito);
     if (dias != null) params.set("dias", dias);
-    fetch(`${API}/pauta?${params}`, { credentials: "include" })
+    fetch(`${API}/pauta?${params}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { if (!vivo) return; setData(d); setEstado(d.estado === "con_datos" ? "listo" : "sin_datos"); })
       .catch((e) => { if (vivo) { setErrMsg(e.message); setEstado("error"); } });
@@ -1045,7 +1047,7 @@ function ApartadoComparativo({ ambito }) {
     const params = new URLSearchParams();
     if (ambito != null) params.set("ambito", ambito);
     if (dias != null) params.set("dias", dias);
-    fetch(`${API}/comparativo?${params}`, { credentials: "include" })
+    fetch(`${API}/comparativo?${params}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { if (!vivo) return; setData(d); setEstado(d.estado === "con_datos" ? "listo" : "sin_datos"); })
       .catch((e) => { if (vivo) { setErrMsg(e.message); setEstado("error"); } });

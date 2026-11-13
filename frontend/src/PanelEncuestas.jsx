@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import "./PanelEncuestas.css";
 import { GraficoTracking, BarrasHorizontales, FichasCandidato, EstatusPostulante } from "./graficosEncuestas";
 
+import { opcionesCampana } from "./campanaActiva.js";
 /*
  * PanelEncuestas — componente 2.2 del Diagnóstico (sistema de campañas).
  * Consume /api/encuestas?ambito=N (core.encuestas_config).
@@ -32,7 +33,7 @@ export default function PanelEncuestas({ ambitoId = null }) {
     let vivo = true;
     setEstado("cargando");
     const q = ambitoId != null ? `?ambito=${encodeURIComponent(ambitoId)}` : "";
-    fetch(`${API}${q}`, { credentials: "include" })
+    fetch(`${API}${q}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => {
         if (!vivo) return;

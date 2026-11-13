@@ -107,6 +107,16 @@
   padding: 12px 20px; font-size: 14px; font-weight: 700; cursor: pointer;
 }
 
+/* Credenciales del tablero (fase 1) */
+.ind-cred { background: #f6f8fb; border: 1px solid var(--bd,#e2e5ea); border-radius: 12px;
+  padding: 12px 14px; margin: 4px 0 16px; text-align: left; }
+.ind-cred-fila { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 6px 0; font-size: 13px; color: #47535f; }
+.ind-cred-fila code { font-family: ui-monospace, monospace; font-size: 15px; font-weight: 700;
+  color: #1f2733; background: #fff; border: 1px solid var(--bd,#e2e5ea); border-radius: 6px;
+  padding: 3px 8px; user-select: all; }
+.ind-cred-nota { font-size: 12px; color: #8a94a0; margin-top: 6px; line-height: 1.4; }
+
 @media (max-width: 520px) { .ind-grid { grid-template-columns: 1fr; } }
 
 /* sin acceso al módulo */

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import "./MapaConceptual.css";
 
+import { opcionesCampana } from "./campanaActiva.js";
 /*
  * MapaConceptual — vista de "Estrategia General" (documento §4).
  * Grafo SVG: nodos (Problema, Mensaje, Personaje, Audiencias) con su frase-resumen
@@ -35,7 +36,7 @@ export default function MapaConceptual({ municipioId = 1, puedeEditar, onEditarN
   useEffect(() => {
     let vivo = true;
     setCargando(true); setError(null);
-    fetch(`${API}/api/estrategia-mapa?municipio=${municipioId}`, { credentials: "include" })
+    fetch(`${API}/api/estrategia-mapa?municipio=${municipioId}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => {
         if (!vivo) return;
@@ -52,11 +53,10 @@ export default function MapaConceptual({ municipioId = 1, puedeEditar, onEditarN
   // Guarda la posición de un nodo tras soltarlo (solo admin).
   const guardarPos = useCallback((clave, x, y) => {
     if (!puedeEditar) return;
-    fetch(`${API}/api/estrategia-mapa/posicion`, {
-      method: "PUT", credentials: "include",
-      headers: { "Content-Type": "application/json" },
+    fetch(`${API}/api/estrategia-mapa/posicion`, opcionesCampana({
+      method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ municipio: municipioId, clave, x, y }),
-    }).catch(() => { /* best-effort */ });
+    })).catch(() => { /* best-effort */ });
   }, [municipioId, puedeEditar]);
 
   function coordSVG(e) {
