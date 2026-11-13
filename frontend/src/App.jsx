@@ -54,10 +54,11 @@ const TABLEROS = {
 
 // Módulos que trabajan por CAMPAÑA ELEGIDA (fase 1). Reciben la campaña, mandan
 // 'x-campana-id' en cada petición y se remontan al cambiarla.
-// 'captura' queda fuera: la app de campo toma la campaña de la membresía del capturista.
+// 'captura' también: dentro del tablero captura en la campaña elegida (la app de campo,
+// que entra por código, sigue usando la membresía del capturista).
 const MODULOS_POR_CAMPANA = new Set([
   "diagnostico", "estrategia", "territorio", "digital", "mediatico",
-  "control_legal", "agenda", "altas",
+  "control_legal", "agenda", "altas", "captura",
 ]);
 
 // CAMPAÑAS: mapea la clave del módulo a su panel.

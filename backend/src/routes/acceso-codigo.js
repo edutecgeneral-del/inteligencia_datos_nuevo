@@ -86,6 +86,40 @@ async function contextoCapturista(usuarioId) {
   };
 }
 
+// Contexto de captura para la CAMPAÑA ELEGIDA en el tablero (fase 1).
+// La puerta de plataforma (módulo Captura dentro del tablero) manda 'x-campana-id':
+// el acceso y el rol salen de core.usuario_permisos para esa campaña (membresía directa,
+// de alcance de cliente o admin global), no de la membresía más reciente.
+async function contextoCapturistaEnCampana(usuarioId, campanaId) {
+  const p = (await pool.query(
+    `SELECT ${SCHEMA}.usuario_permisos($1, $2) AS ctx,
+            (SELECT nombre FROM ${SCHEMA}.usuarios WHERE id = $1) AS nombre,
+            (SELECT nombre FROM ${SCHEMA}.campana WHERE id = $2) AS campana`,
+    [usuarioId, campanaId])).rows[0];
+  const ctx = p?.ctx;
+  if (!ctx?.tiene_acceso || !ctx.permisos?.capturar) return null;
+  const cat = await pool.query(
+    `SELECT mc.clave, mc.nombre, mc.orden, mc.tipo
+       FROM ${SCHEMA}.modulo_captura mc
+       JOIN ${SCHEMA}.rol_sistema rmin ON rmin.clave = mc.rol_minimo
+       JOIN ${SCHEMA}.rol_sistema ru   ON ru.clave = $1
+      WHERE ru.orden >= rmin.orden
+      ORDER BY mc.orden`,
+    [ctx.rol_sistema]);
+  return {
+    nombre: p.nombre,
+    membresia_id: ctx.membresia_id ?? null,
+    campana_id: campanaId,
+    campana: p.campana,
+    ambito_id: ctx.ambito_id,
+    perfil: ctx.perfil ?? null,
+    rol_sistema: ctx.rol_sistema,
+    modulo_principal: null,
+    modulos: cat.rows.map((x) => x.clave),
+    catalogo: cat.rows,
+  };
+}
+
 // ───────────────────── acceso por código ─────────────────────
 router.post("/acceso/codigo", async (req, res) => {
   const codigo = normalizaCodigo(req.body?.codigo);
@@ -137,8 +171,13 @@ router.post("/acceso/codigo", async (req, res) => {
 router.get("/acceso/me", async (req, res) => {
   const payload = verificarToken(leerCookie(req, COOKIE_NOMBRE));
   if (!payload) return res.json({ ok: false });
+  // Con campaña elegida (tablero) → contexto de esa campaña; sin ella (app de campo,
+  // entrada por código) → la membresía del capturista, como siempre.
+  const campanaId = parseInt(req.headers["x-campana-id"] || req.query?.campana_id, 10);
   try {
-    const capturista = await contextoCapturista(payload.sub);
+    const capturista = Number.isInteger(campanaId)
+      ? await contextoCapturistaEnCampana(payload.sub, campanaId)
+      : await contextoCapturista(payload.sub);
     if (!capturista) return res.json({ ok: false });
     res.json({ ok: true, capturista, modulos: capturista.modulos });
   } catch (e) {
