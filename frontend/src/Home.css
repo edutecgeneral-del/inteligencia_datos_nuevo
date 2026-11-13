@@ -190,6 +190,7 @@
 }
 .app-miga-sep { color: var(--gam-border-strong, #c8bfb4); }
 .app-miga-actual { color: var(--gam-ink-3, #8a7f76); }
+.app-miga-campana { margin-left: 8px; color: var(--gam-ink-3, #8a7f76); text-transform: none; }
 .app-topbar-derecha { display: flex; align-items: center; gap: 18px; }
 .app-usuario { font-size: 13px; font-weight: 600; color: var(--gam-ink-soft, #453e3a); }
 .app-cerrar {

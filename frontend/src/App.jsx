@@ -7,9 +7,17 @@
 //   'campanas' → <HomeCampanas> (módulos de core.modulos_electorales) → panel del módulo
 //
 // Además resuelve el CONTEXTO de roles (membresías: cliente, campaña, ámbito, perfil,
-// permisos) desde /auth/me y /auth/login. Hoy se propaga a los paneles; el enrutamiento
-// por rol y el selector de campaña se activan cuando existan las pantallas de captura y
-// usuarios con membresías. Mientras tanto, el ruteo por 'sistema' sigue igual (compat).
+// permisos) desde /auth/me y /auth/login, y propaga a los paneles.
+//
+// Fase 1 (contexto de campaña):
+//   · Entran al tablero de Campañas quienes tengan sistema 'campanas' o una membresía de
+//     campaña con permiso de consulta (coordinador / admin de cliente), aunque su
+//     usuarios.sistema diga 'gestion' (así quedan los coordinadores dados de alta).
+//   · contexto.campanas (core.mis_campanas) trae las campañas que puede abrir; se elige una
+//     (la última usada o la primera) y se fija en campanaActiva.js, que la manda al backend
+//     en 'x-campana-id'. Si tiene varias, HomeCampanas muestra el selector.
+//   · Los módulos ya migrados a campaña (MODULOS_POR_CAMPANA) reciben la campaña y se
+//     remontan al cambiarla. Los demás siguen igual (por ámbito) hasta migrarse.
 //
 // Todo dinámico desde la base: pilares, módulos y su estado navegable vienen de
 // endpoints; agregar uno no requiere tocar este archivo.
@@ -29,10 +37,11 @@ import PanelMediatico from "./PanelMediatico.jsx";
 import PanelControlLegal from "./PanelControlLegal.jsx";
 import PanelAgenda from "./PanelAgenda.jsx";
 import PanelGeoportal from "./PanelGeoportal.jsx";
-import PanelTerritorio from "./PanelTerritorio.jsx";
+// PanelTerritorio (geoportal anterior) ya no se usa: se retira en la fase 4 de limpieza.
 import PanelCaptura from "./PanelCaptura.jsx";
 import AppCaptura from "./AppCaptura.jsx";
 import PanelAltas from "./PanelAltas.jsx";
+import { campanasDelTablero, campanaInicial, fijarCampana } from "./campanaActiva.js";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
@@ -42,6 +51,9 @@ const TABLEROS = {
   proteccion_civil:  PanelProteccionCivil,
   servicios_urbanos: PanelServiciosUrbanos,
 };
+
+// Módulos que ya trabajan por CAMPAÑA ELEGIDA (fase 1). Se agregan conforme se migran.
+const MODULOS_POR_CAMPANA = new Set(["territorio"]);
 
 // CAMPAÑAS: mapea la clave del módulo a su panel.
 // Se agrega aquí cada módulo del tablero electoral conforme se construye.
@@ -65,11 +77,15 @@ const RUTA_CAMPO = typeof window !== "undefined" &&
 
 export default function App() {
   // Camino paralelo: los capturistas entran por código, no por el login normal.
-  if (RUTA_CAMPO) return <AppCaptura />;
+  // Son dos componentes para que cada uno llame siempre los mismos hooks.
+  return RUTA_CAMPO ? <AppCaptura /> : <AppPlataforma />;
+}
 
+function AppPlataforma() {
   const [usuario, setUsuario] = useState(null);
   const [contexto, setContexto] = useState(null); // membresías/roles del usuario (o null)
   const [verificando, setVerificando] = useState(true);
+  const [campana, setCampana] = useState(null);    // campaña elegida (de contexto.campanas)
 
   // Navegación por estado. 'home' o la clave de un pilar/módulo.
   const [vista, setVista] = useState("home");
@@ -91,6 +107,21 @@ export default function App() {
       .finally(() => setVerificando(false));
   }, []);
 
+  // Campañas con acceso al tablero y elección de la inicial al cambiar la sesión.
+  const campanas = campanasDelTablero(contexto);
+  useEffect(() => {
+    const c = campanaInicial(campanasDelTablero(contexto));
+    fijarCampana(c);
+    setCampana(c);
+  }, [contexto]);
+
+  function cambiarCampana(id) {
+    const c = campanas.find((x) => x.id === Number(id));
+    if (!c) return;
+    fijarCampana(c);
+    setCampana(c);
+  }
+
   function alIniciarSesion(u, ctx) {
     setUsuario(u);
     setContexto(ctx ?? null);
@@ -102,6 +133,7 @@ export default function App() {
     } catch { /* aunque falle la red, limpiamos el estado local */ }
     setUsuario(null);
     setContexto(null);
+    fijarCampana(null);
     setVista("home");
     setActivo(null);
   }
@@ -128,12 +160,15 @@ export default function App() {
     return <Login onLogin={alIniciarSesion} />;
   }
 
-  const esCampanas = usuario.sistema === "campanas";
+  // Tablero de Campañas: por sistema o por membresía con consulta. El acceso 'total' del
+  // admin global no cuenta aquí, para que un admin de Gestión siga entrando a Gestión.
+  const esCampanas = usuario.sistema === "campanas" || campanas.some((c) => c.alcance !== "total");
 
   // Home según el sistema del usuario.
   if (vista === "home") {
     return esCampanas
-      ? <HomeCampanas usuario={usuario} contexto={contexto} onAbrirModulo={abrir} onCerrarSesion={cerrarSesion} />
+      ? <HomeCampanas usuario={usuario} contexto={contexto} onAbrirModulo={abrir} onCerrarSesion={cerrarSesion}
+          campanas={campanas} campana={campana} onCambiarCampana={cambiarCampana} />
       : <Home usuario={usuario} onAbrirPilar={abrir} onCerrarSesion={cerrarSesion} />;
   }
 
@@ -141,6 +176,8 @@ export default function App() {
   const Detalle = activo
     ? (esCampanas ? PANELES_CAMPANAS[activo.clave] : TABLEROS[activo.clave])
     : null;
+
+  const porCampana = esCampanas && MODULOS_POR_CAMPANA.has(activo?.clave);
 
   const etiquetaVacia = esCampanas
     ? "Este módulo aún no tiene panel disponible."
@@ -151,26 +188,33 @@ export default function App() {
       <TableroHeader
         item={activo}
         usuario={usuario}
+        campana={porCampana ? campana : null}
         onInicio={irHome}
         onCerrarSesion={cerrarSesion}
       />
       <div className="app-tablero-cuerpo">
-        {Detalle
-          ? <Detalle municipioId={usuario.municipio_id} usuario={usuario} contexto={contexto} />
-          : <div className="app-vacio">{etiquetaVacia}</div>}
+        {!Detalle
+          ? <div className="app-vacio">{etiquetaVacia}</div>
+          : porCampana && !campana
+            ? <div className="app-vacio">Tu usuario no tiene una campaña con acceso a este módulo.</div>
+            : porCampana
+              ? <Detalle key={campana.id} campana={campana} ambitoId={campana.ambito.id}
+                         municipioId={usuario.municipio_id} usuario={usuario} contexto={contexto} />
+              : <Detalle municipioId={usuario.municipio_id} usuario={usuario} contexto={contexto} />}
       </div>
     </div>
   );
 }
 
 // Barra superior del tablero: migas de pan + usuario + cerrar sesión.
-function TableroHeader({ item, usuario, onInicio, onCerrarSesion }) {
+function TableroHeader({ item, usuario, campana, onInicio, onCerrarSesion }) {
   return (
     <header className="app-topbar">
       <nav className="app-migas">
         <button className="app-miga-link" onClick={onInicio}>INICIO</button>
         <span className="app-miga-sep">/</span>
         <span className="app-miga-actual">{(item?.nombre || "").toUpperCase()}</span>
+        {campana && <span className="app-miga-campana">· {campana.nombre}</span>}
       </nav>
       <div className="app-topbar-derecha">
         <span className="app-usuario">{usuario?.nombre || usuario?.usuario}</span>

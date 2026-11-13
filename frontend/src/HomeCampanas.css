@@ -53,6 +53,24 @@
 }
 .hc-btn-user:hover, .hc-btn-salir:hover { border-color: var(--ident-primario, #922140); }
 
+/* ---- Selector de campaña (fase 1) ---- */
+.hc-campana {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 39px; padding: 0 6px 0 12px;
+  border: 1px solid #d9dde2; border-radius: 8px; background: #fff;
+  font-size: 14px; color: #1a1a1a; max-width: 380px;
+}
+.hc-campana-unica { padding-right: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc-campana-etq {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--ident-primario, #922140);
+}
+.hc-campana select {
+  border: none; background: transparent; font: inherit; color: inherit;
+  max-width: 300px; padding: 6px 4px; cursor: pointer; outline: none;
+}
+.hc-campana:focus-within { border-color: var(--ident-primario, #922140); }
+
 /* ---- Barra de filtros ---- */
 .hc-filtros {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;

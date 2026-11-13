@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLeaflet } from './useLeaflet.js';
 import { CAPAS, construirBandas, bandaDe, colorContinuo } from './registroCapas.js';
+import { opcionesCampana } from './campanaActiva.js';
 
 const CENTRO_MX = [19.35, -99.14];
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/geoportal';
@@ -88,7 +89,7 @@ export default function GeoportalMapa({
         const sep = ambito != null ? `?ambito=${ambito}` : '';
         const fechaQ = qFecha ? `&fecha=${qFecha}` : '';
         const url = `${API}${ep}${sep}${fechaQ}`;
-        const r = await fetch(url, { credentials: 'include' });
+        const r = await fetch(url, opcionesCampana());
         gj = await r.json();
       } catch { gj = { type: 'FeatureCollection', features: [] }; }
       if (!vivo) return;

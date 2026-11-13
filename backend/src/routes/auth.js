@@ -39,10 +39,17 @@ const publico = (u) => ({
 // Contexto de roles/aislamiento del usuario (cliente, campañas, ámbito, perfil, permisos).
 // Resuelto en la base por core.usuario_contexto. Si algo falla, devuelve null y el front
 // cae al comportamiento por 'sistema' (compatibilidad con usuarios aún sin membresías).
+// Fase 1: además trae 'campanas' (core.mis_campanas): las campañas que el usuario puede
+// abrir, ya expandidas (membresía directa, alcance de cliente o admin global), con su rol
+// y permisos. Es la base del selector de campaña del tablero.
 async function contextoDe(usuarioId) {
   try {
-    const r = await pool.query(`SELECT ${SCHEMA}.usuario_contexto($1) AS c`, [usuarioId]);
-    return r.rows[0]?.c ?? null;
+    const r = await pool.query(
+      `SELECT ${SCHEMA}.usuario_contexto($1) AS c, ${SCHEMA}.mis_campanas($1) AS campanas`,
+      [usuarioId]);
+    const fila = r.rows[0];
+    if (!fila?.c) return null;
+    return { ...fila.c, campanas: fila.campanas ?? [] };
   } catch (err) {
     console.error("✗ contextoDe:", err.message);
     return null;

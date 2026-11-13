@@ -1,6 +1,7 @@
 // Panel derecho de PROMOCIÓN DEL VOTO. Con `embebido` devuelve sólo su contenido (sin el aside),
 // para vivir dentro del panel derecho unificado junto a la gráfica de categorías.
 import { useState, useEffect, useCallback } from 'react';
+import { opcionesCampana } from './campanaActiva.js';
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/geoportal';
 const nf = (v) => (v == null ? '—' : Number(v).toLocaleString('es-MX'));
@@ -37,7 +38,7 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
 
   // Fechas disponibles de actividades (una vez).
   useEffect(() => {
-    fetch(`${API}/geoportal/promocion-fechas?ambito=${ambito}`, { credentials: 'include' })
+    fetch(`${API}/geoportal/promocion-fechas?ambito=${ambito}`, opcionesCampana())
       .then((r) => r.json()).then((d) => d.ok && setFechas(d.fechas || [])).catch(() => {});
   }, [ambito]);
 
@@ -46,7 +47,7 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
     let vivo = true;
     setGen(null);
     const qf = fecha ? `&fecha=${fecha}` : '';
-    fetch(`${API}/promocion-metricas?ambito=${ambito}${qf}`, { credentials: 'include' })
+    fetch(`${API}/promocion-metricas?ambito=${ambito}${qf}`, opcionesCampana())
       .then((r) => r.json()).then((m) => { if (vivo) setGen(m); }).catch(() => {});
     return () => { vivo = false; };
   }, [ambito, fecha, modo]);
@@ -56,11 +57,11 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
     const { capaId, props } = seleccion;
     let vivo = true;
     if (capaId === 'promocion_puntos' && props.id != null) {
-      fetch(`${API}/promocion-actividad/${props.id}`, { credentials: 'include' })
+      fetch(`${API}/promocion-actividad/${props.id}`, opcionesCampana())
         .then((r) => r.json()).then((d) => { if (vivo) setDetalle({ tipo: 'actividad', data: d }); })
         .catch(() => {});
     } else if (props.seccion_id != null) {
-      fetch(`${API}/promocion-seccion/${props.seccion_id}?ambito=${ambito}`, { credentials: 'include' })
+      fetch(`${API}/promocion-seccion/${props.seccion_id}?ambito=${ambito}`, opcionesCampana())
         .then((r) => r.json()).then((d) => { if (vivo) setDetalle({ tipo: 'seccion', data: d }); })
         .catch(() => {});
     }

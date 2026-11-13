@@ -3,6 +3,7 @@
 // sección, su detalle. Con `embebido` devuelve sólo su contenido (sin el aside), para vivir
 // dentro del panel derecho unificado junto a la gráfica de categorías.
 import { useState, useEffect } from 'react';
+import { opcionesCampana } from './campanaActiva.js';
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/geoportal';
 const nf = (v) => (v == null ? '—' : Number(v).toLocaleString('es-MX'));
@@ -21,7 +22,7 @@ export default function PanelMovilizacion({ ambito, seleccion, abierto, embebido
   useEffect(() => {
     let vivo = true;
     setGen(null);
-    fetch(`${API}/movilizacion-metricas?ambito=${ambito}`, { credentials: 'include' })
+    fetch(`${API}/movilizacion-metricas?ambito=${ambito}`, opcionesCampana())
       .then((r) => r.json()).then((m) => { if (vivo) setGen(m); }).catch(() => {});
     return () => { vivo = false; };
   }, [ambito]);
@@ -31,7 +32,7 @@ export default function PanelMovilizacion({ ambito, seleccion, abierto, embebido
     const { props } = seleccion;
     if (props.seccion_id == null) return; // sólo reacciona a selección de sección
     let vivo = true;
-    fetch(`${API}/movilizacion-seccion/${props.seccion_id}?ambito=${ambito}`, { credentials: 'include' })
+    fetch(`${API}/movilizacion-seccion/${props.seccion_id}?ambito=${ambito}`, opcionesCampana())
       .then((r) => r.json()).then((d) => { if (vivo) setDetalle(d); }).catch(() => {});
     return () => { vivo = false; };
   }, [seleccion, ambito]);

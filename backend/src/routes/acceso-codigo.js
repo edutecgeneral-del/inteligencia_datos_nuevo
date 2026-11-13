@@ -41,7 +41,9 @@ function leerCookie(req, nombre) {
 // catálogo completo, no los módulos de la membresía.
 async function contextoCapturista(usuarioId) {
   const r = await pool.query(
-    `SELECT m.id AS membresia_id, m.campana_id, m.ambito_id, m.perfil, m.rol_sistema,
+    `SELECT m.id AS membresia_id, m.campana_id,
+            COALESCE(c.ambito_id, m.ambito_id) AS ambito_id,  -- el ámbito sale de la CAMPAÑA (fase 1)
+            m.perfil, m.rol_sistema,
             m.activo AS memb_activa, u.nombre, u.activo AS user_activo,
             c.nombre AS campana_nombre,
             pc.modulo_principal

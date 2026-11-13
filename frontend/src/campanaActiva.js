@@ -1,0 +1,50 @@
+// campanaActiva.js — campaña elegida en el tablero de Campañas (fase 1).
+//
+// La lista de campañas que el usuario puede abrir llega en contexto.campanas
+// (/auth/me y /auth/login → core.mis_campanas). Aquí se guarda la ELEGIDA y se
+// exponen opciones de fetch que la mandan al backend en la cabecera 'x-campana-id'.
+// El backend valida el acceso (requierePermiso) y toma el ámbito de la campaña.
+//
+// Es estado de módulo (no React) a propósito: los paneles hacen fetch desde efectos
+// y funciones auxiliares; así no hay que pasar la campaña por cada componente.
+// App.jsx la fija al resolver la sesión y al cambiar de campaña, y remonta el panel
+// (key = id de campaña) para que todo se vuelva a pedir con la campaña nueva.
+
+const CLAVE = "tablero.campana_id";
+let actual = null;
+
+/** Campañas con acceso al tablero (rol con permiso de consulta). */
+export function campanasDelTablero(contexto) {
+  return (contexto?.campanas || []).filter((c) => c?.permisos?.consultar);
+}
+
+/** Elige la campaña inicial: la última usada si sigue disponible; si no, la primera. */
+export function campanaInicial(campanas) {
+  if (!campanas?.length) return null;
+  let guardada = null;
+  try { guardada = Number(localStorage.getItem(CLAVE)); } catch { /* sin storage */ }
+  return campanas.find((c) => c.id === guardada) || campanas[0];
+}
+
+export function fijarCampana(c) {
+  actual = c || null;
+  try {
+    if (actual) localStorage.setItem(CLAVE, String(actual.id));
+  } catch { /* sin storage */ }
+}
+
+export function campanaActiva() {
+  return actual;
+}
+
+/** Opciones de fetch para rutas por campaña: sesión + cabecera x-campana-id. */
+export function opcionesCampana(extra = {}) {
+  return {
+    credentials: "include",
+    ...extra,
+    headers: {
+      ...(extra.headers || {}),
+      ...(actual ? { "x-campana-id": String(actual.id) } : {}),
+    },
+  };
+}

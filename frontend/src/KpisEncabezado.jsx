@@ -3,19 +3,16 @@
 // No sustituye a los KPIs del panel derecho: es una vista adicional de las mismas fuentes.
 import { useEffect, useState } from 'react';
 import { KPIS_ENCABEZADO } from './registroCapas.js';
+import { opcionesCampana } from './campanaActiva.js';
 
 const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/geoportal';
 const nf = (v) => (v == null ? '—' : Number(v).toLocaleString('es-MX'));
-
-// Los endpoints de brigadeo se consumen sin credenciales (igual que PanelBrigadeo);
-// los de promoción, con ellas (igual que PanelPromocion y el mapa).
-const OPCIONES_FETCH = { 'promocion-puntos': { credentials: 'include' } };
 
 async function leerKpi(k, ambito, fecha) {
   const qf = fecha ? `&fecha=${fecha}` : '';
   let url = `${BASE}/${k.fuente}?ambito=${ambito}${qf}`;
   if (k.fuente === 'brigadeo-por-brigadista') url += '&agrupar=brigadista';
-  const r = await fetch(url, OPCIONES_FETCH[k.fuente]);
+  const r = await fetch(url, opcionesCampana());  // sesión + campaña elegida
   const d = await r.json();
 
   if (k.campo) return d?.metricas?.[k.campo] ?? null;

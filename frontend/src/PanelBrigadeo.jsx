@@ -3,6 +3,7 @@
 // conmutables (Resumen / Diálogos / Contactos y opinión) para no desbordar el panel.
 import { useEffect, useState } from "react";
 import "./PanelBrigadeo.css";
+import { opcionesCampana } from './campanaActiva.js';
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api";
 const nf = (v) => (v == null ? "—" : Number(v).toLocaleString("es-MX"));
@@ -182,7 +183,7 @@ export default function PanelBrigadeo({ ambito, fecha, onFecha, filtros, selecci
 
   // Fechas disponibles (una vez).
   useEffect(() => {
-    fetch(`${API}/geoportal/brigadeo-fechas?ambito=${ambito}`)
+    fetch(`${API}/geoportal/brigadeo-fechas?ambito=${ambito}`, opcionesCampana())
       .then((r) => r.json()).then((d) => d.ok && setFechas(d.fechas || [])).catch(() => {});
   }, [ambito]);
 
@@ -200,8 +201,8 @@ export default function PanelBrigadeo({ ambito, fecha, onFecha, filtros, selecci
     setCargando(true);
     const qf = fecha ? `&fecha=${fecha}` : "";
     Promise.all([
-      fetch(`${API}/geoportal/brigadeo-metricas?ambito=${ambito}${qf}`).then((r) => r.json()),
-      fetch(`${API}/geoportal/brigadeo-graficas?ambito=${ambito}${qf}`).then((r) => r.json()),
+      fetch(`${API}/geoportal/brigadeo-metricas?ambito=${ambito}${qf}`, opcionesCampana()).then((r) => r.json()),
+      fetch(`${API}/geoportal/brigadeo-graficas?ambito=${ambito}${qf}`, opcionesCampana()).then((r) => r.json()),
     ]).then(([dm, dg]) => {
       if (dm.ok) setM(dm.metricas);
       if (dg.ok) setG(dg.graficas);
@@ -212,7 +213,7 @@ export default function PanelBrigadeo({ ambito, fecha, onFecha, filtros, selecci
   useEffect(() => {
     const qf = fecha ? `&fecha=${fecha}` : "";
     const qr = (rango?.desde ? `&desde=${rango.desde}` : "") + (rango?.hasta ? `&hasta=${rango.hasta}` : "");
-    fetch(`${API}/geoportal/brigadeo-por-brigadista?ambito=${ambito}${qf}${qr}${qFiltros}&agrupar=${agrupar}`)
+    fetch(`${API}/geoportal/brigadeo-por-brigadista?ambito=${ambito}${qf}${qr}${qFiltros}&agrupar=${agrupar}`, opcionesCampana())
       .then((r) => r.json()).then((d) => { if (d.ok) setBrig(d.data); }).catch(() => {});
   }, [ambito, fecha, rango?.desde, rango?.hasta, qFiltros, agrupar]);
 

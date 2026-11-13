@@ -31,7 +31,10 @@ const IconUser = () => (
   </svg>
 );
 
-export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion }) {
+// Fase 1: recibe las campañas con acceso al tablero y la elegida. Con varias muestra un
+// selector; con una, solo su nombre. Al cambiar, App fija la campaña y remonta los paneles.
+export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion,
+                                       campanas = [], campana = null, onCambiarCampana }) {
   const [modulos, setModulos] = useState([]);
   const [estado, setEstado] = useState("cargando");
   const [busqueda, setBusqueda] = useState("");
@@ -79,6 +82,23 @@ export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion })
             <p className="hc-subtitulo">Los siete ejes de la campaña, del diagnóstico a la jornada electoral</p>
           </div>
           <div className="hc-acciones">
+            {campanas.length > 1 && (
+              <label className="hc-campana">
+                <span className="hc-campana-etq">Campaña</span>
+                <select value={campana?.id ?? ""} onChange={(e) => onCambiarCampana?.(e.target.value)}>
+                  {campanas.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.cliente?.nombre ? `${c.cliente.nombre} · ` : ""}{c.nombre}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {campanas.length === 1 && campana && (
+              <span className="hc-campana hc-campana-unica" title={campana.cliente?.nombre || ""}>
+                <span className="hc-campana-etq">Campaña</span> {campana.nombre}
+              </span>
+            )}
             <span className="hc-btn-user"><IconUser /> {nombreUsuario}</span>
             <button className="hc-btn-salir" onClick={onCerrarSesion}>Cerrar sesión</button>
           </div>

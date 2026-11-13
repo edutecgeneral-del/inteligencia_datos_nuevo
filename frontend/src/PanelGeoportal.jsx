@@ -16,6 +16,7 @@ import KpisEncabezado from './KpisEncabezado.jsx';
 import VentanaFlotante from './VentanaFlotante.jsx';
 import { CAPAS, GRUPOS, capasDeGrupo } from './registroCapas.js';
 import './PanelGeoportal.css';
+import { opcionesCampana } from './campanaActiva.js';
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/geoportal';
 
@@ -158,12 +159,12 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
 
   // Cargar fechas de actividades (para el calendario de la vista expandida).
   useEffect(() => {
-    fetch(`${API}/promocion-fechas?ambito=${ambito}`, { credentials: 'include' })
+    fetch(`${API}/promocion-fechas?ambito=${ambito}`, opcionesCampana())
       .then((r) => r.json()).then((d) => d.ok && setFechasPromocion(d.fechas || [])).catch(() => {});
   }, [ambito]);
   const [fechasBrigadeo, setFechasBrigadeo] = useState([]);   // fechas disponibles de brigadeo
   useEffect(() => {
-    fetch(`${API}/brigadeo-fechas?ambito=${ambito}`)
+    fetch(`${API}/brigadeo-fechas?ambito=${ambito}`, opcionesCampana())
       .then((r) => r.json()).then((d) => d.ok && setFechasBrigadeo(d.fechas || [])).catch(() => {});
   }, [ambito]);
   const [fotosAbiertas, setFotosAbiertas] = useState(null); // { fotos, titulo } o null
@@ -177,9 +178,9 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
       try {
         const qs = ambito != null ? `?ambito=${ambito}` : '';
         const [s, u, fo] = await Promise.all([
-          fetch(`${API}/seccion-base${qs}`, { credentials: 'include' }).then((r) => r.json()),
-          fetch(`${API}/ut-base${qs}`, { credentials: 'include' }).then((r) => r.json()),
-          fetch(`${API}/filtro-opciones${qs}`, { credentials: 'include' }).then((r) => r.json()),
+          fetch(`${API}/seccion-base${qs}`, opcionesCampana()).then((r) => r.json()),
+          fetch(`${API}/ut-base${qs}`, opcionesCampana()).then((r) => r.json()),
+          fetch(`${API}/filtro-opciones${qs}`, opcionesCampana()).then((r) => r.json()),
         ]);
         if (!vivo) return;
         setOpcionesFiltro(fo && fo.escalas ? fo : { escalas: [] });
