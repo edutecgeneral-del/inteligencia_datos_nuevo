@@ -164,7 +164,7 @@ def clasificar_lote(campana_id, lote=200):
                %s,%s,%s,
                %s,%s,%s,%s,
                false, now())
-            ON CONFLICT (ambito_id, fuente_id, id_externo) DO NOTHING
+            ON CONFLICT (campana_id, fuente_id, id_externo) DO NOTHING
             RETURNING id
         """, (
             cruda["ambito_id"], campana_id, cruda["fuente_id"], cruda["id_externo"],

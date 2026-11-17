@@ -150,7 +150,7 @@ def traer_comentarios(campana_id, max_por_post=50):
                 VALUES
                   (2, %s, %s, %s, %s, 'redes', %s, %s, %s, %s, %s,
                    6, 'comentario', %s, false, now())
-                ON CONFLICT (ambito_id, fuente_id, id_externo) DO NOTHING
+                ON CONFLICT (campana_id, fuente_id, id_externo) DO NOTHING
             """, (campana_id, fuente_id, f"cm-{com['id']}", plataforma,
                   fecha, com["texto"], com["autor"], com.get("likes"), com.get("replies"),
                   id_ext))
