@@ -8,8 +8,9 @@
 # cada post completo (autor + contenido + comentarios). Todo se entrega al
 # flujo de menciones que ya existe (clasifica candidato/sentimiento/tema).
 #
-# MULTI-ÁMBITO: las queries se generan de candidato_criterio de la campaña
-# del ámbito (core.descubrir_queries_google). Cero hardcode.
+# POR CAMPAÑA (fase 2): todo lo que se guarda (URLs y menciones) es de la campaña
+# indicada con --campana; el ámbito sale de la campaña. Las queries se generan de
+# candidato_criterio de esa campaña (core.descubrir_queries_google). Cero hardcode.
 #
 # Cadena:
 #   1. core.descubrir_queries_google(ambito) → queries site:
@@ -21,7 +22,7 @@
 # Uso:
 #   export DATABASE_URL="postgresql://..."
 #   export SOCIALVAULT_API_KEY="sk_live_..."
-#   ./venv/bin/python descubrir_meta.py --ambito 2 [--max-posts 50] [--dry-run]
+#   ./venv/bin/python descubrir_meta.py --campana 1 [--max-posts 50] [--dry-run]
 # =====================================================================
 
 import os, sys, re, json, time, argparse, urllib.request, urllib.parse
@@ -140,14 +141,22 @@ def ingerir_mencion(conn, campana_id, plataforma, url, campos):
     conn.commit()
     return r is not None
 
-def campana_de(conn, ambito_id):
+def fijar_campana(conn, campana_id):
+    """Valida la campaña, devuelve su ámbito y la fija en la sesión (app.campana_id) para
+    que las funciones de la base (territorio_campana_activa) usen ESTA campaña."""
     with conn.cursor() as cur:
-        cur.execute(f"SELECT {SCHEMA}.territorio_campana_activa(%s)", (ambito_id,))
-        return cur.fetchone()[0]
+        cur.execute(f"SELECT ambito_id FROM {SCHEMA}.campana WHERE id = %s", (campana_id,))
+        fila = cur.fetchone()
+        if not fila:
+            sys.exit(f"La campaña {campana_id} no existe.")
+        cur.execute("SELECT set_config('app.campana_id', %s, false)", (str(campana_id),))
+    conn.commit()
+    return fila[0]
 
 def main():
     ap = argparse.ArgumentParser(description="Descubrimiento de posts de Meta vía Google → Social Vault")
-    ap.add_argument("--ambito", type=int, required=True)
+    ap.add_argument("--campana", type=int, required=True,
+                    help="campaña dueña de lo que se descubra (el ámbito sale de la campaña)")
     ap.add_argument("--max-posts", type=int, default=50, help="tope de posts nuevos a procesar")
     ap.add_argument("--num-google", type=int, default=50, help="resultados por query de Google")
     ap.add_argument("--dry-run", action="store_true", help="solo busca y guarda URLs; no trae posts")
@@ -157,14 +166,15 @@ def main():
     if not SV_KEY: sys.exit("Define SOCIALVAULT_API_KEY")
 
     conn = conectar()
-    campana = campana_de(conn, args.ambito)
-    queries = cargar_queries(conn, args.ambito)
-    log(f"── Descubrimiento Meta · ámbito {args.ambito} · campaña {campana} · {len(queries)} queries ──")
+    campana = args.campana
+    ambito = fijar_campana(conn, campana)
+    queries = cargar_queries(conn, ambito)
+    log(f"── Descubrimiento Meta · campaña {campana} · ámbito {ambito} · {len(queries)} queries ──")
 
     total_nuevas = 0
     for q in queries:
         urls = buscar_google(q["query"], args.num_google)
-        nuevas = guardar_urls(conn, campana, args.ambito, q["plataforma"], urls, q["query"])
+        nuevas = guardar_urls(conn, campana, ambito, q["plataforma"], urls, q["query"])
         total_nuevas += nuevas
         log(f"   [{q['plataforma']}] {q['query'][:55]} → {len(urls)} urls, {nuevas} nuevas")
         time.sleep(0.5)

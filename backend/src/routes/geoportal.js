@@ -37,12 +37,14 @@ async function servirCapa(req, res, capa, fn) {
 }
 
 // ───────── CAPAS BASE (geografía + electoral del ámbito de la campaña) ─────────
-// Siguen leyendo el snapshot por ámbito: no contienen datos capturados por la campaña
-// (salvo el relato de estrategia, que pasa a campaña en la fase 2).
+// La geometría y los datos geográficos/electorales salen de la copia compartida del ámbito
+// (geoportal_snapshot, con control de versión). Sobre ella, la función agrega lo que es de la
+// CAMPAÑA ELEGIDA: clasificación y margen (según su partido de referencia) y su relato.
+// Por eso se ejecutan con consultaCampana (fase 2).
 
 router.get("/geoportal/seccion-base", ...acceso, async (req, res) => {
   try {
-    const r = await pool.query(`SELECT ${SCHEMA}.geoportal_seccion_base($1) AS gj`, [req.contexto.ambito_id]);
+    const r = await consultaCampana(req, `SELECT ${SCHEMA}.geoportal_seccion_base($1) AS gj`, [req.contexto.ambito_id]);
     res.json(r.rows[0].gj);
   } catch (e) {
     console.error("geoportal/seccion-base", e.message);
@@ -52,7 +54,7 @@ router.get("/geoportal/seccion-base", ...acceso, async (req, res) => {
 
 router.get("/geoportal/ut-base", ...acceso, async (req, res) => {
   try {
-    const r = await pool.query(`SELECT ${SCHEMA}.geoportal_ut_base($1) AS gj`, [req.contexto.ambito_id]);
+    const r = await consultaCampana(req, `SELECT ${SCHEMA}.geoportal_ut_base($1) AS gj`, [req.contexto.ambito_id]);
     res.json(r.rows[0].gj);
   } catch (e) {
     console.error("geoportal/ut-base", e.message);

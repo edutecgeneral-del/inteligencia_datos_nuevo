@@ -13,9 +13,8 @@ Es idempotente: primero borra las agregado_x previas del mismo candidato/campañ
 
 Los conteos vienen de Brandwatch (query de Janecarlo 2004148429), enero–octubre 2026.
 
-Uso:
-  ./venv/bin/python cargar_x_agregado.py                 # Janecarlo (cand 5, camp 2, amb 1)
-  ./venv/bin/python cargar_x_agregado.py --candidato 5 --campana 2 --ambito 1
+Uso (fase 2: la campaña es obligatoria; el ámbito sale de la campaña):
+  ./venv/bin/python cargar_x_agregado.py --campana 2 --candidato 5
 """
 import os, sys, argparse
 
@@ -45,9 +44,8 @@ SENT = [("positivo", 1), ("neutral", 0), ("negativo", -1)]  # orden: pos, neu, n
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--candidato", type=int, default=5)
-    ap.add_argument("--campana", type=int, default=2)
-    ap.add_argument("--ambito", type=int, default=1)
+    ap.add_argument("--campana", type=int, required=True, help="campaña dueña de las menciones")
+    ap.add_argument("--candidato", type=int, required=True, help="candidato de esa campaña")
     a = ap.parse_args()
 
     dburl = os.getenv("DATABASE_URL")
@@ -55,6 +53,16 @@ def main():
         sys.exit("Falta DATABASE_URL en el entorno (.env).")
     conn = psycopg2.connect(dburl); conn.autocommit = False
     cur = conn.cursor()
+
+    # El ámbito sale de la campaña, y el candidato debe pertenecer a esa campaña.
+    cur.execute(f"SELECT ambito_id FROM {SCHEMA}.campana WHERE id = %s", (a.campana,))
+    fila = cur.fetchone()
+    if not fila:
+        sys.exit(f"La campaña {a.campana} no existe.")
+    a.ambito = fila[0]
+    cur.execute(f"SELECT 1 FROM {SCHEMA}.candidato WHERE id = %s AND campana_id = %s", (a.candidato, a.campana))
+    if not cur.fetchone():
+        sys.exit(f"El candidato {a.candidato} no pertenece a la campaña {a.campana}.")
 
     cur.execute(
         f"DELETE FROM {SCHEMA}.mencion_candidato "

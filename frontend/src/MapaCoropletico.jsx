@@ -19,12 +19,12 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 export const COLOR_VOTANTE = {
   duro:      "#2d7a3e",   // verde: voto sólido
   blando:    "#c17817",   // ámbar: por convencer
-  imposible: "#c8bfb4",   // gris: baja probabilidad
+  oposicion: "#c8bfb4",   // gris: voto de oposición (clasificación del análisis electoral)
   _sin:      "#ece7e0",   // sin asignar
 };
 
 export const ETIQUETA_VOTANTE = {
-  duro: "Duro", blando: "Blando", imposible: "Imposible",
+  duro: "Duro", blando: "Blando", oposicion: "Oposición",
 };
 
 export default function MapaCoropletico({ municipioId = 1, alto = 220, onSeccion }) {
@@ -108,7 +108,7 @@ export default function MapaCoropletico({ municipioId = 1, alto = 220, onSeccion
       <div className="cor-leyenda">
         <span><i style={{ background: COLOR_VOTANTE.duro }} /> Duro</span>
         <span><i style={{ background: COLOR_VOTANTE.blando }} /> Blando</span>
-        <span><i style={{ background: COLOR_VOTANTE.imposible }} /> Imposible</span>
+        <span><i style={{ background: COLOR_VOTANTE.oposicion }} /> Oposición</span>
       </div>
 
       {resumen.tiene_semilla && <div className="cor-semilla">Datos de ejemplo</div>}

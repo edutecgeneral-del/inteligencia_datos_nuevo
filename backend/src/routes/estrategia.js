@@ -64,7 +64,6 @@ router.put("/estrategia/:clave", ...configuracion, async (req, res) => {
 // GET /api/estrategia/:clave/versiones?municipio=1  → historial (solo admin)
 router.get("/estrategia/:clave/versiones", ...configuracion, async (req, res) => {
   const clave = req.params.clave;
-  const municipioId = req.contexto.ambito_id;   // ámbito de la campaña elegida
   try {
     const r = await consultaCampana(req,
       `SELECT v.id, v.contenido, v.creado_en,
@@ -72,10 +71,10 @@ router.get("/estrategia/:clave/versiones", ...configuracion, async (req, res) =>
        FROM ${SCHEMA}.estrategia_versiones v
        JOIN ${SCHEMA}.estrategia_tarjetas t ON t.id = v.tarjeta_id
        LEFT JOIN ${SCHEMA}.usuarios u ON u.id = v.autor_id
-       WHERE t.municipio_id = $1 AND t.clave = $2
+       WHERE t.campana_id = $1 AND t.clave = $2
        ORDER BY v.creado_en DESC
        LIMIT 50`,
-      [municipioId, clave]
+      [req.contexto.campana_id, clave]
     );
     res.json({ ok: true, versiones: r.rows });
   } catch (err) {
@@ -109,11 +108,11 @@ router.put("/estrategia-mapa/posicion", ...configuracion, async (req, res) => {
   try {
     // Al mover, deja de ser posición semilla (ya es decisión del equipo).
     await consultaCampana(req,
-      `INSERT INTO ${SCHEMA}.estrategia_nodos_pos (municipio_id, clave, x, y, es_semilla, actualizado_en)
-       VALUES ($1, $2, $3, $4, false, now())
-       ON CONFLICT (municipio_id, clave) DO UPDATE
+      `INSERT INTO ${SCHEMA}.estrategia_nodos_pos (municipio_id, campana_id, clave, x, y, es_semilla, actualizado_en)
+       VALUES ($1, $2, $3, $4, $5, false, now())
+       ON CONFLICT (campana_id, clave) DO UPDATE
          SET x = EXCLUDED.x, y = EXCLUDED.y, es_semilla = false, actualizado_en = now()`,
-      [municipioId, clave, x, y]
+      [municipioId, req.contexto.campana_id, clave, x, y]
     );
     res.json({ ok: true });
   } catch (err) {
