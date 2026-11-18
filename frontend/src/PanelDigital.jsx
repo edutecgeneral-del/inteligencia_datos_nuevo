@@ -3,6 +3,7 @@ import "./PanelDigital.css";
 import MonitorDigital from "./MonitorDigital";
 import { LineasMenciones, DonaPlataformas, colorPlataforma, BarrasUnicos, BarrasVocerias, etiquetaSubtipo, BarrasTemasCandidato, MatrizCalor, BarrasVisitasPerfil, DonaOrigenes, tipoCuenta, PastelSOV, BarraApiladaRetorno } from "./graficosDigital";
 import GestionTemas from "./GestionTemas";
+import ConfiguracionCampana from "./ConfiguracionCampana.jsx";
 
 import { opcionesCampana } from "./campanaActiva.js";
 /*
@@ -29,6 +30,7 @@ const APARTADOS = [
   { clave: "pauta",      nombre: "Erosión y pauta",    vivo: true },
   { clave: "comparativo", nombre: "Comparativo",       vivo: true },
   { clave: "tracker",    nombre: "Tracker de crisis",  vivo: false },
+  { clave: "configuracion", nombre: "Configuración",  vivo: true },   // fase 5b
 ];
 
 export default function PanelDigital({ municipioId = 1, ambitoId, usuario, campana }) {
@@ -77,6 +79,8 @@ export default function PanelDigital({ municipioId = 1, ambitoId, usuario, campa
         <ApartadoPauta ambito={ambito} />
       ) : activo === "comparativo" ? (
         <ApartadoComparativo ambito={ambito} />
+      ) : activo === "configuracion" ? (
+        <ConfiguracionCampana />
       ) : (
         <EnConstruccion apartado={APARTADOS.find((a) => a.clave === activo)} />
       )}

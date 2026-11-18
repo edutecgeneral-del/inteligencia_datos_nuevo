@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { API, nf, nfM, paramsFiltros } from "./reporteUtils";
+import { opcionesCampana } from "../campanaActiva.js";
 
 /*
  * SeccionImpulsores — Principales cuentas y medios impulsores del alcance.
@@ -21,7 +22,7 @@ export default function SeccionImpulsores({ filtros }) {
     let vivo = true;
     setEstado((prev) => (data ? prev : "cargando"));
     const p = paramsFiltros(filtros);
-    fetch(`${API}/reporte/impulsores?${p}`, { credentials: "include" })
+    fetch(`${API}/reporte/impulsores?${p}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (vivo) { setData(d); setEstado("listo"); } })
       .catch(() => { if (vivo) setEstado("error"); });
@@ -115,7 +116,7 @@ function ModalCuentaMenciones({ ambito, autor, desde, hasta, onCerrar }) {
     const p = new URLSearchParams({ ambito, autor, limite: LIMITE, offset });
     if (desde) p.set("desde", desde);
     if (hasta) p.set("hasta", hasta);
-    fetch(`${API}/cuenta-menciones?${p}`, { credentials: "include" })
+    fetch(`${API}/cuenta-menciones?${p}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null)).then(setData).catch(() => setData(null));
   }, [ambito, autor, desde, hasta, offset]);
   const menciones = data?.menciones || [];

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { API, nf, nfM, paramsFiltros, nombreCandidato } from "./reporteUtils";
+import { opcionesCampana } from "../campanaActiva.js";
 
 /*
  * SeccionResumen — Apartado 1 del Reporte: Resumen ejecutivo.
@@ -13,7 +14,7 @@ export default function SeccionResumen({ filtros, candidatos }) {
   useEffect(() => {
     let vivo = true;
     const p = paramsFiltros(filtros);
-    fetch(`${API}/reporte/cifras?${p}`, { credentials: "include" })
+    fetch(`${API}/reporte/cifras?${p}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (vivo) setCifras(d); })
       .catch(() => { if (vivo) setCifras(null); });

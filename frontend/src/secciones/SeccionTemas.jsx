@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { API, nf, paramsFiltros } from "./reporteUtils";
+import { opcionesCampana } from "../campanaActiva.js";
 
 /*
  * SeccionTemas — Principales temas y co-ocurrencias.
@@ -21,7 +22,7 @@ export default function SeccionTemas({ filtros }) {
     setEstado((prev) => (data ? prev : "cargando"));
     const p = paramsFiltros({ ...filtros, candidato: null });
     p.delete("candidato_id");
-    fetch(`${API}/reporte/temas-coocurrencia?${p}`, { credentials: "include" })
+    fetch(`${API}/reporte/temas-coocurrencia?${p}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (vivo) { setData(d); setEstado("listo"); } })
       .catch(() => { if (vivo) setEstado("error"); });
@@ -128,7 +129,7 @@ function ModalMencionesTema({ ambito, tema, onCerrar }) {
   const LIMITE = 30;
   useEffect(() => {
     const p = new URLSearchParams({ ambito, tema_id: tema.id, limite: LIMITE, offset });
-    fetch(`${API}/tema-menciones?${p}`, { credentials: "include" })
+    fetch(`${API}/tema-menciones?${p}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null)).then(setData).catch(() => setData(null));
   }, [ambito, tema.id, offset]);
   const menciones = data?.menciones || [];

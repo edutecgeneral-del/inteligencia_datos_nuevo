@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { API, nf, nfM, paramsFiltros } from "./reporteUtils";
+import { opcionesCampana } from "../campanaActiva.js";
 
 /*
  * SeccionContenidos — Contenidos de mayor impacto.
@@ -34,7 +35,7 @@ export default function SeccionContenidos({ filtros }) {
     let vivo = true;
     setEstado((prev) => (data ? prev : "cargando"));
     const p = paramsFiltros(filtros);
-    fetch(`${API}/reporte/contenidos-impacto?${p}`, { credentials: "include" })
+    fetch(`${API}/reporte/contenidos-impacto?${p}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (vivo) { setData(d); setEstado("listo"); } })
       .catch(() => { if (vivo) setEstado("error"); });

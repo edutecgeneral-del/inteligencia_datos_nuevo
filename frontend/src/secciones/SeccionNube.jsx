@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { API, paramsFiltros } from "./reporteUtils";
+import { opcionesCampana } from "../campanaActiva.js";
 
 /*
  * SeccionNube — Nube de palabras y emojis.
@@ -15,7 +16,7 @@ export default function SeccionNube({ filtros }) {
     let vivo = true;
     setEstado((prev) => (data ? prev : "cargando"));
     const p = paramsFiltros(filtros); // incluye candidato + tipo + origen + sentimiento + tema
-    fetch(`${API}/reporte/nube?${p}`, { credentials: "include" })
+    fetch(`${API}/reporte/nube?${p}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (vivo) { setData(d); setEstado("listo"); } })
       .catch(() => { if (vivo) setEstado("error"); });

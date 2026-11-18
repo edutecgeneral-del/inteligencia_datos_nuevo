@@ -26,6 +26,7 @@ import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requiereSuperusuario } from "../middleware/auth.js";
 import { asignarContrasena } from "../lib/credenciales.js";
 import { guardarImagenIdentidad } from "../lib/fotos.js";
+import { PANEL_POR_DEFECTO } from "./campana-config.js";
 
 const router = Router();
 const soloSuper = [requiereAuth, requiereSuperusuario];
@@ -355,6 +356,14 @@ router.post("/admin/campanas", ...soloSuper, async (req, res) => {
         [clienteId, ambitoId, d.procesoId, d.eleccionId, d.anio, d.nombre, d.fe, d.partido, d.etiqueta,
          d.ud, d.uo, d.meta]);
       const campana = ins.rows[0];
+      // Configuración base del panel de Digital (fase 5b). La ingesta no se crea aquí:
+      // queda para la fase de Onclusive Social, así una campaña nueva no gasta llamadas a APIs.
+      const P = PANEL_POR_DEFECTO;
+      await db.query(
+        `INSERT INTO ${SCHEMA}.monitoreo_config (campana_id, ambito_id, periodos, periodo_default, plataformas, umbrales, actualizacion)
+         VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7) ON CONFLICT (campana_id) DO NOTHING`,
+        [campana.id, campana.ambito_id, P.periodos, P.periodo_default, JSON.stringify(P.plataformas),
+         JSON.stringify(P.umbrales), P.actualizacion]);
       const admin = await agregarAdmin(db, campana, b.admin);
       return { campana_id: campana.id, admin };
     });

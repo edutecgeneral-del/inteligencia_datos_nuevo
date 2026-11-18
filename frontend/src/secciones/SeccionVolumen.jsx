@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { API, nf, paramsFiltros, nombreCandidato } from "./reporteUtils";
 import { LineasMenciones } from "../graficosDigital";
+import { opcionesCampana } from "../campanaActiva.js";
 
 /*
  * SeccionVolumen — Volumen de menciones.
@@ -27,7 +28,7 @@ export default function SeccionVolumen({ filtros, candidatos }) {
     let vivo = true;
     setEstado("cargando");
     const p = paramsFiltros(filtros);
-    fetch(`${API}/reporte/volumen-picos?${p}`, { credentials: "include" })
+    fetch(`${API}/reporte/volumen-picos?${p}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (vivo) { setData(d); setEstado("listo"); } })
       .catch(() => { if (vivo) setEstado("error"); });

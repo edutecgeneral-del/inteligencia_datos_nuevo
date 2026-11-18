@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { API, nf, nfM, paramsFiltros, nombreCandidato } from "./reporteUtils";
+import { opcionesCampana } from "../campanaActiva.js";
 
 /*
  * SeccionComparativo — Apartado 3 del Reporte: Comparativo de conversación.
@@ -51,7 +52,7 @@ export default function SeccionComparativo({ filtros, candidatos }) {
     setEstado((prev) => (data ? prev : "cargando")); // loader solo en 1a carga; no colapsa al cambiar granularidad
     const p = paramsFiltros(filtros);
     p.set("granularidad", granularidad);
-    fetch(`${API}/reporte/resumen-temporal?${p}`, { credentials: "include" })
+    fetch(`${API}/reporte/resumen-temporal?${p}`, opcionesCampana())
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { if (vivo) { setData(d); setEstado("listo"); } })
       .catch((e) => { if (vivo) { setErr(e.message); setEstado("error"); } });

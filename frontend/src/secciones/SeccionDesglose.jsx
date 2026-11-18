@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { API, nf, paramsFiltros, nombreCandidato } from "./reporteUtils";
+import { opcionesCampana } from "../campanaActiva.js";
 
 /*
  * SeccionDesglose — Desglose de publicaciones (posts, comentarios, vocería, externas).
@@ -10,7 +11,7 @@ export default function SeccionDesglose({ filtros, candidatos }) {
   useEffect(() => {
     let vivo = true;
     const p = paramsFiltros(filtros);
-    fetch(`${API}/reporte/cifras?${p}`, { credentials: "include" })
+    fetch(`${API}/reporte/cifras?${p}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (vivo) setCifras(d); })
       .catch(() => { if (vivo) setCifras(null); });

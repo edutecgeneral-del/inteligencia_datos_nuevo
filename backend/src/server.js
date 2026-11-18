@@ -41,6 +41,7 @@ import legalRouter from "./routes/legal.js";
 import agendaRouter from "./routes/agenda.js";
 import focusRouter from "./routes/diagnostico_focus.js";
 import adminRouter from "./routes/admin.js";
+import campanaConfigRouter from "./routes/campana-config.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -83,6 +84,7 @@ app.use("/api", legalRouter);
 app.use("/api", agendaRouter);
 app.use("/api", focusRouter);
 app.use("/api", adminRouter);   // fase 5: clientes y campañas (solo superusuario)
+app.use("/api", campanaConfigRouter);   // fase 5: candidatos, temas, eventos y panel de la campaña
 
 if (UPLOAD_URL_BASE.startsWith("/")) {
   app.use(UPLOAD_URL_BASE, express.static(UPLOAD_DIR));

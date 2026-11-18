@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { API, nf, paramsFiltros, nombreCandidato } from "./reporteUtils";
 import { DonaPlataformas, colorPlataforma } from "../graficosDigital";
+import { opcionesCampana } from "../campanaActiva.js";
 
 /*
  * SeccionPlataformas — Distribución de menciones por plataforma.
@@ -18,7 +19,7 @@ export default function SeccionPlataformas({ filtros, candidatos }) {
   useEffect(() => {
     let vivo = true;
     const p = paramsFiltros(filtros);
-    fetch(`${API}/reporte/plataformas?${p}`, { credentials: "include" })
+    fetch(`${API}/reporte/plataformas?${p}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (vivo) setData(d); })
       .catch(() => { if (vivo) setData(null); });

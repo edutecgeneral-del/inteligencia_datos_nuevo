@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { API, nf, nfM, paramsFiltros } from "./reporteUtils";
+import { opcionesCampana } from "../campanaActiva.js";
 
 /*
  * SeccionComparativoCandidatos — Comparativo de conversación POR CANDIDATO.
@@ -39,7 +40,7 @@ export default function SeccionComparativoCandidatos({ filtros }) {
     const p = paramsFiltros({ ...filtros, candidato: null });
     p.delete("candidato_id");
     p.set("granularidad", granularidad);
-    fetch(`${API}/reporte/comparativo-candidatos?${p}`, { credentials: "include" })
+    fetch(`${API}/reporte/comparativo-candidatos?${p}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (vivo) { setData(d); setEstado("listo"); } })
       .catch(() => { if (vivo) setEstado("error"); });

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { opcionesCampana } from "./campanaActiva.js";
 
 /*
  * GestionActores — Fase C: curación de actores asociados (co-menciones).
@@ -28,7 +29,7 @@ export default function GestionActores({ ambito, candidato }) {
     setEstado("cargando");
     const p = new URLSearchParams({ ambito, limite: 30 });
     if (candidato) p.set("candidato_id", candidato);
-    fetch(`${API}/actores?${p}`, { credentials: "include" })
+    fetch(`${API}/actores?${p}`, opcionesCampana())
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { setData(d); setEstado("listo"); })
       .catch(() => setEstado("error"));
@@ -36,11 +37,11 @@ export default function GestionActores({ ambito, candidato }) {
   useEffect(cargar, [ambito, candidato]);
 
   async function curar(handle, tipo) {
-    await fetch(`${API}/actores/curar`, {
-      method: "POST", credentials: "include",
+    await fetch(`${API}/actores/curar`, opcionesCampana({
+      method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ handle, tipo, ambito }),
-    });
+    }));
     cargar();
   }
 
