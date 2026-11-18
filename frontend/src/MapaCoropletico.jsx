@@ -27,7 +27,7 @@ export const ETIQUETA_VOTANTE = {
   duro: "Duro", blando: "Blando", oposicion: "Oposición",
 };
 
-export default function MapaCoropletico({ municipioId = 1, alto = 220, onSeccion }) {
+export default function MapaCoropletico({ alto = 220, onSeccion }) {
   const [geo, setGeo] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
@@ -36,12 +36,12 @@ export default function MapaCoropletico({ municipioId = 1, alto = 220, onSeccion
   useEffect(() => {
     let vivo = true;
     setCargando(true); setError(null);
-    fetch(`${API}/api/estrategia/relato-mapa?municipio=${municipioId}`, opcionesCampana())
+    fetch(`${API}/api/estrategia/relato-mapa`, opcionesCampana())  // el ámbito sale de la campaña elegida
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((d) => { if (vivo) { setGeo(d); setCargando(false); } })
       .catch((e) => { if (vivo) { setError(e.message); setCargando(false); } });
     return () => { vivo = false; };
-  }, [municipioId]);
+  }, []);
 
   // Proyección: calcula el bounding box y mapea lon/lat a coordenadas SVG.
   const proyectado = useMemo(() => {

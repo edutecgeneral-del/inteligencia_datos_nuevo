@@ -22,8 +22,6 @@ import geoportalRouter from "./routes/geoportal.js";
 
 import redesRouter from "./routes/redes.js";
 import digitalRouter from "./routes/digital.js";
-// territorio.js (rutas viejas /api/territorio/*) se desconectó en la fase 2: el tablero ya no las
-// usa (el geoportal las reemplazó) y no respetaban la campaña elegida. Se borra en la fase 4.
 
 import { pool, SCHEMA } from "./db.js";
 import coloniasRouter from "./routes/colonias.js";

@@ -37,7 +37,6 @@ import PanelMediatico from "./PanelMediatico.jsx";
 import PanelControlLegal from "./PanelControlLegal.jsx";
 import PanelAgenda from "./PanelAgenda.jsx";
 import PanelGeoportal from "./PanelGeoportal.jsx";
-// PanelTerritorio (geoportal anterior) ya no se usa: se retira en la fase 4 de limpieza.
 import PanelCaptura from "./PanelCaptura.jsx";
 import AppCaptura from "./AppCaptura.jsx";
 import PanelAltas from "./PanelAltas.jsx";
@@ -70,7 +69,6 @@ const PANELES_CAMPANAS = {
   control_legal: PanelControlLegal,
   agenda:      PanelAgenda,
   digital: PanelDigital,
-  // territorio: PanelTerritorio,
   territorio: PanelGeoportal,
   captura: PanelCaptura,
    altas: PanelAltas,

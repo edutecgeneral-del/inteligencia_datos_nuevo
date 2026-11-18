@@ -349,7 +349,7 @@ function RRelatoTerritorial({ c }) {
       {/* Mapa de calor real: polígonos de las secciones coloreados por tipo de votante */}
       <div className="rt-mapa">
         <div className="rt-voto-titulo">Mapa de calor por sección</div>
-        <MapaCoropletico municipioId={1} alto={200} />
+        <MapaCoropletico alto={200} />
       </div>
 
       {c.notas && <p className="rt-texto">{c.notas}</p>}

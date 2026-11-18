@@ -117,7 +117,7 @@ router.get("/electoral/secciones-geo", ...lectura, async (req, res) => {
            )
          ), '[]'::jsonb)
        ) AS fc
-       FROM geo.secciones s
+       FROM geo.secciones_vigentes s
        WHERE ${cond}`,
       params
     );
