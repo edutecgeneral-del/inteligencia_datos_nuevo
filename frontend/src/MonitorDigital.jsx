@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { LineasMenciones, DonaPlataformas, colorPlataforma } from "./graficosDigital";
 import ReporteDigital from "./ReporteDigital";
 
-import { opcionesCampana } from "./campanaActiva.js";
+import { opcionesCampana, urlConCampana } from "./campanaActiva.js";
 /*
  * MonitorDigital — motor fusionado. CONSERVA el diseño del panel de Menciones
  * (clases dg5-* originales, misma tipografía) y le añade la lógica de Publicaciones.
@@ -69,7 +69,7 @@ export default function MonitorDigital({ ambito }) {
 
   useEffect(() => { setPagina(0); }, [ambito, candidato, desde, hasta, plataforma, origen, tipo, sentimiento, orden]);
 
-  function exportarCSV() { window.open(`${API}/monitor?${params({ export: "csv" })}`, "_blank"); }
+  function exportarCSV() { window.open(urlConCampana(`${API}/monitor?${params({ export: "csv" })}`), "_blank"); }
 
   const reporteRef = useRef(null);
   const [generando, setGenerando] = useState(false);

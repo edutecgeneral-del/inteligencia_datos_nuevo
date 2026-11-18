@@ -48,3 +48,13 @@ export function opcionesCampana(extra = {}) {
     },
   };
 }
+
+/**
+ * URL con la campaña elegida en la query (?campana_id=N), para descargas que abren
+ * una pestaña (window.open) y por eso no pueden mandar la cabecera x-campana-id.
+ * El backend (requierePermiso) acepta la campaña por cabecera, query o body.
+ */
+export function urlConCampana(url) {
+  if (!actual) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}campana_id=${encodeURIComponent(actual.id)}`;
+}

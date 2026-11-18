@@ -5,7 +5,7 @@ import { LineasMenciones, DonaPlataformas, colorPlataforma, BarrasUnicos, Barras
 import GestionTemas from "./GestionTemas";
 import ConfiguracionCampana from "./ConfiguracionCampana.jsx";
 
-import { opcionesCampana } from "./campanaActiva.js";
+import { opcionesCampana, urlConCampana } from "./campanaActiva.js";
 /*
  * MÓDULO 5 — MONITOREO DIGITAL (sistema de campañas).
  * Shell con 7 apartados en sub-tabs; se construyen por fases.
@@ -298,7 +298,7 @@ function ApartadoFeed({ ambito, filtrosIniciales, onConsumirFiltros }) {
   function exportarCSV() {
     const params = construirParams({ export: "csv" });
     // descarga directa (el navegador maneja el attachment)
-    window.open(`${API}/feed?${params}`, "_blank");
+    window.open(urlConCampana(`${API}/feed?${params}`), "_blank");
   }
 
   if (estado === "cargando" && !data) return <div className="dg5-loader">Cargando publicaciones…</div>;

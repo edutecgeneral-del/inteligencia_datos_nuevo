@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import "./PanelMediatico.css";
 
-import { opcionesCampana } from "./campanaActiva.js";
+import { opcionesCampana, urlConCampana } from "./campanaActiva.js";
 /*
  * PanelMediatico — Módulo 4: Monitoreo Mediático (medios de comunicación).
  * Distinto del Digital (redes): notas de prensa/radio/TV/portales del Directorio
@@ -63,7 +63,7 @@ export default function PanelMediatico({ municipioId = 1, ambitoId, usuario }) {
     return () => { vivo = false; };
   }, [ambito, desde, hasta, tipoMedio, sentimiento]);
 
-  function exportarCSV() { window.open(`${API}/monitor?${params({ export: "csv" })}`, "_blank"); }
+  function exportarCSV() { window.open(urlConCampana(`${API}/monitor?${params({ export: "csv" })}`), "_blank"); }
 
   if (estado === "cargando") return <div className="med-loader">Cargando monitoreo mediático…</div>;
   if (estado === "error") return <div className="med-error">No se pudo cargar: {errMsg}</div>;
