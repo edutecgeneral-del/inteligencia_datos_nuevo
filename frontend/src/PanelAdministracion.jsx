@@ -1,0 +1,639 @@
+// PanelAdministracion.jsx — Administración del tablero de Campañas (fase 5 · bloque 5a).
+//
+// Solo para el superusuario (el backend lo exige en cada ruta /api/admin/*).
+// Izquierda: lista de clientes. Derecha: el cliente elegido, en tres pestañas:
+//   · Datos      — nombre, activo, límites de admins y coordinadores
+//   · Identidad  — colores, tipografía, logo, logo del login y textura (con vista previa)
+//   · Campañas   — alta/edición (ámbito existente, elección, partido, umbrales, metas),
+//                  archivo/reactivación y admins de cada campaña
+//
+// Los ámbitos no se crean aquí: llevan cartografía y se cargan en la base.
+import { useEffect, useMemo, useState } from "react";
+import { rutaAsset } from "./useIdentidad.js";
+import "./PanelAdministracion.css";
+
+const API = (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api/admin";
+
+async function pedir(ruta, { metodo = "GET", cuerpo } = {}) {
+  const r = await fetch(`${API}${ruta}`, {
+    method: metodo,
+    credentials: "include",
+    headers: cuerpo ? { "Content-Type": "application/json" } : undefined,
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+  });
+  let d = {};
+  try { d = await r.json(); } catch { /* respuesta vacía */ }
+  if (!r.ok || d.ok === false) {
+    const e = new Error(d.error || `Error ${r.status}`);
+    e.status = r.status; e.datos = d;
+    throw e;
+  }
+  return d;
+}
+
+const PESTANAS = [
+  { clave: "campanas", nombre: "Campañas" },
+  { clave: "identidad", nombre: "Identidad gráfica" },
+  { clave: "datos", nombre: "Datos del cliente" },
+];
+
+export default function PanelAdministracion() {
+  const [estado, setEstado] = useState("cargando"); // cargando | ok | sin-acceso | error
+  const [error, setError] = useState(null);
+  const [clientes, setClientes] = useState([]);
+  const [catalogos, setCatalogos] = useState(null);
+  const [selId, setSelId] = useState(null);     // id de cliente | "nuevo"
+  const [pestana, setPestana] = useState("campanas");
+  const [aviso, setAviso] = useState(null);
+
+  async function cargar(mantener = true) {
+    try {
+      const [c, k] = await Promise.all([pedir("/clientes"), catalogos ? Promise.resolve(catalogos) : pedir("/catalogos")]);
+      setClientes(c.clientes);
+      if (!catalogos) setCatalogos(k);
+      if (!mantener || selId == null) setSelId(c.clientes[0]?.id ?? "nuevo");
+      setEstado("ok");
+    } catch (e) {
+      if (e.status === 401 || e.status === 403) setEstado("sin-acceso");
+      else { setError(e.message); setEstado("error"); }
+    }
+  }
+  useEffect(() => { cargar(false); }, []);
+
+  function avisar(texto) { setAviso(texto); setTimeout(() => setAviso(null), 4000); }
+
+  const cliente = clientes.find((c) => c.id === selId) || null;
+
+  if (estado === "cargando") return <div className="adm"><div className="adm-vacio">Cargando…</div></div>;
+  if (estado === "sin-acceso") {
+    return <div className="adm"><div className="adm-bloqueo">
+      <div className="adm-bloqueo-tit">Sin acceso</div>
+      <p>La administración de clientes y campañas es solo para el superusuario.</p>
+    </div></div>;
+  }
+  if (estado === "error") return <div className="adm"><div className="adm-error">{error}</div></div>;
+
+  return (
+    <div className="adm">
+      {aviso && <div className="adm-toast">{aviso}</div>}
+      <aside className="adm-lista">
+        <div className="adm-lista-cab">
+          <span>Clientes</span>
+          <button className="adm-btn adm-btn-sec" onClick={() => { setSelId("nuevo"); setPestana("datos"); }}>+ Nuevo</button>
+        </div>
+        {clientes.map((c) => (
+          <button key={c.id} className={"adm-cli" + (c.id === selId ? " on" : "") + (c.activo ? "" : " inactivo")}
+                  onClick={() => setSelId(c.id)}>
+            <span className="adm-cli-punto" style={{ background: c.identidad?.color_primario || "#c9c6bd" }} />
+            <span className="adm-cli-nombre">{c.nombre}</span>
+            <span className="adm-cli-n">{c.campanas.length}</span>
+          </button>
+        ))}
+        {!clientes.length && <div className="adm-vacio">Aún no hay clientes.</div>}
+      </aside>
+
+      <section className="adm-detalle">
+        {selId === "nuevo" ? (
+          <>
+            <h2 className="adm-tit">Nuevo cliente</h2>
+            <FormCliente onGuardado={async (id) => { await cargar(); setSelId(id); setPestana("identidad"); avisar("Cliente creado. Ahora define su identidad y su primera campaña."); }} />
+          </>
+        ) : cliente ? (
+          <>
+            <h2 className="adm-tit">{cliente.nombre}{!cliente.activo && <span className="adm-chip gris">Inactivo</span>}</h2>
+            <div className="adm-tabs">
+              {PESTANAS.map((p) => (
+                <button key={p.clave} className={"adm-tab" + (pestana === p.clave ? " on" : "")} onClick={() => setPestana(p.clave)}>{p.nombre}</button>
+              ))}
+            </div>
+            {pestana === "datos" && <FormCliente key={cliente.id} cliente={cliente} onGuardado={async () => { await cargar(); avisar("Datos guardados"); }} />}
+            {pestana === "identidad" && <FormIdentidad key={cliente.id} cliente={cliente} onGuardado={async () => { await cargar(); avisar("Identidad guardada"); }} />}
+            {pestana === "campanas" && <Campanas key={cliente.id} cliente={cliente} catalogos={catalogos} onCambio={cargar} avisar={avisar} />}
+          </>
+        ) : <div className="adm-vacio">Elige un cliente.</div>}
+      </section>
+    </div>
+  );
+}
+
+// ───────────────────────────────────────────────── Datos del cliente
+function FormCliente({ cliente, onGuardado }) {
+  const [f, setF] = useState({
+    nombre: cliente?.nombre ?? "", activo: cliente?.activo ?? true,
+    max_admins: cliente?.max_admins ?? "", max_coordinadores: cliente?.max_coordinadores ?? "",
+  });
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState(null);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+
+  async function guardar(e) {
+    e.preventDefault(); setGuardando(true); setError(null);
+    try {
+      const d = cliente
+        ? await pedir(`/clientes/${cliente.id}`, { metodo: "PUT", cuerpo: f })
+        : await pedir("/clientes", { metodo: "POST", cuerpo: f });
+      await onGuardado(d.id);
+    } catch (e2) { setError(e2.message); } finally { setGuardando(false); }
+  }
+
+  return (
+    <form className="adm-form" onSubmit={guardar}>
+      <Campo etiqueta="Nombre del cliente" ayuda="Normalmente el nombre del candidato o de la organización.">
+        <input value={f.nombre} onChange={set("nombre")} required maxLength={120} />
+      </Campo>
+      <div className="adm-fila">
+        <Campo etiqueta="Límite de admins" ayuda="Vacío = sin límite.">
+          <input type="number" min="1" value={f.max_admins} onChange={set("max_admins")} />
+        </Campo>
+        <Campo etiqueta="Límite de coordinadores" ayuda="Vacío = sin límite.">
+          <input type="number" min="1" value={f.max_coordinadores} onChange={set("max_coordinadores")} />
+        </Campo>
+      </div>
+      {cliente && (
+        <label className="adm-check"><input type="checkbox" checked={f.activo} onChange={set("activo")} /> Cliente activo</label>
+      )}
+      {error && <div className="adm-error">{error}</div>}
+      <div className="adm-acciones">
+        <button className="adm-btn" disabled={guardando}>{guardando ? "Guardando…" : cliente ? "Guardar cambios" : "Crear cliente"}</button>
+      </div>
+    </form>
+  );
+}
+
+// ───────────────────────────────────────────────── Identidad gráfica
+const COLORES = [
+  { k: "color_primario", et: "Primario", ayuda: "Encabezados, botones y acentos fuertes." },
+  { k: "color_secundario", et: "Secundario", ayuda: "Apoyo del primario." },
+  { k: "color_acento", et: "Acento", ayuda: "Detalles y resaltados." },
+  { k: "color_login", et: "Fondo del login", ayuda: "Color de fondo de la pantalla de entrada." },
+];
+const IMAGENES = [
+  { k: "logo", col: "logo_url", et: "Logo", ayuda: "Se muestra en el encabezado del tablero." },
+  { k: "logo_login", col: "logo_login_url", et: "Logo del login", ayuda: "Si no se define, se usa el logo." },
+  { k: "textura", col: "textura_url", et: "Textura del login", ayuda: "Imagen de fondo o patrón." },
+];
+
+function FormIdentidad({ cliente, onGuardado }) {
+  const ide = cliente.identidad || {};
+  const [f, setF] = useState({
+    nombre_display: ide.nombre_display ?? cliente.nombre,
+    color_primario: ide.color_primario ?? "", color_secundario: ide.color_secundario ?? "",
+    color_acento: ide.color_acento ?? "", color_login: ide.color_login ?? "",
+    tipografia: ide.tipografia ?? "", tipografia_url: ide.tipografia_url ?? "",
+    activo: ide.activo ?? true,
+  });
+  // Imágenes: undefined = conservar; null = quitar; "data:…" = nueva.
+  const [imgs, setImgs] = useState({});
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState(null);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+
+  function vista(img) {
+    if (imgs[img.k] === null) return null;
+    if (imgs[img.k]) return imgs[img.k];
+    return rutaAsset(ide[img.col]);
+  }
+  function elegirArchivo(k, archivo) {
+    if (!archivo) return;
+    if (archivo.size > 2 * 1024 * 1024) { setError("La imagen pesa más de 2 MB"); return; }
+    const lector = new FileReader();
+    lector.onload = () => setImgs((x) => ({ ...x, [k]: lector.result }));
+    lector.readAsDataURL(archivo);
+  }
+  async function guardar(e) {
+    e.preventDefault(); setGuardando(true); setError(null);
+    const cuerpo = { ...f };
+    for (const img of IMAGENES) if (img.k in imgs) cuerpo[img.k] = imgs[img.k];
+    try {
+      await pedir(`/clientes/${cliente.id}/identidad`, { metodo: "PUT", cuerpo });
+      setImgs({});
+      await onGuardado();
+    } catch (e2) { setError(e2.message); } finally { setGuardando(false); }
+  }
+
+  const primario = /^#[0-9a-f]{6}$/i.test(f.color_primario) ? f.color_primario : "#9D1C2E";
+  const acento = /^#[0-9a-f]{6}$/i.test(f.color_acento) ? f.color_acento : "#C8A55B";
+  const logo = vista(IMAGENES[0]);
+
+  return (
+    <form className="adm-form" onSubmit={guardar}>
+      <div className="adm-prev" style={{ borderColor: primario }}>
+        <div className="adm-prev-barra" style={{ background: primario }}>
+          {logo ? <img src={logo} alt="" /> : <span className="adm-prev-sinlogo">Sin logo</span>}
+          <span className="adm-prev-nombre">{f.nombre_display || cliente.nombre}</span>
+        </div>
+        <div className="adm-prev-cuerpo">
+          <span className="adm-prev-boton" style={{ background: primario }}>Botón</span>
+          <span className="adm-prev-acento" style={{ color: acento, borderColor: acento }}>Acento</span>
+        </div>
+      </div>
+
+      <Campo etiqueta="Nombre visible" ayuda="Así aparece el cliente en el tablero y en el login.">
+        <input value={f.nombre_display} onChange={set("nombre_display")} maxLength={120} />
+      </Campo>
+
+      <div className="adm-colores">
+        {COLORES.map((c) => (
+          <Campo key={c.k} etiqueta={c.et} ayuda={c.ayuda}>
+            <div className="adm-color">
+              <input type="color" value={/^#[0-9a-f]{6}$/i.test(f[c.k]) ? f[c.k] : "#ffffff"} onChange={set(c.k)} />
+              <input value={f[c.k]} onChange={set(c.k)} placeholder="#RRGGBB" maxLength={7} />
+            </div>
+          </Campo>
+        ))}
+      </div>
+
+      <div className="adm-fila">
+        <Campo etiqueta="Tipografía" ayuda="Nombre de la familia, p. ej. Noto Sans.">
+          <input value={f.tipografia} onChange={set("tipografia")} />
+        </Campo>
+        <Campo etiqueta="URL de la tipografía" ayuda="Enlace https de Google Fonts u otro.">
+          <input value={f.tipografia_url} onChange={set("tipografia_url")} placeholder="https://fonts.googleapis.com/…" />
+        </Campo>
+      </div>
+
+      <div className="adm-imagenes">
+        {IMAGENES.map((img) => {
+          const src = vista(img);
+          return (
+            <div key={img.k} className="adm-img">
+              <div className="adm-img-et">{img.et}</div>
+              <div className="adm-img-caja">{src ? <img src={src} alt="" /> : <span>Sin imagen</span>}</div>
+              <div className="adm-img-acc">
+                <label className="adm-btn adm-btn-sec">
+                  Subir
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden
+                         onChange={(e) => elegirArchivo(img.k, e.target.files?.[0])} />
+                </label>
+                {src && <button type="button" className="adm-link" onClick={() => setImgs((x) => ({ ...x, [img.k]: null }))}>Quitar</button>}
+              </div>
+              <div className="adm-ayuda">{img.ayuda} PNG, JPG, WebP o SVG, hasta 2 MB.</div>
+            </div>
+          );
+        })}
+      </div>
+
+      <label className="adm-check"><input type="checkbox" checked={f.activo} onChange={set("activo")} /> Usar esta identidad (si se desactiva, el tablero toma la del ámbito)</label>
+      {error && <div className="adm-error">{error}</div>}
+      <div className="adm-acciones">
+        <button className="adm-btn" disabled={guardando}>{guardando ? "Guardando…" : "Guardar identidad"}</button>
+      </div>
+    </form>
+  );
+}
+
+// ───────────────────────────────────────────────── Campañas
+function Campanas({ cliente, catalogos, onCambio, avisar }) {
+  const [editando, setEditando] = useState(null);     // null | "nueva" | campaña
+  const [agregandoAdmin, setAgregandoAdmin] = useState(null); // campaña
+  const [credenciales, setCredenciales] = useState(null);
+  const [archivando, setArchivando] = useState(null);
+  const [error, setError] = useState(null);
+
+  const elecciones = useMemo(() => new Map(catalogos.elecciones.map((e) => [e.id, e])), [catalogos]);
+
+  async function reactivar(c) {
+    try { await pedir(`/campanas/${c.id}/reactivar`, { metodo: "POST" }); await onCambio(); avisar("Campaña reactivada"); }
+    catch (e) { setError(e.message); }
+  }
+  async function quitarAdmin(c, a) {
+    if (!window.confirm(`¿Quitar a ${a.nombre} como admin de «${c.nombre}»? Ya no podrá entrar a esa campaña.`)) return;
+    try { await pedir(`/membresias/${a.membresia_id}/quitar`, { metodo: "POST" }); await onCambio(); avisar("Admin quitado"); }
+    catch (e) { setError(e.message); }
+  }
+
+  return (
+    <div>
+      <div className="adm-acciones adm-acciones-izq">
+        <button className="adm-btn" onClick={() => setEditando("nueva")}>+ Nueva campaña</button>
+      </div>
+      {error && <div className="adm-error">{error}</div>}
+      {credenciales && <Credenciales datos={credenciales} onCerrar={() => setCredenciales(null)} />}
+
+      {!cliente.campanas.length && <div className="adm-vacio">Este cliente aún no tiene campañas.</div>}
+      <div className="adm-camps">
+        {cliente.campanas.map((c) => {
+          const el = elecciones.get(c.eleccion_id);
+          return (
+            <div key={c.id} className={"adm-camp" + (c.estado === "archivada" ? " archivada" : "")}>
+              <div className="adm-camp-cab">
+                <div>
+                  <div className="adm-camp-nombre">{c.nombre}</div>
+                  <div className="adm-camp-meta">
+                    {c.ambito} · {el ? `${el.cargo} (${el.proceso ?? "sin proceso"})` : "sin elección"}{c.anio ? ` · ${c.anio}` : ""}
+                  </div>
+                </div>
+                {c.estado === "archivada"
+                  ? <span className="adm-chip gris">Archivada · {c.archivado_modo === "oculta" ? "oculta" : "solo lectura"}</span>
+                  : <span className="adm-chip verde">Activa</span>}
+              </div>
+              <div className="adm-camp-lectura">
+                <span><b>{c.partido_ancla}</b> · {c.etiqueta_bloque}</span>
+                <span>Duro ≥ {Number(c.umbral_duro)}% · Oposición &lt; {Number(c.umbral_oposicion)}%</span>
+                {c.meta_movilizacion != null && <span>Meta de movilización: {Number(c.meta_movilizacion).toLocaleString("es-MX")}</span>}
+                <span>{c.miembros} persona(s) en la campaña</span>
+              </div>
+              <div className="adm-camp-admins">
+                <span className="adm-camp-et">Admins:</span>
+                {c.admins.length ? c.admins.map((a) => (
+                  <span key={a.membresia_id} className="adm-admin">
+                    {a.nombre} <code>{a.usuario}</code>
+                    <button className="adm-x" title="Quitar admin" onClick={() => quitarAdmin(c, a)}>×</button>
+                  </span>
+                )) : <span className="adm-alerta">Sin admin</span>}
+              </div>
+              <div className="adm-camp-acc">
+                <button className="adm-btn adm-btn-sec" onClick={() => setEditando(c)}>Editar</button>
+                <button className="adm-btn adm-btn-sec" onClick={() => setAgregandoAdmin(c)}>Agregar admin</button>
+                {c.estado === "archivada"
+                  ? <button className="adm-btn adm-btn-sec" onClick={() => reactivar(c)}>Reactivar</button>
+                  : <button className="adm-btn adm-btn-sec" onClick={() => setArchivando(c)}>Archivar</button>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {editando && (
+        <Modal titulo={editando === "nueva" ? "Nueva campaña" : `Editar «${editando.nombre}»`} onCerrar={() => setEditando(null)}>
+          <FormCampana cliente={cliente} catalogos={catalogos} campana={editando === "nueva" ? null : editando}
+            onGuardado={async (d) => {
+              setEditando(null); await onCambio();
+              if (d?.admin?.password) setCredenciales(d.admin);
+              avisar(editando === "nueva" ? "Campaña creada" : d?.reclasificada ? "Campaña guardada; el mapa se reclasificó" : "Campaña guardada");
+            }} />
+        </Modal>
+      )}
+      {agregandoAdmin && (
+        <Modal titulo={`Agregar admin a «${agregandoAdmin.nombre}»`} onCerrar={() => setAgregandoAdmin(null)}>
+          <FormAdminSolo cliente={cliente} campana={agregandoAdmin}
+            onGuardado={async (admin) => { setAgregandoAdmin(null); await onCambio(); if (admin?.password) setCredenciales(admin); avisar("Admin agregado"); }} />
+        </Modal>
+      )}
+      {archivando && (
+        <Modal titulo={`Archivar «${archivando.nombre}»`} onCerrar={() => setArchivando(null)}>
+          <Archivar campana={archivando} onHecho={async () => { setArchivando(null); await onCambio(); avisar("Campaña archivada"); }} />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function FormCampana({ cliente, catalogos, campana, onGuardado }) {
+  const nueva = !campana;
+  const [f, setF] = useState({
+    nombre: campana?.nombre ?? "",
+    ambito_id: campana?.ambito_id ?? "",
+    eleccion_id: campana?.eleccion_id ?? "",
+    anio: campana?.anio ?? "",
+    fecha_eleccion: campana?.fecha_eleccion ? String(campana.fecha_eleccion).slice(0, 10) : "",
+    partido_ancla: campana?.partido_ancla ?? "",
+    etiqueta_bloque: campana?.etiqueta_bloque ?? "",
+    umbral_duro: campana?.umbral_duro != null ? Number(campana.umbral_duro) : 55,
+    umbral_oposicion: campana?.umbral_oposicion != null ? Number(campana.umbral_oposicion) : 35,
+    meta_movilizacion: campana?.meta_movilizacion ?? "",
+  });
+  const [etiquetaManual, setEtiquetaManual] = useState(!nueva);
+  const [admin, setAdmin] = useState({ modo: "nuevo", nombre: "", apellido_pat: "", apellido_mat: "", telefono: "", usuario: "" });
+  const [confirmar, setConfirmar] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState(null);
+
+  const ambito = catalogos.ambitos.find((a) => a.id === Number(f.ambito_id));
+  const elecciones = catalogos.elecciones.filter((e) => !ambito || e.entidad == null || ambito.entidad_cve == null || Number(e.entidad) === Number(ambito.entidad_cve));
+
+  function set(k) {
+    return (e) => {
+      const v = e.target.value;
+      const x = { ...f, [k]: v };
+      if (k === "partido_ancla" && !etiquetaManual) x.etiqueta_bloque = v ? `${v} y su coalición` : "";
+      if (k === "ambito_id") x.eleccion_id = "";
+      setF(x);
+      if (k === "etiqueta_bloque") setEtiquetaManual(true);
+      setConfirmar(false);
+    };
+  }
+
+  const ud = Number(f.umbral_duro), uo = Number(f.umbral_oposicion);
+  const umbralesMal = !(ud > 0 && ud <= 100 && uo >= 0 && uo < ud);
+  const cambiaLectura = !nueva && (f.partido_ancla !== campana.partido_ancla || f.etiqueta_bloque !== campana.etiqueta_bloque
+    || ud !== Number(campana.umbral_duro) || uo !== Number(campana.umbral_oposicion) || Number(f.eleccion_id) !== campana.eleccion_id);
+
+  async function guardar(e) {
+    e.preventDefault(); setError(null);
+    if (umbralesMal) { setError("Los umbrales deben estar entre 0 y 100 y el de oposición debe ser menor que el duro"); return; }
+    if (cambiaLectura && !confirmar) { setConfirmar(true); return; }
+    setGuardando(true);
+    try {
+      const cuerpo = { ...f, cliente_id: cliente.id };
+      let d;
+      if (nueva) d = await pedir("/campanas", { metodo: "POST", cuerpo: { ...cuerpo, admin } });
+      else d = await pedir(`/campanas/${campana.id}`, { metodo: "PUT", cuerpo: { ...cuerpo, confirmar_reclasificar: cambiaLectura } });
+      await onGuardado(d);
+    } catch (e2) {
+      if (e2.datos?.requiere_confirmacion) setConfirmar(true);
+      setError(e2.message);
+    } finally { setGuardando(false); }
+  }
+
+  return (
+    <form className="adm-form" onSubmit={guardar}>
+      <Campo etiqueta="Nombre de la campaña" ayuda="P. ej. «D30 · Diputación Local 2027».">
+        <input value={f.nombre} onChange={set("nombre")} required maxLength={120} />
+      </Campo>
+      <div className="adm-fila">
+        <Campo etiqueta="Ámbito" ayuda={nueva ? "Solo los ámbitos ya cargados con su cartografía." : "El ámbito no se cambia: los datos capturados ya dependen de él."}>
+          <select value={f.ambito_id} onChange={set("ambito_id")} required disabled={!nueva}>
+            <option value="">Elige…</option>
+            {catalogos.ambitos.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+          </select>
+        </Campo>
+        <Campo etiqueta="Elección que se analiza" ayuda="Define qué resultados históricos se leen para clasificar las secciones.">
+          <select value={f.eleccion_id} onChange={set("eleccion_id")} required disabled={!f.ambito_id}>
+            <option value="">Elige…</option>
+            {elecciones.map((e) => <option key={e.id} value={e.id}>{e.cargo} · {e.proceso ?? "sin proceso"}</option>)}
+          </select>
+        </Campo>
+      </div>
+      <div className="adm-fila">
+        <Campo etiqueta="Año de la campaña"><input type="number" min="2000" max="2100" value={f.anio} onChange={set("anio")} /></Campo>
+        <Campo etiqueta="Fecha de la elección"><input type="date" value={f.fecha_eleccion} onChange={set("fecha_eleccion")} /></Campo>
+        <Campo etiqueta="Meta de movilización" ayuda="Votantes; vacío si aún no se define.">
+          <input type="number" min="0" value={f.meta_movilizacion} onChange={set("meta_movilizacion")} />
+        </Campo>
+      </div>
+
+      <fieldset className="adm-grupo">
+        <legend>Lectura electoral</legend>
+        <p className="adm-ayuda">El partido y los umbrales clasifican cada sección como dura, blanda o de oposición en el análisis, el geoportal y el relato.</p>
+        <div className="adm-fila">
+          <Campo etiqueta="Partido de referencia">
+            <select value={f.partido_ancla} onChange={set("partido_ancla")} required>
+              <option value="">Elige…</option>
+              {catalogos.partidos.map((p) => <option key={p.siglas} value={p.siglas}>{p.siglas} — {p.nombre}</option>)}
+            </select>
+          </Campo>
+          <Campo etiqueta="Etiqueta del bloque" ayuda="Cómo se nombra al partido y sus aliados en el tablero.">
+            <input value={f.etiqueta_bloque} onChange={set("etiqueta_bloque")} required maxLength={120} />
+          </Campo>
+        </div>
+        <div className="adm-fila">
+          <Campo etiqueta="Umbral de voto duro (%)" ayuda="Desde este porcentaje la sección es dura.">
+            <input type="number" min="1" max="100" step="0.5" value={f.umbral_duro} onChange={set("umbral_duro")} required />
+          </Campo>
+          <Campo etiqueta="Umbral de oposición (%)" ayuda="Debajo de este porcentaje la sección es de oposición.">
+            <input type="number" min="0" max="99" step="0.5" value={f.umbral_oposicion} onChange={set("umbral_oposicion")} required />
+          </Campo>
+        </div>
+        {umbralesMal && <div className="adm-alerta">El umbral de oposición debe ser menor que el duro, y ambos entre 0 y 100.</div>}
+      </fieldset>
+
+      {nueva && (
+        <fieldset className="adm-grupo">
+          <legend>Admin de la campaña</legend>
+          <AdminCampos cliente={cliente} admin={admin} setAdmin={setAdmin} />
+        </fieldset>
+      )}
+
+      {confirmar && cambiaLectura && (
+        <div className="adm-confirmar">
+          <b>Esto reclasifica todo el mapa de la campaña.</b> Al cambiar el partido, la elección o los umbrales,
+          todas las secciones se vuelven a clasificar como duras, blandas o de oposición en el análisis, el geoportal
+          y el relato. Pulsa «Confirmar y guardar» para continuar.
+        </div>
+      )}
+      {error && <div className="adm-error">{error}</div>}
+      <div className="adm-acciones">
+        <button className="adm-btn" disabled={guardando || umbralesMal}>
+          {guardando ? "Guardando…" : confirmar && cambiaLectura ? "Confirmar y guardar" : nueva ? "Crear campaña" : "Guardar cambios"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function AdminCampos({ cliente, admin, setAdmin }) {
+  const [existentes, setExistentes] = useState(null);
+  useEffect(() => {
+    pedir(`/clientes/${cliente.id}/admins`).then((d) => setExistentes(d.admins)).catch(() => setExistentes([]));
+  }, [cliente.id]);
+  const set = (k) => (e) => setAdmin({ ...admin, [k]: e.target.value });
+
+  return (
+    <>
+      <div className="adm-radios">
+        <label><input type="radio" checked={admin.modo === "nuevo"} onChange={() => setAdmin({ ...admin, modo: "nuevo" })} /> Crear un usuario nuevo</label>
+        <label className={existentes?.length ? "" : "off"}>
+          <input type="radio" disabled={!existentes?.length} checked={admin.modo === "existente"}
+                 onChange={() => setAdmin({ ...admin, modo: "existente", usuario_id: existentes[0]?.usuario_id })} />
+          Usar un admin que ya tiene este cliente{existentes && !existentes.length ? " (no hay)" : ""}
+        </label>
+      </div>
+      {admin.modo === "nuevo" ? (
+        <>
+          <div className="adm-fila">
+            <Campo etiqueta="Nombre"><input value={admin.nombre} onChange={set("nombre")} required /></Campo>
+            <Campo etiqueta="Apellido paterno"><input value={admin.apellido_pat} onChange={set("apellido_pat")} required /></Campo>
+            <Campo etiqueta="Apellido materno"><input value={admin.apellido_mat} onChange={set("apellido_mat")} /></Campo>
+          </div>
+          <div className="adm-fila">
+            <Campo etiqueta="Teléfono"><input value={admin.telefono} onChange={set("telefono")} /></Campo>
+            <Campo etiqueta="Usuario (opcional)" ayuda="Minúsculas, números, punto o guion. Si se deja vacío se genera uno.">
+              <input value={admin.usuario} onChange={(e) => setAdmin({ ...admin, usuario: e.target.value.toLowerCase() })} />
+            </Campo>
+          </div>
+          <p className="adm-ayuda">La contraseña se genera sola y se muestra una sola vez al guardar.</p>
+        </>
+      ) : (
+        <Campo etiqueta="Admin">
+          <select value={admin.usuario_id ?? ""} onChange={(e) => setAdmin({ ...admin, usuario_id: Number(e.target.value) })}>
+            {(existentes || []).map((u) => <option key={u.usuario_id} value={u.usuario_id}>{u.nombre} ({u.usuario})</option>)}
+          </select>
+        </Campo>
+      )}
+    </>
+  );
+}
+
+function FormAdminSolo({ cliente, campana, onGuardado }) {
+  const [admin, setAdmin] = useState({ modo: "nuevo", nombre: "", apellido_pat: "", apellido_mat: "", telefono: "", usuario: "" });
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState(null);
+  async function guardar(e) {
+    e.preventDefault(); setGuardando(true); setError(null);
+    try { const d = await pedir(`/campanas/${campana.id}/admins`, { metodo: "POST", cuerpo: admin }); await onGuardado(d.admin); }
+    catch (e2) { setError(e2.message); } finally { setGuardando(false); }
+  }
+  return (
+    <form className="adm-form" onSubmit={guardar}>
+      <AdminCampos cliente={cliente} admin={admin} setAdmin={setAdmin} />
+      {error && <div className="adm-error">{error}</div>}
+      <div className="adm-acciones"><button className="adm-btn" disabled={guardando}>{guardando ? "Guardando…" : "Agregar admin"}</button></div>
+    </form>
+  );
+}
+
+function Archivar({ campana, onHecho }) {
+  const [modo, setModo] = useState("solo_lectura");
+  const [error, setError] = useState(null);
+  async function archivar() {
+    try { await pedir(`/campanas/${campana.id}/archivar`, { metodo: "POST", cuerpo: { modo } }); await onHecho(); }
+    catch (e) { setError(e.message); }
+  }
+  return (
+    <div className="adm-form">
+      <p className="adm-ayuda">Archivar no borra nada. La campaña deja de ser activa y se puede reactivar después.</p>
+      <div className="adm-radios adm-radios-col">
+        <label><input type="radio" checked={modo === "solo_lectura"} onChange={() => setModo("solo_lectura")} /> <b>Solo lectura</b>: su equipo la sigue viendo, pero no captura.</label>
+        <label><input type="radio" checked={modo === "oculta"} onChange={() => setModo("oculta")} /> <b>Oculta</b>: desaparece de la lista de campañas de su equipo.</label>
+      </div>
+      {error && <div className="adm-error">{error}</div>}
+      <div className="adm-acciones"><button className="adm-btn" onClick={archivar}>Archivar campaña</button></div>
+    </div>
+  );
+}
+
+function Credenciales({ datos, onCerrar }) {
+  const [copiado, setCopiado] = useState(false);
+  const texto = `Usuario: ${datos.usuario}\nContraseña: ${datos.password}`;
+  return (
+    <div className="adm-cred">
+      <div className="adm-cred-tit">Acceso del admin{datos.nombre ? ` · ${datos.nombre}` : ""}</div>
+      <div className="adm-cred-datos">
+        <div><span>Usuario</span><code>{datos.usuario}</code></div>
+        <div><span>Contraseña</span><code>{datos.password}</code></div>
+      </div>
+      <p>Esta contraseña se muestra <b>una sola vez</b>. Cópiala y entrégasela a la persona.</p>
+      <div className="adm-acciones adm-acciones-izq">
+        <button className="adm-btn" onClick={async () => { try { await navigator.clipboard.writeText(texto); setCopiado(true); } catch { /* sin portapapeles */ } }}>
+          {copiado ? "Copiado" : "Copiar"}
+        </button>
+        <button className="adm-btn adm-btn-sec" onClick={onCerrar}>Ya la guardé</button>
+      </div>
+    </div>
+  );
+}
+
+function Modal({ titulo, onCerrar, children }) {
+  return (
+    <div className="adm-modal-fondo" onMouseDown={(e) => { if (e.target === e.currentTarget) onCerrar(); }}>
+      <div className="adm-modal" role="dialog" aria-label={titulo}>
+        <div className="adm-modal-cab">
+          <span>{titulo}</span>
+          <button className="adm-x" onClick={onCerrar} aria-label="Cerrar">×</button>
+        </div>
+        <div className="adm-modal-cuerpo">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function Campo({ etiqueta, ayuda, children }) {
+  return (
+    <label className="adm-campo">
+      <span className="adm-campo-et">{etiqueta}</span>
+      {children}
+      {ayuda && <span className="adm-ayuda">{ayuda}</span>}
+    </label>
+  );
+}

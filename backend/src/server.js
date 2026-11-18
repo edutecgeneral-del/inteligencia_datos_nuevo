@@ -40,6 +40,7 @@ import mediaticoRouter from "./routes/mediatico.js";
 import legalRouter from "./routes/legal.js";
 import agendaRouter from "./routes/agenda.js";
 import focusRouter from "./routes/diagnostico_focus.js";
+import adminRouter from "./routes/admin.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -81,6 +82,7 @@ app.use("/api", capturaRouter);
 app.use("/api", legalRouter);
 app.use("/api", agendaRouter);
 app.use("/api", focusRouter);
+app.use("/api", adminRouter);   // fase 5: clientes y campañas (solo superusuario)
 
 if (UPLOAD_URL_BASE.startsWith("/")) {
   app.use(UPLOAD_URL_BASE, express.static(UPLOAD_DIR));

@@ -40,6 +40,7 @@ import PanelGeoportal from "./PanelGeoportal.jsx";
 import PanelCaptura from "./PanelCaptura.jsx";
 import AppCaptura from "./AppCaptura.jsx";
 import PanelAltas from "./PanelAltas.jsx";
+import PanelAdministracion from "./PanelAdministracion.jsx";
 import { campanasDelTablero, campanaInicial, fijarCampana } from "./campanaActiva.js";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
@@ -72,6 +73,7 @@ const PANELES_CAMPANAS = {
   territorio: PanelGeoportal,
   captura: PanelCaptura,
    altas: PanelAltas,
+  administracion: PanelAdministracion,   // fase 5: solo superusuario (el módulo solo se lista para él)
 };
 
 // ¿La URL es la app de captura de campo? (ruta /campo o ?campo). Se evalúa una vez.

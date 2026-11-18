@@ -19,6 +19,16 @@ import { useState, useEffect } from "react";
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 const BASE = import.meta.env.BASE_URL;
 
+/**
+ * Resuelve la ruta de una imagen de identidad. Las de la marca original son relativas
+ * al frontend ("marca/…") y se les antepone BASE_URL; las subidas desde Administración
+ * (fase 5) llegan absolutas ("/uploads/…" o "https://…") y se usan tal cual.
+ */
+export function rutaAsset(u) {
+  if (!u) return null;
+  return /^(https?:)?\/\//i.test(u) || u.startsWith("/") || u.startsWith("data:") ? u : BASE + u;
+}
+
 export function municipioDesdeURL() {
   const p = new URLSearchParams(window.location.search).get("municipio");
   const n = parseInt(p, 10);
@@ -87,9 +97,9 @@ export function useIdentidad(opts) {
         aplicarIdentidad(ide);
         setIdentidad({
           ...ide,
-          logo_url: ide.logo_url ? BASE + ide.logo_url : null,
-          logo_login_url: ide.logo_login_url ? BASE + ide.logo_login_url : null,
-          textura_url: ide.textura_url ? BASE + ide.textura_url : null,
+          logo_url: rutaAsset(ide.logo_url),
+          logo_login_url: rutaAsset(ide.logo_login_url),
+          textura_url: rutaAsset(ide.textura_url),
         });
         setCargando(false);
       })

@@ -34,3 +34,36 @@ export function guardarFotoBase64(dataUrl, subcarpeta, nombreBase) {
     return null;
   }
 }
+
+/**
+ * Guarda una imagen de identidad gráfica (logo, logo del login, textura) recibida como data URL.
+ * Acepta PNG, JPG, WebP y SVG (hasta 2 MB). Al SVG se le rechaza cualquier contenido activo
+ * (scripts, manejadores on*, javascript:, foreignObject), porque se sirve desde el mismo dominio.
+ * Devuelve { url } o { error } con un mensaje legible.
+ */
+export function guardarImagenIdentidad(dataUrl, subcarpeta, nombreBase) {
+  const m = /^data:image\/(png|jpe?g|webp|svg\+xml);base64,(.+)$/i.exec(dataUrl || "");
+  if (!m) return { error: "La imagen debe ser PNG, JPG, WebP o SVG" };
+  const tipo = m[1].toLowerCase();
+  const ext = tipo === "jpeg" ? "jpg" : tipo === "svg+xml" ? "svg" : tipo;
+  const buf = Buffer.from(m[2], "base64");
+  if (!buf.length) return { error: "La imagen está vacía" };
+  if (buf.length > 2 * 1024 * 1024) return { error: "La imagen pesa más de 2 MB" };
+  if (ext === "svg") {
+    const txt = buf.toString("utf8");
+    if (!/<svg[\s>]/i.test(txt)) return { error: "El archivo no es un SVG válido" };
+    if (/<script|<foreignObject|\bon[a-z]+\s*=|javascript:|<iframe|<embed|<object/i.test(txt)) {
+      return { error: "El SVG trae contenido activo (scripts o eventos); expórtalo como imagen simple" };
+    }
+  }
+  try {
+    const carpeta = path.join(UPLOAD_DIR, subcarpeta);
+    fs.mkdirSync(carpeta, { recursive: true });
+    const archivo = `${nombreBase}.${ext}`;
+    fs.writeFileSync(path.join(carpeta, archivo), buf);
+    return { url: `${UPLOAD_URL_BASE.replace(/\/+$/, "")}/${subcarpeta}/${archivo}` };
+  } catch (e) {
+    console.error("✗ guardarImagenIdentidad:", e.message);
+    return { error: "No se pudo guardar la imagen" };
+  }
+}

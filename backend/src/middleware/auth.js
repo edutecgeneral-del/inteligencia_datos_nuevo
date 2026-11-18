@@ -113,3 +113,34 @@ export function sesionOpcional(req, _res, next) {
   }
   next();
 }
+
+/**
+ * ¿El usuario es superusuario (o admin global, por compatibilidad)? Se lee de la base,
+ * no del token, para que quitar el permiso surta efecto de inmediato.
+ * Mismo criterio que core.usuario_permisos: es_superusuario OR rol = 'admin', y activo.
+ */
+export async function esSuperusuarioBD(usuarioId) {
+  if (!usuarioId) return false;
+  const r = await pool.query(
+    `SELECT (es_superusuario OR rol = 'admin') AS ok FROM ${SCHEMA}.usuarios WHERE id = $1 AND activo`,
+    [usuarioId]
+  );
+  return r.rows[0]?.ok === true;
+}
+
+/**
+ * Exige superusuario (fase 5: alta de clientes y campañas). Se usa después de requiereAuth.
+ *   router.post("/admin/...", requiereAuth, requiereSuperusuario, handler)
+ */
+export async function requiereSuperusuario(req, res, next) {
+  if (!req.usuario) return res.status(401).json({ ok: false, error: "No autenticado" });
+  try {
+    if (!(await esSuperusuarioBD(req.usuario.id))) {
+      return res.status(403).json({ ok: false, error: "Solo el superusuario puede hacer esto" });
+    }
+    next();
+  } catch (err) {
+    console.error("✗ requiereSuperusuario:", err.message);
+    res.status(500).json({ ok: false, error: "Error de autorización" });
+  }
+}
