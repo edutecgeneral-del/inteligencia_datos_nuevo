@@ -59,7 +59,7 @@ export default function SeccionVolumen({ filtros, candidatos }) {
         <>
           {/* Gráfica de volumen con picos marcados */}
           <div className="rep-grafico-caja">
-            <LineasMenciones serie={serie} candidatos={candsGrafica} picos={picos} />
+            <LineasMenciones serie={serie} candidatos={candsGrafica} picos={picos} eventos={data?.eventos || []} />
           </div>
 
           {/* Tabla de detalle de picos */}

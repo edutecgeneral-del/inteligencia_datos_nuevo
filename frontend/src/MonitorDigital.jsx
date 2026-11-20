@@ -380,7 +380,7 @@ export default function MonitorDigital({ ambito }) {
                 ))}
               </div>
             </div>
-            <LineasMenciones serie={pan.serie || []} candidatos={candidatos} picos={[]} />
+            <LineasMenciones serie={pan.serie || []} candidatos={candidatos} picos={[]} eventos={data.eventos || []} />
           </section>
           {/* Dona: distribución por plataforma */}
           <section className="dg5-seccion">

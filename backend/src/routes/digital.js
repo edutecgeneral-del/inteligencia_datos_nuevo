@@ -3,7 +3,7 @@
 // F1: GET /api/digital/menciones?ambito=N&dias=D → core.digital_menciones_config
 // Los apartados siguientes agregan sus endpoints aquí (unicas, impulsores, temas, pauta, comparativo).
 import { Router } from "express";
-import { SCHEMA } from "../db.js";
+import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 import { consultaCampana } from "../lib/campana.js";
 
@@ -18,6 +18,17 @@ const router = Router();
 const lectura   = [requiereAuth, requierePermiso("consultar")];
 const escritura = [requiereAuth, requierePermiso("editar")];
 const configuracion = [requiereAuth, requierePermiso("configurar")];   // antes: rol admin global
+
+// Eventos de la campaña (Configuración → Eventos) que caen en el periodo [desde, hasta].
+// Las gráficas de menciones los dibujan como líneas verticales (fase 5b).
+async function eventosDelPeriodo(req, desde, hasta) {
+  if (!desde || !hasta) return [];
+  const r = await pool.query(
+    `SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, etiqueta FROM ${SCHEMA}.monitoreo_evento
+      WHERE campana_id = $1 AND fecha BETWEEN $2::date AND $3::date ORDER BY fecha, etiqueta`,
+    [req.contexto.campana_id, String(desde).slice(0, 10), String(hasta).slice(0, 10)]);
+  return r.rows;
+}
 
 
 // Apartado 1: Menciones totales (candidato vs oposición)
@@ -163,6 +174,7 @@ router.get("/digital/monitor", ...lectura, async (req, res) => {
       res.setHeader("Content-Disposition", `attachment; filename="monitoreo_${desde || "inicio"}_${hasta || "hoy"}.csv"`);
       return res.send("\ufeff" + csv);
     }
+    if (data.ventana) data.eventos = await eventosDelPeriodo(req, data.ventana.desde, data.ventana.hasta);
     res.json(data);
   } catch (err) {
     console.error("✗ /api/digital/monitor:", err.message);
@@ -289,7 +301,11 @@ router.get("/digital/reporte/volumen-picos", ...lectura, async (req, res) => {
       [ambitoId, pi(candidato_id), desde || null, hasta || null,
        plataforma || null, origen || null, tipo || null, sentimiento || null, pi(tema_id)]
     );
-    res.json(r.rows[0].d || {});
+    const d = r.rows[0].d || {};
+    // Periodo: el del filtro; si no hay, el que cubre la serie.
+    const fechas = (d.serie || []).map((x) => String(x.fecha)).sort();
+    d.eventos = await eventosDelPeriodo(req, desde || fechas[0], hasta || fechas[fechas.length - 1]);
+    res.json(d);
   } catch (err) {
     console.error("✗ /api/digital/reporte/volumen-picos:", err.message);
     res.status(500).json({ ok: false, error: err.message });

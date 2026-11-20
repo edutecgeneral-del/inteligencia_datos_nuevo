@@ -1,5 +1,5 @@
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceDot,
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceDot, ReferenceLine,
   PieChart, Pie, Cell, ResponsiveContainer, Bar, ComposedChart, BarChart,
 } from "recharts";
 
@@ -32,15 +32,25 @@ export function colorPlataforma(p) { return COLOR_PLATAFORMA[p] || "#8a8178"; }
  *   serie: [{candidato_id, fecha, menciones}],
  *   candidatos: [{id, nombre, color, es_postulante}],
  *   picos: [{candidato_id, fecha, menciones, etiqueta}]
+ *   eventos: [{fecha, etiqueta}]  — Configuración → Eventos; línea vertical con etiqueta
  * }
  * ============================================================ */
-export function LineasMenciones({ serie = [], candidatos = [], picos = [] }) {
+export function LineasMenciones({ serie = [], candidatos = [], picos = [], eventos = [] }) {
   // pivotear: una fila por fecha, una columna por candidato
   const porFecha = {};
   serie.forEach((s) => {
     if (!porFecha[s.fecha]) porFecha[s.fecha] = { fecha: s.fecha };
     porFecha[s.fecha]["c" + s.candidato_id] = Number(s.menciones);
   });
+  // Eventos dentro del rango de la serie. Si su día no tiene menciones, se agrega la
+  // fecha sin valores (las líneas la saltan con connectNulls) para poder dibujar la marca.
+  const fechasSerie = Object.keys(porFecha).sort();
+  const enRango = fechasSerie.length
+    ? eventos.filter((e) => e.fecha >= fechasSerie[0] && e.fecha <= fechasSerie[fechasSerie.length - 1])
+    : [];
+  enRango.forEach((e) => { if (!porFecha[e.fecha]) porFecha[e.fecha] = { fecha: e.fecha }; });
+  const eventosPorFecha = {};
+  enRango.forEach((e) => { (eventosPorFecha[e.fecha] = eventosPorFecha[e.fecha] || []).push(e.etiqueta); });
   const data = Object.values(porFecha).sort((a, b) => a.fecha.localeCompare(b.fecha));
 
   return (
@@ -53,7 +63,16 @@ export function LineasMenciones({ serie = [], candidatos = [], picos = [] }) {
             tick={{ fontSize: 11, fill: "var(--dg5-ink-mute, #8a8178)" }} minTickGap={28} />
           <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={30}
             tick={{ fontSize: 11, fill: "var(--dg5-ink-mute, #8a8178)" }} />
-          <Tooltip content={<TooltipPicos candidatos={candidatos} picos={picos} />} />
+          <Tooltip content={<TooltipPicos candidatos={candidatos} picos={picos} eventosPorFecha={eventosPorFecha} />} />
+          {/* eventos: línea vertical punteada con su etiqueta */}
+          {Object.entries(eventosPorFecha).map(([fecha, etiquetas]) => {
+            const txt = etiquetas.join(" · ");
+            return (
+              <ReferenceLine key={"ev" + fecha} x={fecha} stroke="#5b4fc4" strokeDasharray="4 3" strokeWidth={1.2}
+                label={{ value: txt.length > 28 ? txt.slice(0, 27) + "…" : txt, position: "insideTopLeft",
+                         fill: "#5b4fc4", fontSize: 10, fontWeight: 600 }} />
+            );
+          })}
           {candidatos.map((c) => (
             <Line key={c.id} dataKey={"c" + c.id} name={"c" + c.id}
               stroke={c.color || "#8a8178"}
@@ -422,7 +441,7 @@ export function BarraApiladaRetorno({ retorno = {} }) {
 }
 
 /* Tooltip personalizado: muestra el volumen y, si el día es un PICO, su detalle. */
-function TooltipPicos({ active, payload, label, candidatos = [], picos = [] }) {
+function TooltipPicos({ active, payload, label, candidatos = [], picos = [], eventosPorFecha = {} }) {
   if (!active || !payload || !payload.length) return null;
   const fecha = label;
   const pico = picos.find((p) => p.fecha === fecha);
@@ -440,6 +459,9 @@ function TooltipPicos({ active, payload, label, candidatos = [], picos = [] }) {
         const cand = candidatos.find((x) => "c" + x.id === row.dataKey);
         return <div key={i} style={{ color: row.color }}>{cand ? cand.nombre : row.name}: <b>{row.value}</b> menciones</div>;
       })}
+      {(eventosPorFecha[String(fecha).slice(0, 10)] || []).map((et, i) => (
+        <div key={"ev" + i} style={{ marginTop: 4, color: "#5b4fc4", fontWeight: 600 }}>▍ Evento: {et}</div>
+      ))}
       {pico && (
         <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid #efeae2" }}>
           <div style={{ color: "#d03b3b", fontWeight: 700, fontSize: 11 }}>● PICO detectado</div>
