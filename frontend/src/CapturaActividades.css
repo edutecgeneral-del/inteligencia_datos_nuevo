@@ -47,3 +47,4 @@
   max-height: 200px; overflow-y: auto; }
 .ca-ta-lista li { padding: 9px 10px; font-size: 14px; border-radius: 7px; cursor: pointer; }
 .ca-ta-lista li:hover { background: #f4f5f7; }
+.ca-tipo-u { display: block; font-size: 11px; font-weight: 400; opacity: .7; margin-top: 2px; }   /* fase 6: unidad de la actividad */

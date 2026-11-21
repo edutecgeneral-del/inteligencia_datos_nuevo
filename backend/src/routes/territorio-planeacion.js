@@ -1,15 +1,22 @@
 // routes/territorio-planeacion.js — Planeación de Territorio (fase 5 · bloque 5d).
 //
 // La captura el admin de la campaña y los coordinadores (permiso 'editar'); el resto consulta.
-//   Promoción:   metas por tipo de actividad, meta y prioridad por sección (también en bloque)
+//   Promoción:   fase 6 — cada actividad tiene su unidad; la meta base por sección de cada actividad,
+//                la meta propia de una sección (o 0 = no aplica ahí) y la prioridad (una a una o en bloque).
+//                La meta total de una actividad es la suma de sus metas por sección.
 //   Movilización: dos modos —'global' (se captura el total y se reparte por lista nominal) o
 //                'por_seccion' (se captura cada sección y el total es la suma)— y metas por casilla
 //   Rutas:       plan de recorridos dibujado en el mapa (fecha, brigada, responsable)
 //
 //   GET  /api/territorio/planeacion
-//   PUT  /api/territorio/planeacion/tipos/:actividad_id          { meta, meta_seccion }
-//   PUT  /api/territorio/planeacion/secciones/:seccion_id        { meta_actividades, prioritaria }
-//   POST /api/territorio/planeacion/secciones/bloque             { filtro:{tipo_votante, solo_prioritarias}, cambios:{prioritaria, meta_actividades} }
+//   PUT  /api/territorio/planeacion/tipos/:actividad_id          { modo?, meta?, meta_seccion? }
+//                                                                 (modo por_seccion | total; meta = total de campaña)
+//   POST /api/territorio/planeacion/tipos/:actividad_id/repartir (reparte el total por lista nominal)
+//   PUT  /api/territorio/planeacion/secciones/:seccion_id        { prioritaria?, metas?: { <actividad_id>: número | null } }
+//                                                                 (null = usar la meta base; 0 = no aplica en la sección)
+//   POST /api/territorio/planeacion/secciones/bloque             { filtro:{tipo_votante, solo_prioritarias},
+//                                                                   cambios:{prioritaria?, actividad_id?, meta? } }
+//   (siguen aceptando meta / meta_actividades de la pantalla anterior a la fase 6)
 //   PUT  /api/territorio/planeacion/movilizacion                 { modo, meta_global }
 //   POST /api/territorio/planeacion/movilizacion/repartir-secciones
 //   PUT  /api/territorio/planeacion/movilizacion/secciones/:seccion_id   { meta }
@@ -60,48 +67,126 @@ router.get(BASE, ...lectura, async (req, res) => {
 });
 
 // ─────────────────────────────────────────────── promoción
+async function actividadesActivas(db) {
+  const r = await db.query(`SELECT id, nombre FROM ${SCHEMA}.campana_actividad_cat WHERE activo`);
+  return new Map(r.rows.map((x) => [x.id, x.nombre]));
+}
+// { "<actividad_id>": número | null } → [[id, meta|null], …] validado contra el catálogo.
+async function metasDeCuerpo(db, metas) {
+  if (metas == null) return [];
+  if (typeof metas !== "object" || Array.isArray(metas)) throw new ErrorCaptura("Las metas deben venir por actividad");
+  const cat = await actividadesActivas(db);
+  return Object.entries(metas).map(([k, v]) => {
+    const id = Number.parseInt(k, 10);
+    if (!cat.has(id)) throw new ErrorCaptura("Una de las actividades no existe en el catálogo");
+    return [id, metaOpcional(v, `La meta de «${cat.get(id)}»`)];
+  });
+}
+async function guardarMetasSeccion(db, camp, seccion, pares) {
+  for (const [act, meta] of pares) {
+    if (meta === null) {
+      await db.query(`DELETE FROM ${SCHEMA}.campana_meta_tipo_seccion WHERE campana_id = $1 AND seccion_id = $2 AND actividad_id = $3`,
+        [camp, seccion, act]);
+    } else {
+      await db.query(
+        `INSERT INTO ${SCHEMA}.campana_meta_tipo_seccion (campana_id, seccion_id, actividad_id, meta, es_prueba)
+         VALUES ($1,$2,$3,$4,false)
+         ON CONFLICT (campana_id, seccion_id, actividad_id) DO UPDATE SET meta = EXCLUDED.meta, es_prueba = false`,
+        [camp, seccion, act, meta]);
+    }
+  }
+}
+
+// Meta de una actividad (fase 6). Dos modos:
+//   · por_seccion: meta base por sección (meta_seccion); la meta total es la suma de secciones.
+//   · total:       meta total de la campaña (meta); se reparte por lista nominal con /repartir.
+// Al pasar a «total» sin dar el total, arranca con la suma actual de las secciones.
+const MODOS_META = ["por_seccion", "total"];
 router.put(`${BASE}/tipos/:actividad_id`, ...edicion, async (req, res) => {
   try {
     const act = Number.parseInt(req.params.actividad_id, 10);
-    const meta = metaOpcional(req.body?.meta, "La meta total");
-    const metaSec = metaOpcional(req.body?.meta_seccion, "La meta por sección", 100_000);
+    const b = req.body || {};
+    const cambiaModo = b.modo !== undefined;
+    if (cambiaModo && !MODOS_META.includes(b.modo)) throw new ErrorCaptura("Modo de meta inválido");
+    const cambiaBase = "meta_seccion" in b;
+    const cambiaTotal = "meta" in b;
+    if (!cambiaModo && !cambiaBase && !cambiaTotal) throw new ErrorCaptura("No hay nada que guardar");
+    const metaSec = cambiaBase ? metaOpcional(b.meta_seccion, "La meta por sección") : null;
+    let meta = cambiaTotal ? metaOpcional(b.meta, "La meta total") : null;
     const cat = await pool.query(`SELECT 1 FROM ${SCHEMA}.campana_actividad_cat WHERE id = $1 AND activo`, [act]);
     if (!cat.rows.length) throw new ErrorCaptura("Esa actividad no existe en el catálogo", 404);
-    if (meta === null && metaSec === null) {
-      await pool.query(`DELETE FROM ${SCHEMA}.campana_meta_tipo WHERE campana_id = $1 AND actividad_id = $2`, [req.contexto.campana_id, act]);
-    } else {
-      await pool.query(
-        `INSERT INTO ${SCHEMA}.campana_meta_tipo (campana_id, actividad_id, meta, meta_seccion, es_semilla)
-         VALUES ($1,$2,$3,$4,false)
-         ON CONFLICT (campana_id, actividad_id) DO UPDATE SET meta = EXCLUDED.meta, meta_seccion = EXCLUDED.meta_seccion, es_semilla = false`,
-        [req.contexto.campana_id, act, meta, metaSec]);
+    const camp = req.contexto.campana_id;
+    let fijaTotal = cambiaTotal;
+    if (cambiaModo && b.modo === "total" && !cambiaTotal) {
+      const s = await pool.query(
+        `SELECT coalesce(sum(meta) FILTER (WHERE meta > 0), 0)::int AS s FROM ${SCHEMA}.promocion_detalle($1) WHERE actividad_id = $2`,
+        [camp, act]);
+      meta = s.rows[0].s; fijaTotal = true;
     }
-    res.json({ ok: true });
+    await pool.query(
+      `INSERT INTO ${SCHEMA}.campana_meta_tipo (campana_id, actividad_id, meta, meta_seccion, modo, es_semilla)
+       VALUES ($1,$2,$3,$4,coalesce($5,'por_seccion'),false)
+       ON CONFLICT (campana_id, actividad_id) DO UPDATE
+         SET meta = CASE WHEN $6 THEN EXCLUDED.meta ELSE ${SCHEMA}.campana_meta_tipo.meta END,
+             meta_seccion = CASE WHEN $7 THEN EXCLUDED.meta_seccion ELSE ${SCHEMA}.campana_meta_tipo.meta_seccion END,
+             modo = CASE WHEN $5 IS NOT NULL THEN EXCLUDED.modo ELSE ${SCHEMA}.campana_meta_tipo.modo END,
+             es_semilla = false`,
+      [camp, act, meta, metaSec, cambiaModo ? b.modo : null, fijaTotal, cambiaBase]);
+    await pool.query(
+      `DELETE FROM ${SCHEMA}.campana_meta_tipo
+        WHERE campana_id = $1 AND actividad_id = $2 AND meta IS NULL AND meta_seccion IS NULL AND modo = 'por_seccion'`,
+      [camp, act]);
+    res.json({ ok: true, meta });
   } catch (e) { responder(res, e, "tipo"); }
 });
 
+// Reparte la meta total de una actividad (modo total) entre las secciones por lista nominal.
+// Reemplaza las metas propias de esa actividad en todas las secciones.
+router.post(`${BASE}/tipos/:actividad_id/repartir`, ...edicion, async (req, res) => {
+  try {
+    const act = Number.parseInt(req.params.actividad_id, 10);
+    const r = await pool.query(`SELECT ${SCHEMA}.promocion_repartir($1, $2) AS n`, [req.contexto.campana_id, act]);
+    res.json({ ok: true, secciones: r.rows[0].n });
+  } catch (e) {
+    if (e.code === "22023") return res.status(422).json({ ok: false, error: "Primero pon la meta total de la actividad" });
+    responder(res, e, "repartir");
+  }
+});
+
+// Una sección: prioridad y/o metas propias por actividad.
 router.put(`${BASE}/secciones/:seccion_id`, ...edicion, async (req, res) => {
   try {
     const sec = Number.parseInt(req.params.seccion_id, 10);
-    const meta = metaOpcional(req.body?.meta_actividades, "La meta de actividades", 100_000);
-    const prior = req.body?.prioritaria === true;
-    await seccionDelAmbito(pool, req.contexto.ambito_id, sec);
-    if (meta === null && !prior) {
-      await pool.query(`DELETE FROM ${SCHEMA}.campana_meta_seccion WHERE campana_id = $1 AND seccion_id = $2`, [req.contexto.campana_id, sec]);
-    } else {
-      await pool.query(
-        `INSERT INTO ${SCHEMA}.campana_meta_seccion (campana_id, ambito_id, seccion_id, meta_actividades, prioritaria, es_semilla)
-         VALUES ($1,$2,$3,$4,$5,false)
-         ON CONFLICT (campana_id, seccion_id) DO UPDATE SET meta_actividades = EXCLUDED.meta_actividades,
-           prioritaria = EXCLUDED.prioritaria, es_semilla = false`,
-        [req.contexto.campana_id, req.contexto.ambito_id, sec, meta, prior]);
-    }
+    const b = req.body || {};
+    const { ambito_id: ambito, campana_id: camp } = req.contexto;
+    const cambiaPrior = typeof b.prioritaria === "boolean";
+    const cambiaMetaAnt = "meta_actividades" in b;   // pantalla anterior a la fase 6
+    if (!cambiaPrior && !cambiaMetaAnt && b.metas == null) throw new ErrorCaptura("No hay nada que guardar");
+    const metaAnt = cambiaMetaAnt ? metaOpcional(b.meta_actividades, "La meta de actividades", 100_000) : null;
+    await enCampana(camp, async (db) => {
+      await seccionDelAmbito(db, ambito, sec);
+      const pares = await metasDeCuerpo(db, b.metas);
+      if (cambiaPrior || cambiaMetaAnt) {
+        await db.query(
+          `INSERT INTO ${SCHEMA}.campana_meta_seccion (campana_id, ambito_id, seccion_id, meta_actividades, prioritaria, es_semilla)
+           VALUES ($1,$2,$3,$4,$5,false)
+           ON CONFLICT (campana_id, seccion_id) DO UPDATE
+             SET meta_actividades = CASE WHEN $6 THEN EXCLUDED.meta_actividades ELSE ${SCHEMA}.campana_meta_seccion.meta_actividades END,
+                 prioritaria = CASE WHEN $7 THEN EXCLUDED.prioritaria ELSE ${SCHEMA}.campana_meta_seccion.prioritaria END,
+                 es_semilla = false`,
+          [camp, ambito, sec, metaAnt, cambiaPrior ? b.prioritaria : false, cambiaMetaAnt, cambiaPrior]);
+        await db.query(
+          `DELETE FROM ${SCHEMA}.campana_meta_seccion
+            WHERE campana_id = $1 AND seccion_id = $2 AND meta_actividades IS NULL AND NOT prioritaria`, [camp, sec]);
+      }
+      await guardarMetasSeccion(db, camp, sec, pares);
+    });
     res.json({ ok: true });
   } catch (e) { responder(res, e, "seccion"); }
 });
 
 // En bloque: filtra por tipo de votante (lectura electoral de la campaña) y/o solo prioritarias,
-// y cambia prioridad y/o meta. Lo que no se manda en `cambios` se conserva.
+// y cambia la prioridad y/o la meta propia de UNA actividad (null = volver a la meta base).
 router.post(`${BASE}/secciones/bloque`, ...edicion, async (req, res) => {
   try {
     const f = req.body?.filtro || {};
@@ -110,29 +195,52 @@ router.post(`${BASE}/secciones/bloque`, ...edicion, async (req, res) => {
     if (tipo !== null && !TIPOS_VOTANTE.includes(tipo)) throw new ErrorCaptura("Tipo de votante inválido");
     const soloPrior = f.solo_prioritarias === true;
     const cambiaPrior = typeof c.prioritaria === "boolean";
-    const cambiaMeta = "meta_actividades" in c;
-    const meta = cambiaMeta ? metaOpcional(c.meta_actividades, "La meta de actividades", 100_000) : null;
-    if (!cambiaPrior && !cambiaMeta) throw new ErrorCaptura("Indica qué cambiar: prioridad o meta");
+    const cambiaAct = c.actividad_id != null;
+    const cambiaMetaAnt = "meta_actividades" in c;   // pantalla anterior a la fase 6
+    if (!cambiaPrior && !cambiaAct && !cambiaMetaAnt) throw new ErrorCaptura("Indica qué cambiar: prioridad o meta");
+    const metaAnt = cambiaMetaAnt ? metaOpcional(c.meta_actividades, "La meta de actividades", 100_000) : null;
     const { ambito_id: ambito, campana_id: camp } = req.contexto;
-    const r = await consultaCampana(req,
-      `WITH lect AS (SELECT ${SCHEMA}.lectura_electoral_campana($1) AS l),
-       objetivo AS (
-         SELECT s.id AS seccion_id, m.meta_actividades, coalesce(m.prioritaria, false) AS prioritaria
+    const n = await enCampana(camp, async (db) => {
+      const pares = cambiaAct ? await metasDeCuerpo(db, { [c.actividad_id]: c.meta ?? null }) : [];
+      const obj = await db.query(
+        `WITH lect AS (SELECT ${SCHEMA}.lectura_electoral_campana($1) AS l)
+         SELECT s.id AS seccion_id
            FROM ${SCHEMA}.secciones_de_ambito($1) sa
            JOIN geo.secciones_vigentes s ON s.id = sa.seccion_id
            LEFT JOIN ${SCHEMA}.campana_meta_seccion m ON m.campana_id = $2 AND m.seccion_id = s.id
           WHERE ($3::text IS NULL OR ((SELECT l FROM lect) -> (s.seccion::text) ->> 'clasificacion') = $3)
-            AND (NOT $4 OR coalesce(m.prioritaria, false)))
-       INSERT INTO ${SCHEMA}.campana_meta_seccion (campana_id, ambito_id, seccion_id, meta_actividades, prioritaria, es_semilla)
-       SELECT $2, $1, seccion_id,
-              CASE WHEN $5 THEN $6::int ELSE meta_actividades END,
-              CASE WHEN $7 THEN $8::boolean ELSE prioritaria END, false
-         FROM objetivo
-       ON CONFLICT (campana_id, seccion_id) DO UPDATE SET meta_actividades = EXCLUDED.meta_actividades,
-         prioritaria = EXCLUDED.prioritaria, es_semilla = false
-       RETURNING seccion_id`,
-      [ambito, camp, tipo, soloPrior, cambiaMeta, meta, cambiaPrior, cambiaPrior ? c.prioritaria : false]);
-    res.json({ ok: true, secciones: r.rowCount });
+            AND (NOT $4 OR coalesce(m.prioritaria, false))`,
+        [ambito, camp, tipo, soloPrior]);
+      const ids = obj.rows.map((x) => x.seccion_id);
+      if (cambiaPrior || cambiaMetaAnt) {
+        await db.query(
+          `INSERT INTO ${SCHEMA}.campana_meta_seccion (campana_id, ambito_id, seccion_id, meta_actividades, prioritaria, es_semilla)
+           SELECT $1, $2, x, $4, $5, false FROM unnest($3::int[]) x
+           ON CONFLICT (campana_id, seccion_id) DO UPDATE
+             SET meta_actividades = CASE WHEN $6 THEN EXCLUDED.meta_actividades ELSE ${SCHEMA}.campana_meta_seccion.meta_actividades END,
+                 prioritaria = CASE WHEN $7 THEN EXCLUDED.prioritaria ELSE ${SCHEMA}.campana_meta_seccion.prioritaria END,
+                 es_semilla = false`,
+          [camp, ambito, ids, metaAnt, cambiaPrior ? c.prioritaria : false, cambiaMetaAnt, cambiaPrior]);
+        await db.query(
+          `DELETE FROM ${SCHEMA}.campana_meta_seccion
+            WHERE campana_id = $1 AND seccion_id = ANY($2::int[]) AND meta_actividades IS NULL AND NOT prioritaria`, [camp, ids]);
+      }
+      if (pares.length) {
+        const [act, meta] = pares[0];
+        if (meta === null) {
+          await db.query(`DELETE FROM ${SCHEMA}.campana_meta_tipo_seccion WHERE campana_id = $1 AND actividad_id = $2 AND seccion_id = ANY($3::int[])`,
+            [camp, act, ids]);
+        } else {
+          await db.query(
+            `INSERT INTO ${SCHEMA}.campana_meta_tipo_seccion (campana_id, seccion_id, actividad_id, meta, es_prueba)
+             SELECT $1, x, $2, $3, false FROM unnest($4::int[]) x
+             ON CONFLICT (campana_id, seccion_id, actividad_id) DO UPDATE SET meta = EXCLUDED.meta, es_prueba = false`,
+            [camp, act, meta, ids]);
+        }
+      }
+      return ids.length;
+    });
+    res.json({ ok: true, secciones: n });
   } catch (e) { responder(res, e, "bloque"); }
 });
 

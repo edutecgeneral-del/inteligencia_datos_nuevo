@@ -2,8 +2,9 @@
 // Captura del módulo ACTIVIDADES (promoción del voto: perifoneo, lonas, volanteo…).
 // Sigue el patrón de captura-brigadeo: campana_id / ambito_id / capturista salen del
 // CONTEXTO de sesión, nunca del body. La geografía (sección, colonia) se deriva del GPS
-// aquí (no hay trigger en campana_actividad). La categoría (tipo_id) se deriva del tipo
-// de actividad. Fecha y hora se ponen automáticas al momento de guardar.
+// aquí (no hay trigger en campana_actividad). Fase 6: la categoría (tipo_id), la unidad, si pide
+// cantidad y el dato opcional (duración del perifoneo, asistentes de la asamblea) salen del catálogo.
+// Fecha y hora se ponen automáticas al momento de guardar.
 import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
@@ -39,9 +40,12 @@ router.get("/captura/actividades/tipos",
   requiereAuth, requierePermiso("capturar"),
   async (_req, res) => {
     try {
+      // El brigadeo se captura en su propio módulo (fuente 'brigadeo').
       const r = await pool.query(
-        `SELECT id, clave, nombre FROM ${SCHEMA}.campana_actividad_cat
-          WHERE clave <> 'brigadeo' ORDER BY orden`);
+        `SELECT c.id, c.clave, c.nombre, c.unidad, c.pide_cantidad, c.dato_extra, t.nombre AS categoria
+           FROM ${SCHEMA}.campana_actividad_cat c
+           JOIN ${SCHEMA}.campana_tipo_cat t ON t.id = c.tipo_id
+          WHERE c.activo AND c.fuente = 'actividad' ORDER BY t.orden, c.orden`);
       res.json({ ok: true, tipos: r.rows });
     } catch (e) {
       console.error("✗ actividades/tipos:", e.message);
@@ -66,17 +70,23 @@ router.post("/captura/actividades",
     }
 
     try {
-      // La categoría (tipo_id) se deriva del tipo de actividad más usado para ese tipo.
-      // (En el catálogo cada actividad tiene su categoría; tomamos la del catálogo.)
+      // Fase 6: categoría, si pide cantidad y el dato opcional salen del catálogo.
       const cat = await pool.query(
-        `SELECT id, clave FROM ${SCHEMA}.campana_actividad_cat WHERE id = $1`, [actividad_id]);
+        `SELECT id, clave, tipo_id, pide_cantidad, dato_extra FROM ${SCHEMA}.campana_actividad_cat
+          WHERE id = $1 AND activo AND fuente = 'actividad'`, [actividad_id]);
       if (!cat.rows.length) return res.status(422).json({ ok: false, error: "Tipo de actividad inválido" });
-
-      // tipo_id fijo por actividad (según cómo está poblado el catálogo).
-      const tipoId = await pool.query(
-        `SELECT tipo_id FROM ${SCHEMA}.campana_actividad
-          WHERE actividad_id = $1 AND tipo_id IS NOT NULL LIMIT 1`, [actividad_id]);
-      const tipo_id = tipoId.rows[0]?.tipo_id || null;
+      const { tipo_id, pide_cantidad, dato_extra } = cat.rows[0];
+      const entero = (v, min, max) => {
+        if (v === null || v === undefined || v === "") return null;
+        const n = Number(v);
+        return Number.isInteger(n) && n >= min && n <= max ? n : NaN;
+      };
+      const cantidad = pide_cantidad ? (entero(b.cantidad, 1, 1_000_000) ?? 1) : 1;
+      const duracion = dato_extra === "duracion" ? entero(b.duracion_min, 1, 1440) : null;
+      const asistentes = dato_extra === "asistentes" ? entero(b.asistentes, 0, 1_000_000) : null;
+      if (Number.isNaN(cantidad)) return res.status(422).json({ ok: false, error: "La cantidad debe ser un entero de 1 en adelante" });
+      if (Number.isNaN(duracion)) return res.status(422).json({ ok: false, error: "La duración debe ser de 1 a 1440 minutos" });
+      if (Number.isNaN(asistentes)) return res.status(422).json({ ok: false, error: "Los asistentes deben ser un entero de 0 en adelante" });
 
       // Geografía derivada del GPS (no hay trigger en esta tabla).
       const g = (await pool.query(
@@ -90,18 +100,18 @@ router.post("/captura/actividades",
         `INSERT INTO ${SCHEMA}.campana_actividad
            (campana_id, ambito_id, capturado_por, actividad_id, tipo_id,
             seccion_id, colonia_id, geom, fecha, hora,
-            lider_brigada, responsable, cantidad, notas, es_semilla, creado_en)
+            lider_brigada, responsable, cantidad, notas, duracion_min, asistentes, es_semilla, creado_en)
          VALUES ($1,$2,$3,$4,$5,$6,$7,
                  ST_SetSRID(ST_MakePoint($9,$8),4326),
                  CURRENT_DATE, CURRENT_TIME,
-                 $10,$11,$12,$13,false, now())
+                 $10,$11,$12,$13,$14,$15,false, now())
          RETURNING id`,
         [ctx.campana_id, ctx.ambito_id, String(req.usuario.id), actividad_id, tipo_id,
          seccionId, coloniaId, lat, lon,
          b.lider_equipo ? b.lider_equipo.toUpperCase().trim() : null,
          b.coordinador || null,
-         b.cantidad != null && b.cantidad !== "" ? Number(b.cantidad) : 1,
-         b.notas || null]
+         cantidad,
+         b.notas || null, duracion, asistentes]
       );
       const actId = ins.rows[0].id;
 

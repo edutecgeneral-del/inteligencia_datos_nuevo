@@ -111,3 +111,23 @@
   box-shadow: 0 4px 18px rgba(0,0,0,.18); font-size: 12.5px; white-space: nowrap; }
 .pl-fila-fecha { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--pl-tn); font-weight: 600; }
 .pl-fila-fecha select { flex: 1; }
+
+/* Fase 6: unidades, cobertura y avance de la promoción */
+.pl-indicadores { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.pl-indicadores > div { flex: 1 1 140px; background: #f7f5f1; border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; }
+.pl-indicadores b { font-size: 20px; color: var(--ident-primario, #56132C); }
+.pl-indicadores span { font-size: 12px; color: #6b6760; }
+.pl-indicadores.mini > div { padding: 6px 10px; }
+.pl-indicadores.mini b { font-size: 16px; }
+.pl-nota { margin: 0 0 10px; }
+.pl-tabla tr.pl-cat td { background: #f7f5f1; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #6b6760; }
+.pl-unidad { color: #6b6760; font-size: 12.5px; }
+.pl-sec-act td { vertical-align: middle; }
+.pl-sec-act tr.off td { opacity: .5; }
+.pl-hecha { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; align-items: center; justify-content: center; background: #ece7e0; color: #9a948c; font-weight: 700; font-size: 12px; }
+.pl-hecha.si { background: #2d7a3e; color: #fff; }
+/* Fase 6: meta total en dos modos por actividad */
+.pl-modo-sel { font: inherit; font-size: 12.5px; padding: 4px 6px; border: 1px solid #ddd6cc; border-radius: 8px; background: #fff; }
+.pl-total { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.pl-aviso-fila td { background: #fdf4e3; font-size: 12.5px; padding: 6px 10px; }
+.pl-alerta-txt { color: #8a5a0b; }

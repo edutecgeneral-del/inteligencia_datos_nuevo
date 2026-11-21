@@ -5,7 +5,8 @@
 //   · Datos      — nombre, activo, límites de admins y coordinadores
 //   · Identidad  — colores, tipografía, logo, logo del login y textura (con vista previa)
 //   · Campañas   — alta/edición (ámbito existente, elección, partido, umbrales),
-//                  archivo/reactivación y admins de cada campaña
+//                  archivo/reactivación, admins de cada campaña y (fase 5f-2) limpieza
+//                  de los datos de prueba del desarrollo
 //
 // Los ámbitos no se crean aquí: llevan cartografía y se cargan en la base.
 import { useEffect, useMemo, useState } from "react";
@@ -288,6 +289,7 @@ function Campanas({ cliente, catalogos, onCambio, avisar }) {
   const [agregandoAdmin, setAgregandoAdmin] = useState(null); // campaña
   const [credenciales, setCredenciales] = useState(null);
   const [archivando, setArchivando] = useState(null);
+  const [limpiando, setLimpiando] = useState(null);
   const [error, setError] = useState(null);
 
   const elecciones = useMemo(() => new Map(catalogos.elecciones.map((e) => [e.id, e])), [catalogos]);
@@ -347,6 +349,7 @@ function Campanas({ cliente, catalogos, onCambio, avisar }) {
                 {c.estado === "archivada"
                   ? <button className="adm-btn adm-btn-sec" onClick={() => reactivar(c)}>Reactivar</button>
                   : <button className="adm-btn adm-btn-sec" onClick={() => setArchivando(c)}>Archivar</button>}
+                <button className="adm-btn adm-btn-sec" onClick={() => setLimpiando(c)}>Datos de prueba</button>
               </div>
             </div>
           );
@@ -367,6 +370,11 @@ function Campanas({ cliente, catalogos, onCambio, avisar }) {
         <Modal titulo={`Agregar admin a «${agregandoAdmin.nombre}»`} onCerrar={() => setAgregandoAdmin(null)}>
           <FormAdminSolo cliente={cliente} campana={agregandoAdmin}
             onGuardado={async (admin) => { setAgregandoAdmin(null); await onCambio(); if (admin?.password) setCredenciales(admin); avisar("Admin agregado"); }} />
+        </Modal>
+      )}
+      {limpiando && (
+        <Modal titulo={`Datos de prueba de «${limpiando.nombre}»`} onCerrar={() => setLimpiando(null)}>
+          <LimpiezaPrueba campana={limpiando} avisar={avisar} />
         </Modal>
       )}
       {archivando && (
@@ -584,6 +592,103 @@ function Archivar({ campana, onHecho }) {
       </div>
       {error && <div className="adm-error">{error}</div>}
       <div className="adm-acciones"><button className="adm-btn" onClick={archivar}>Archivar campaña</button></div>
+    </div>
+  );
+}
+
+// Fase 5f-2: limpieza de los datos de prueba del desarrollo (solo superusuario). Vista previa por
+// tabla; borra solo lo marcado como prueba en las tablas elegidas, tras escribir el nombre exacto
+// de la campaña. Menciones, monitoreo, configuración y usuarios nunca entran.
+function LimpiezaPrueba({ campana, avisar }) {
+  const [vista, setVista] = useState(null);
+  const [error, setError] = useState(null);
+  const [elegidas, setElegidas] = useState(new Set());
+  const [confirmacion, setConfirmacion] = useState("");
+  const [borrando, setBorrando] = useState(false);
+  const [resultado, setResultado] = useState(null);
+
+  async function cargar(conResultado = null) {
+    try {
+      const v = await pedir(`/campanas/${campana.id}/limpieza`);
+      setVista(v);
+      setElegidas(new Set(v.tablas.filter((t) => t.prueba > 0).map((t) => t.tabla)));
+      setError(null);
+      if (conResultado) setResultado(conResultado);
+    } catch (e) { setError(e.message); }
+  }
+  useEffect(() => { cargar(); }, [campana.id]);
+
+  if (error && !vista) return <div className="adm-error">{error}</div>;
+  if (!vista) return <div className="adm-vacio">Cargando…</div>;
+
+  const etiquetas = Object.fromEntries(vista.tablas.map((t) => [t.tabla, `${t.modulo} · ${t.etiqueta}`]));
+  const modulos = [...new Set(vista.tablas.map((t) => t.modulo))];
+  const aBorrar = vista.tablas.filter((t) => elegidas.has(t.tabla));
+  const nRegistros = aBorrar.reduce((s, t) => s + t.prueba, 0);
+  const nAdjuntos = aBorrar.reduce((s, t) => s + t.adjuntos, 0);
+  // Igual que el backend: sin acentos, mayúsculas, espacios ni signos (el «·» no está en el teclado).
+  const comparable = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const confirmado = comparable(confirmacion) !== "" && comparable(confirmacion) === comparable(vista.campana.nombre);
+  const alternar = (tabla) => setElegidas((s) => { const n = new Set(s); if (n.has(tabla)) n.delete(tabla); else n.add(tabla); return n; });
+
+  async function borrar() {
+    setBorrando(true); setError(null);
+    try {
+      const r = await pedir(`/campanas/${campana.id}/limpieza`, { metodo: "POST", cuerpo: { tablas: [...elegidas], confirmacion } });
+      setConfirmacion("");
+      await cargar(r);
+      avisar("Datos de prueba borrados");
+    } catch (e) { setError(e.message); }
+    finally { setBorrando(false); }
+  }
+
+  return (
+    <div className="adm-form adm-limp">
+      <p className="adm-ayuda">
+        Borra solo los registros marcados como prueba en las tablas que elijas. Lo que se capture
+        de ahora en adelante no lleva esa marca y no se toca. No se puede deshacer.
+      </p>
+      {resultado && (
+        <div className="adm-limp-hecho" role="status">
+          <b>Listo.</b> Se borraron{" "}
+          {Object.entries(resultado.borrados).filter(([, n]) => n > 0).map(([t, n]) => `${n.toLocaleString("es-MX")} de ${etiquetas[t] || t}`).join("; ") || "0 registros"}
+          {resultado.archivos > 0 && `; ${resultado.archivos} archivo(s) privado(s)`}
+          {resultado.fotos > 0 && `; ${resultado.fotos} foto(s) del servidor`}.
+        </div>
+      )}
+      <table className="adm-limp-tabla">
+        <thead><tr><th /><th>Qué</th><th className="num">De prueba</th><th className="num">Total</th></tr></thead>
+        {modulos.map((m) => (
+          <tbody key={m}>
+            <tr className="adm-limp-mod"><td colSpan={4}>{m}</td></tr>
+            {vista.tablas.filter((t) => t.modulo === m).map((t) => (
+              <tr key={t.tabla} className={t.prueba ? "" : "vacia"}>
+                <td><input type="checkbox" aria-label={t.etiqueta} disabled={!t.prueba}
+                  checked={elegidas.has(t.tabla)} onChange={() => alternar(t.tabla)} /></td>
+                <td>{t.etiqueta}{t.adjuntos > 0 && <span className="adm-limp-adj"> · {t.adjuntos} archivo(s) o foto(s)</span>}</td>
+                <td className="num">{t.prueba.toLocaleString("es-MX")}</td>
+                <td className="num">{t.total.toLocaleString("es-MX")}</td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+      <div className="adm-limp-fuera">
+        <b>Nunca se borran:</b>
+        <ul>{vista.excluidos.map((x) => <li key={x}>{x}</li>)}</ul>
+      </div>
+      <Campo etiqueta={`Para confirmar, escribe el nombre de la campaña: ${vista.campana.nombre}`} ayuda="No importan acentos, mayúsculas ni signos como «·».">
+        <input value={confirmacion} onChange={(e) => setConfirmacion(e.target.value)} placeholder={vista.campana.nombre} autoComplete="off" />
+      </Campo>
+      {error && <div className="adm-error">{error}</div>}
+      <div className="adm-acciones">
+        <span className="adm-limp-resumen">
+          {nRegistros ? `${nRegistros.toLocaleString("es-MX")} registro(s) de prueba${nAdjuntos ? ` y ${nAdjuntos} archivo(s) o foto(s)` : ""}` : "Nada elegido para borrar"}
+        </span>
+        <button className="adm-btn adm-btn-peligro" disabled={!nRegistros || !confirmado || borrando} onClick={borrar}>
+          {borrando ? "Borrando…" : "Borrar datos de prueba"}
+        </button>
+      </div>
     </div>
   );
 }

@@ -1,6 +1,8 @@
 // CapturaActividades.jsx — captura del módulo ACTIVIDADES (promoción del voto).
 // Mobile-first. Hereda contexto (campaña/ámbito) de la sesión; geografía del GPS.
 // Fecha y hora automáticas al guardar. Resistente a mala señal (cola offline).
+// Fase 6: el catálogo dice la unidad de cada actividad, si pide cantidad (volantes, lonas, apoyos)
+// y su dato opcional (duración del perifoneo, asistentes de la asamblea).
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useLeaflet } from "./useLeaflet.js";
 import { encolar, suscribir } from "./colaOffline.js";
@@ -79,6 +81,8 @@ function Capturador({ L, cabecera }) {
   const [coordinadores, setCoordinadores] = useState([]);
   const [tipo, setTipo] = useState("");        // actividad_id
   const [cantidad, setCantidad] = useState("");
+  const [duracion, setDuracion] = useState("");     // perifoneo: minutos (opcional)
+  const [asistentes, setAsistentes] = useState(""); // asamblea: asistentes (opcional)
   const [liderEquipo, setLiderEquipo] = useState("");
   const [coordinador, setCoordinador] = useState("");
   const [notas, setNotas] = useState("");
@@ -148,8 +152,11 @@ function Capturador({ L, cabecera }) {
   const listo = coord && tipo;
   const queFalta = !coord ? "fijar la ubicación" : !tipo ? "el tipo de actividad" : "";
 
-  // ¿El tipo elegido es volanteo? (la cantidad solo aplica ahí)
-  const tipoEsVolanteo = tipos.find((t) => String(t.id) === tipo)?.clave === "volanteo";
+  // Lo que pide la actividad elegida (catálogo; si el servidor aún no manda los campos de la
+  // fase 6, el volanteo sigue pidiendo cantidad como antes).
+  const tipoSel = tipos.find((t) => String(t.id) === tipo);
+  const pideCantidad = tipoSel ? (tipoSel.pide_cantidad ?? tipoSel.clave === "volanteo") : false;
+  const datoExtra = tipoSel?.dato_extra || null;
 
   const guardar = async () => {
     if (!listo || guardando) return;
@@ -162,8 +169,10 @@ function Capturador({ L, cabecera }) {
         payload: {
           lat: coord.lat, lon: coord.lon,
           actividad_id: Number(tipo),
-          // volanteo: la cantidad tecleada; los demás tipos: 1
-          cantidad: tipoEsVolanteo ? (cantidad || 1) : 1,
+          // las que piden cantidad: la tecleada; las demás: 1. Los datos opcionales van vacíos si no se capturan.
+          cantidad: pideCantidad ? (cantidad || 1) : 1,
+          duracion_min: datoExtra === "duracion" && duracion !== "" ? Number(duracion) : null,
+          asistentes: datoExtra === "asistentes" && asistentes !== "" ? Number(asistentes) : null,
           lider_equipo: liderEquipo, coordinador, notas, fotos,
         },
       });
@@ -177,7 +186,7 @@ function Capturador({ L, cabecera }) {
   };
 
   function reiniciar() {
-    setCoord(null); setGeo(null); setTipo(""); setCantidad("");
+    setCoord(null); setGeo(null); setTipo(""); setCantidad(""); setDuracion(""); setAsistentes("");
     setLiderEquipo(""); setCoordinador(""); setNotas(""); setFotos([]);
   }
 
@@ -236,16 +245,30 @@ function Capturador({ L, cabecera }) {
           <div className="ca-tipos">
             {tipos.map((t) => (
               <button key={t.id} className={"ca-tipo" + (tipo === String(t.id) ? " on" : "")}
-                onClick={() => setTipo(String(t.id))}>{t.nombre}</button>
+                onClick={() => setTipo(String(t.id))}>{t.nombre}{t.unidad && <small className="ca-tipo-u">{t.unidad}</small>}</button>
             ))}
           </div>
 
-          {/* Cantidad SOLO para volanteo (cuántos volantes); las demás son 1 implícito */}
-          {tipoEsVolanteo && (
+          {/* Cantidad solo en las actividades que la piden (volantes, lonas, apoyos); las demás cuentan 1 */}
+          {pideCantidad && (
             <>
-              <label className="ca-lbl">Cantidad de volantes</label>
-              <input className="ca-input" type="number" min="1" inputMode="numeric"
-                value={cantidad} onChange={(e) => setCantidad(e.target.value)} placeholder="Ej. 200" />
+              <label className="ca-lbl" htmlFor="ca-cantidad">Cantidad de {tipoSel?.unidad || "volantes"}</label>
+              <input id="ca-cantidad" className="ca-input" type="number" min="1" inputMode="numeric"
+                value={cantidad} onChange={(e) => setCantidad(e.target.value.replace(/\D/g, ""))} placeholder="Ej. 200" />
+            </>
+          )}
+          {datoExtra === "duracion" && (
+            <>
+              <label className="ca-lbl" htmlFor="ca-duracion">Duración del recorrido en minutos (opcional)</label>
+              <input id="ca-duracion" className="ca-input" type="number" min="1" max="1440" inputMode="numeric"
+                value={duracion} onChange={(e) => setDuracion(e.target.value.replace(/\D/g, ""))} placeholder="Ej. 90" />
+            </>
+          )}
+          {datoExtra === "asistentes" && (
+            <>
+              <label className="ca-lbl" htmlFor="ca-asistentes">Asistentes (opcional)</label>
+              <input id="ca-asistentes" className="ca-input" type="number" min="0" inputMode="numeric"
+                value={asistentes} onChange={(e) => setAsistentes(e.target.value.replace(/\D/g, ""))} placeholder="Déjalo vacío si no se pudo contar" />
             </>
           )}
 

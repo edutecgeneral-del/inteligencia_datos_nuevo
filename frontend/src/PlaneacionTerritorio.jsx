@@ -1,7 +1,8 @@
 // PlaneacionTerritorio.jsx — pestaña «Planeación» de Territorio (fase 5 · bloque 5d).
 //
 // Tres apartados:
-//   · Promoción     metas por tipo de actividad; meta y prioridad por sección (una a una o en bloque)
+//   · Promoción     fase 6: metas por actividad en su unidad, meta propia por sección, prioridad,
+//                   cobertura (actividades hechas) y avance (una a una o en bloque)
 //   · Movilización  modo «Meta global» (se reparte por lista nominal) o «Meta por sección»
 //                   (el total es la suma); cada sección se baja a sus casillas
 //   · Rutas         plan de recorridos de las brigadas, dibujado sobre el mapa
@@ -90,20 +91,35 @@ export default function PlaneacionTerritorio() {
 }
 
 // ═══════════════════════════════════════════════════════════ Promoción
-function colorAvance(p) {
-  if (p.meta_actividades == null || p.meta_actividades === 0) return "#ece7e0";
-  const r = p.total_act / p.meta_actividades;
-  return r >= 1 ? "#2d7a3e" : r >= 0.5 ? "#c17817" : "#c8483d";
+// Fase 6: cada actividad tiene su unidad. Cada sección tiene una meta de cada actividad: la base
+// de la campaña o la propia de la sección (0 = no aplica ahí). La meta total tiene dos modos por
+// actividad: «por sección» (el total es la suma de secciones) o «total de campaña» (se captura el
+// total y se reparte entre las secciones según su lista nominal; se puede ajustar sección por sección).
+// Cobertura de una sección = actividades con meta que ya se hicieron (sin importar si se cumplió la
+// meta). Avance general = promedio del avance de cada actividad con tope de 100%.
+const pct = (v) => (v == null ? "—" : `${Number(v).toLocaleString("es-MX", { maximumFractionDigits: 1 })}%`);
+function colorPct(v) {
+  if (v == null) return "#ece7e0";
+  return v >= 100 ? "#2d7a3e" : v >= 50 ? "#c17817" : "#c8483d";
+}
+const LEYENDA_PCT = (que) => [{ color: "#2d7a3e", etiqueta: `${que} completa` }, { color: "#c17817", etiqueta: "50% o más" },
+  { color: "#c8483d", etiqueta: "Menos de 50%" }, { color: "#ece7e0", etiqueta: "Sin metas" }, { marca: true, etiqueta: "Prioritaria" }];
+
+function Barra({ valor, color }) {
+  if (valor == null) return <span className="pl-tn">Sin meta</span>;
+  return <div className="pl-barra"><div style={{ width: `${Math.min(100, valor)}%`, background: color || "#534AB7" }} /><span>{pct(valor)}</span></div>;
 }
 
 function Promocion({ datos, puede, recargar, avisar }) {
   const secciones = useMemo(() => datos.secciones.features.map((f) => f.properties), [datos]);
+  const tipos = datos.tipos;
   const [sel, setSel] = useState(null);
-  const [colorPor, setColorPor] = useState("tipo"); // tipo | avance
+  const [colorPor, setColorPor] = useState("tipo"); // tipo | cobertura | avance
   const [filtroTipo, setFiltroTipo] = useState("todos");
   const [soloPrior, setSoloPrior] = useState(false);
   const [buscar, setBuscar] = useState("");
   const r = datos.resumen;
+  const g = r.promocion || {};
 
   const visibles = useMemo(() => secciones.filter((s) =>
     (filtroTipo === "todos" || s.tipo_votante === filtroTipo) && (!soloPrior || s.prioritaria)
@@ -114,66 +130,69 @@ function Promocion({ datos, puede, recargar, avisar }) {
     return new Set(secciones.filter((s) => !ok.has(s.seccion_id)).map((s) => s.seccion_id));
   }, [visibles, secciones]);
   const elegida = secciones.find((s) => s.seccion_id === sel) || null;
-  const ejemplo = datos.tipos.some((t) => t.es_semilla);
+  const ejemplo = tipos.some((t) => t.es_semilla);
+  const categorias = [...new Set(tipos.map((t) => t.categoria_nombre || "Actividades"))];
 
   return (
     <div className="pl-bloque">
       <section className="pl-card">
         <div className="pl-card-cab">
-          <h3>Metas por tipo de actividad</h3>
+          <h3>Metas por actividad</h3>
           {ejemplo && <span className="pl-ej">Hay metas de ejemplo; al guardarlas dejan de serlo</span>}
         </div>
+        <div className="pl-indicadores">
+          <div><b>{pct(g.avance)}</b><span>Avance general</span></div>
+          <div><b>{pct(g.cobertura)}</b><span>Cobertura</span></div>
+          <div><b>{fmt(g.secciones_completas)}</b><span>Secciones con todas sus actividades</span></div>
+          <div><b>{fmt(g.secciones_sin_actividad)}</b><span>Secciones sin ninguna actividad</span></div>
+        </div>
+        <p className="pl-tn pl-nota">
+          Cada actividad tiene dos formas de fijar su meta. <b>Por sección</b>: pones la meta de cada sección (la base vale para todas
+          y puedes cambiarla en una sección) y la meta total es la suma. <b>Total de campaña</b>: pones el total y lo repartes entre las
+          secciones según su lista nominal; después puedes ajustar sección por sección. La <b>cobertura</b> cuenta qué actividades ya se
+          hicieron en cada sección, aunque no se haya cumplido su meta.
+        </p>
         <table className="pl-tabla">
-          <thead><tr><th>Actividad</th><th className="n">Meta total</th><th className="n">Meta por sección</th><th className="n">Realizado</th><th>Avance</th></tr></thead>
-          <tbody>
-            {datos.tipos.map((t) => {
-              const pct = t.meta ? Math.min(100, Math.round((t.realizado / t.meta) * 100)) : null;
-              const guardar = (campo) => async (v) => {
-                await pedir(`/tipos/${t.actividad_id}`, "PUT", { meta: t.meta, meta_seccion: t.meta_seccion, [campo]: v });
-                await recargar(); avisar(`Meta de «${t.nombre}» guardada`);
-              };
-              return (
-                <tr key={t.actividad_id}>
-                  <td><i className="pl-dot" style={{ background: t.color || "#9a948c" }} />{t.nombre}{t.es_semilla && <span className="pl-ej mini">Ej.</span>}</td>
-                  <td className="n"><CeldaNumero valor={t.meta} deshabilitado={!puede} onGuardar={guardar("meta")} etiqueta={`Meta total de ${t.nombre}`} /></td>
-                  <td className="n"><CeldaNumero valor={t.meta_seccion} deshabilitado={!puede} onGuardar={guardar("meta_seccion")} etiqueta={`Meta por sección de ${t.nombre}`} /></td>
-                  <td className="n">{fmt(t.realizado)}</td>
-                  <td>{pct == null ? <span className="pl-tn">Sin meta</span>
-                    : <div className="pl-barra"><div style={{ width: `${pct}%`, background: t.color || "#534AB7" }} /><span>{pct}%</span></div>}</td>
-                </tr>
-              );
-            })}
-          </tbody>
+          <thead><tr><th>Actividad</th><th>Se mide en</th><th>Meta</th><th className="n">Meta por sección</th><th className="n">Meta total</th>
+            <th className="n">Realizado</th><th>Avance</th><th className="n">Secciones con actividad</th></tr></thead>
+          {categorias.map((cat) => (
+            <tbody key={cat}>
+              <tr className="pl-cat"><td colSpan={8}>{cat}</td></tr>
+              {tipos.filter((t) => (t.categoria_nombre || "Actividades") === cat).map((t) => (
+                <FilaMetaActividad key={t.actividad_id} t={t} puede={puede} recargar={recargar} avisar={avisar} />
+              ))}
+            </tbody>
+          ))}
         </table>
       </section>
 
       <section className="pl-card">
         <div className="pl-card-cab">
           <h3>Secciones</h3>
-          <span className="pl-tn">{r.prioritarias} prioritarias · {r.con_meta} de {r.secciones} con meta · {fmt(r.actividades)} de {fmt(r.suma_meta_actividades)} actividades</span>
+          <span className="pl-tn">{r.prioritarias} prioritarias · {fmt(g.secciones_con_meta)} de {r.secciones} con metas</span>
         </div>
         <div className="pl-dos">
           <div>
             <div className="pl-chips" style={{ marginBottom: 8 }}>
               <span className="pl-tn">Colorear por</span>
-              <button className={"pl-chip" + (colorPor === "tipo" ? " on" : "")} onClick={() => setColorPor("tipo")}>Tipo de votante</button>
-              <button className={"pl-chip" + (colorPor === "avance" ? " on" : "")} onClick={() => setColorPor("avance")}>Avance de la meta</button>
+              {[["tipo", "Tipo de votante"], ["cobertura", "Cobertura"], ["avance", "Avance"]].map(([k, t]) => (
+                <button key={k} className={"pl-chip" + (colorPor === k ? " on" : "")} onClick={() => setColorPor(k)}>{t}</button>
+              ))}
             </div>
             <MapaCoropletico datos={datos.secciones} alto={480} ancho={540} seleccion={sel} atenuar={atenuar}
-              colorDe={colorPor === "avance" ? colorAvance : undefined}
+              colorDe={colorPor === "tipo" ? undefined : (p) => colorPct(p[colorPor])}
               marcaDe={(p) => p.prioritaria}
-              tipDe={(p) => `${p.total_act}${p.meta_actividades != null ? ` de ${p.meta_actividades}` : ""} actividades${p.prioritaria ? " · prioritaria" : ""}`}
-              leyenda={colorPor === "avance"
-                ? [{ color: "#2d7a3e", etiqueta: "Meta cumplida" }, { color: "#c17817", etiqueta: "50% o más" },
-                   { color: "#c8483d", etiqueta: "Menos de 50%" }, { color: "#ece7e0", etiqueta: "Sin meta" }, { marca: true, etiqueta: "Prioritaria" }]
+              tipDe={(p) => `${p.hechas} de ${p.con_meta} actividades hechas · avance ${pct(p.avance)}${p.prioritaria ? " · prioritaria" : ""}`}
+              leyenda={colorPor === "cobertura" ? LEYENDA_PCT("Cobertura") : colorPor === "avance" ? LEYENDA_PCT("Meta")
                 : [...TIPOS.map((t) => ({ color: COLOR_VOTANTE[t], etiqueta: ETIQUETA_VOTANTE[t] })), { marca: true, etiqueta: "Prioritaria" }]}
               onSeccion={(p) => setSel(p.seccion_id)} />
           </div>
           <aside className="pl-lado">
             {elegida
-              ? <EditorSeccionPromo key={elegida.seccion_id + ":" + elegida.meta_actividades + ":" + elegida.prioritaria} s={elegida} puede={puede}
+              ? <EditorSeccionPromo key={elegida.seccion_id + ":" + JSON.stringify(elegida.act) + ":" + elegida.prioritaria}
+                  s={elegida} tipos={tipos} puede={puede}
                   onCerrar={() => setSel(null)} onGuardado={async (t) => { await recargar(); avisar(t); }} />
-              : <div className="pl-pista">Elige una sección en el mapa o en la lista para {puede ? "fijar su meta y prioridad" : "ver su meta"}.</div>}
+              : <div className="pl-pista">Elige una sección en el mapa o en la lista para {puede ? "ver y ajustar sus metas" : "ver sus metas"}.</div>}
             <div className="pl-chips">
               {["todos", ...TIPOS].map((t) => (
                 <button key={t} className={"pl-chip" + (filtroTipo === t ? " on" : "")} onClick={() => setFiltroTipo(t)}>
@@ -189,12 +208,12 @@ function Promocion({ datos, puede, recargar, avisar }) {
                 <button key={s.seccion_id} className={"pl-item" + (s.seccion_id === sel ? " on" : "")} onClick={() => setSel(s.seccion_id)}>
                   <i style={{ background: COLOR_VOTANTE[s.tipo_votante] || COLOR_VOTANTE._sin }} />
                   <span className="pl-item-num">{s.seccion}</span>
-                  <span className="pl-item-txt">{s.total_act} de {s.meta_actividades ?? "—"} actividades</span>
+                  <span className="pl-item-txt">Cobertura {pct(s.cobertura)} · avance {pct(s.avance)}</span>
                   {s.prioritaria && <span className="pl-prior">Prioritaria</span>}
                 </button>
               ))}
             </div>
-            {puede && <BloquePromo filtroTipo={filtroTipo} soloPrior={soloPrior} n={secciones.filter((s) =>
+            {puede && <BloquePromo tipos={tipos} filtroTipo={filtroTipo} soloPrior={soloPrior} n={secciones.filter((s) =>
               (filtroTipo === "todos" || s.tipo_votante === filtroTipo) && (!soloPrior || s.prioritaria)).length}
               onAplicado={async (t) => { await recargar(); avisar(t); }} />}
           </aside>
@@ -204,16 +223,89 @@ function Promocion({ datos, puede, recargar, avisar }) {
   );
 }
 
-function EditorSeccionPromo({ s, puede, onCerrar, onGuardado }) {
-  const [meta, setMeta] = useState(s.meta_actividades == null ? "" : String(s.meta_actividades));
+// Una actividad en la tabla de metas: su modo, la meta base por sección o el total (con reparto)
+// y el aviso cuando la suma de las secciones ya no cuadra con el total capturado.
+function FilaMetaActividad({ t, puede, recargar, avisar }) {
+  const total = (t.modo || "por_seccion") === "total";
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState(null);
+  async function enviar(ruta, metodo, cuerpo, aviso) {
+    setOcupado(true); setError(null);
+    try { const d = await pedir(ruta, metodo, cuerpo); await recargar(); avisar(aviso(d)); }
+    catch (e) { setError(e.message); } finally { setOcupado(false); }
+  }
+  const cambiarModo = (modo) => enviar(`/tipos/${t.actividad_id}`, "PUT", { modo },
+    () => (modo === "total" ? `«${t.nombre}»: meta total de campaña (arranca con la suma actual)` : `«${t.nombre}»: meta por sección`));
+  const repartir = () => {
+    if (!window.confirm(`Se repartirán ${fmt(t.meta_total)} ${t.unidad} de «${t.nombre}» entre las secciones según su lista nominal. `
+      + "Se reemplazan las metas que esta actividad tenga en cada sección. ¿Continuar?")) return;
+    enviar(`/tipos/${t.actividad_id}/repartir`, "POST", {}, (d) => `«${t.nombre}»: total repartido en ${d.secciones} secciones`);
+  };
+  const descuadre = total && t.meta_total != null && t.suma_secciones != null && t.suma_secciones !== t.meta_total
+    ? t.suma_secciones - t.meta_total : 0;
+  return (
+    <>
+      <tr>
+        <td><i className="pl-dot" style={{ background: t.color || "#9a948c" }} />{t.nombre}{t.es_semilla && <span className="pl-ej mini">Ej.</span>}</td>
+        <td className="pl-unidad">{t.unidad || "registros"}</td>
+        <td>
+          {puede
+            ? <select className="pl-modo-sel" value={total ? "total" : "por_seccion"} disabled={ocupado} aria-label={`Cómo se fija la meta de ${t.nombre}`}
+                onChange={(e) => cambiarModo(e.target.value)}>
+                <option value="por_seccion">Por sección</option><option value="total">Total de campaña</option>
+              </select>
+            : <span className="pl-tn">{total ? "Total de campaña" : "Por sección"}</span>}
+        </td>
+        <td className="n">
+          {total ? <span className="pl-tn">Repartida</span>
+            : <CeldaNumero valor={t.meta_seccion} deshabilitado={!puede} etiqueta={`Meta por sección de ${t.nombre} (${t.unidad})`}
+                onGuardar={(v) => enviar(`/tipos/${t.actividad_id}`, "PUT", { meta_seccion: v }, () => `Meta por sección de «${t.nombre}» guardada`)} />}
+        </td>
+        <td className="n">
+          {total
+            ? <div className="pl-total">
+                <CeldaNumero valor={t.meta_total} deshabilitado={!puede} etiqueta={`Meta total de ${t.nombre} (${t.unidad})`}
+                  onGuardar={(v) => enviar(`/tipos/${t.actividad_id}`, "PUT", { meta: v }, () => `Meta total de «${t.nombre}» guardada`)} />
+                {puede && <button className="pl-link" disabled={ocupado || !t.meta_total} onClick={repartir}>Repartir</button>}
+              </div>
+            : fmt(t.meta_total)}
+        </td>
+        <td className="n">{fmt(t.realizado)}</td>
+        <td><Barra valor={t.avance} color={t.color} /></td>
+        <td className="n">{t.secciones_con_meta ? `${fmt(t.secciones_hechas)} de ${fmt(t.secciones_con_meta)}` : fmt(t.secciones_hechas)}</td>
+      </tr>
+      {(descuadre !== 0 || error) && (
+        <tr className="pl-aviso-fila"><td colSpan={8}>
+          {error ? <span className="pl-error">{error}</span>
+            : <span className="pl-alerta-txt">Las secciones suman {fmt(t.suma_secciones)} {t.unidad}: {descuadre > 0 ? `sobran ${fmt(descuadre)}` : `faltan ${fmt(-descuadre)}`} respecto
+                al total. {puede && "Reparte de nuevo o ajusta las secciones."}</span>}
+        </td></tr>
+      )}
+    </>
+  );
+}
+
+// Detalle y metas de una sección: qué actividades ya se hicieron, su avance y su meta
+// (vacío = la meta base de la campaña; 0 = la actividad no aplica en esta sección).
+function EditorSeccionPromo({ s, tipos, puede, onCerrar, onGuardado }) {
+  const porAct = useMemo(() => new Map((s.act || []).map((x) => [x.a, x])), [s]);
+  const inicial = useMemo(() => Object.fromEntries(tipos.map((t) => {
+    const x = porAct.get(t.actividad_id);
+    return [t.actividad_id, x?.p ? String(x.m ?? "") : ""];
+  })), [tipos, porAct]);
+  const [metas, setMetas] = useState(inicial);
   const [prior, setPrior] = useState(!!s.prioritaria);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState(null);
-  const cambio = meta !== (s.meta_actividades == null ? "" : String(s.meta_actividades)) || prior !== !!s.prioritaria;
+  const cambios = Object.entries(metas).filter(([k, v]) => v !== inicial[k]);
+  const cambio = cambios.length > 0 || prior !== !!s.prioritaria;
   async function guardar() {
     setGuardando(true); setError(null);
     try {
-      await pedir(`/secciones/${s.seccion_id}`, "PUT", { meta_actividades: meta === "" ? null : Number(meta), prioritaria: prior });
+      await pedir(`/secciones/${s.seccion_id}`, "PUT", {
+        prioritaria: prior,
+        metas: Object.fromEntries(cambios.map(([k, v]) => [k, v === "" ? null : Number(v)])),
+      });
       await onGuardado(`Sección ${s.seccion} guardada`);
     } catch (e) { setError(e.message); } finally { setGuardando(false); }
   }
@@ -224,37 +316,59 @@ function EditorSeccionPromo({ s, puede, onCerrar, onGuardado }) {
         <span className={"pl-tipo " + (s.tipo_votante || "sin")}>{ETIQUETA_VOTANTE[s.tipo_votante] || "Sin datos"}</span>
         <button className="pl-x" onClick={onCerrar} aria-label="Cerrar">×</button>
       </div>
-      <div className="pl-tn">{s.total_act} actividades a la fecha · lista nominal {fmt(s.lista_nominal)}</div>
+      <div className="pl-indicadores mini">
+        <div><b>{pct(s.cobertura)}</b><span>Cobertura · {s.hechas} de {s.con_meta}</span></div>
+        <div><b>{pct(s.avance)}</b><span>Avance</span></div>
+      </div>
+      <table className="pl-tabla pl-sec-act">
+        <thead><tr><th /><th>Actividad</th><th className="n">Meta</th><th className="n">Hecho</th></tr></thead>
+        <tbody>
+          {tipos.map((t) => {
+            const x = porAct.get(t.actividad_id) || { m: t.meta_seccion, r: 0, n: 0, p: false };
+            const meta = metas[t.actividad_id] !== "" ? Number(metas[t.actividad_id]) : t.meta_seccion;
+            const hecha = x.n > 0;
+            return (
+              <tr key={t.actividad_id} className={meta === 0 ? "off" : ""}>
+                <td><span className={"pl-hecha" + (hecha ? " si" : "")} title={hecha ? "Ya se hizo en esta sección" : "Aún no se hace en esta sección"}>{hecha ? "✓" : "·"}</span></td>
+                <td>{t.nombre}<div className="pl-tn">{t.unidad}</div></td>
+                <td className="n">
+                  {puede
+                    ? <input className="pl-celda" style={{ width: 76 }} inputMode="numeric" aria-label={`Meta de ${t.nombre} en la sección (${t.unidad})`}
+                        value={metas[t.actividad_id]} placeholder={t.meta_seccion == null ? "Sin meta" : String(t.meta_seccion)}
+                        onChange={(e) => setMetas((m) => ({ ...m, [t.actividad_id]: e.target.value.replace(/\D/g, "") }))} />
+                    : <span>{meta == null ? "—" : fmt(meta)}</span>}
+                </td>
+                <td className="n">{fmt(x.r)}{meta > 0 && <div className="pl-tn">{pct(Math.round((1000 * x.r) / meta) / 10)}</div>}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
       {puede ? (
         <>
-          <div className="pl-fila">
-            <label>Meta de actividades
-              <input inputMode="numeric" value={meta} onChange={(e) => setMeta(e.target.value.replace(/\D/g, ""))} placeholder="Sin meta" />
-            </label>
-            <label className="pl-check"><input type="checkbox" checked={prior} onChange={(e) => setPrior(e.target.checked)} /> Prioritaria</label>
-          </div>
+          <p className="pl-tn">Vacío = la meta base de la campaña (en gris). 0 = la actividad no aplica en esta sección.</p>
+          <label className="pl-check"><input type="checkbox" checked={prior} onChange={(e) => setPrior(e.target.checked)} /> Sección prioritaria</label>
           <div className="pl-pie"><button className="pl-btn" disabled={!cambio || guardando} onClick={guardar}>{guardando ? "Guardando…" : "Guardar"}</button></div>
         </>
-      ) : (
-        <div>Meta: <b>{s.meta_actividades ?? "sin meta"}</b>{s.prioritaria && " · Prioritaria"}</div>
-      )}
+      ) : s.prioritaria && <div className="pl-tn">Sección prioritaria</div>}
       {error && <div className="pl-error">{error}</div>}
     </div>
   );
 }
 
-function BloquePromo({ filtroTipo, soloPrior, n, onAplicado }) {
+function BloquePromo({ tipos, filtroTipo, soloPrior, n, onAplicado }) {
   const [abierto, setAbierto] = useState(false);
   const [prior, setPrior] = useState("igual");   // igual | si | no
-  const [cambiaMeta, setCambiaMeta] = useState(false);
+  const [act, setAct] = useState("");            // actividad a la que se le fija la meta
   const [meta, setMeta] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null);
   const grupo = `${filtroTipo === "todos" ? "todas las secciones" : `las secciones ${ETIQUETA_VOTANTE[filtroTipo].toLowerCase()}s`}${soloPrior ? " prioritarias" : ""}`;
+  const elegida = tipos.find((t) => String(t.actividad_id) === act);
   async function aplicar() {
     const cambios = {};
     if (prior !== "igual") cambios.prioritaria = prior === "si";
-    if (cambiaMeta) cambios.meta_actividades = meta === "" ? null : Number(meta);
+    if (act) { cambios.actividad_id = Number(act); cambios.meta = meta === "" ? null : Number(meta); }
     if (!window.confirm(`Se cambiarán ${n} sección(es): ${grupo}. ¿Continuar?`)) return;
     setEnviando(true); setError(null);
     try {
@@ -274,9 +388,15 @@ function BloquePromo({ filtroTipo, soloPrior, n, onAplicado }) {
           <option value="igual">No cambiar</option><option value="si">Marcar como prioritarias</option><option value="no">Quitar prioridad</option>
         </select>
       </label>
-      <label className="pl-check"><input type="checkbox" checked={cambiaMeta} onChange={(e) => setCambiaMeta(e.target.checked)} /> Fijar la meta de actividades</label>
-      {cambiaMeta && <input inputMode="numeric" value={meta} onChange={(e) => setMeta(e.target.value.replace(/\D/g, ""))} placeholder="Vacío = sin meta" />}
-      <div className="pl-pie"><button className="pl-btn" disabled={enviando || (prior === "igual" && !cambiaMeta) || n === 0} onClick={aplicar}>{enviando ? "Aplicando…" : "Aplicar"}</button></div>
+      <label>Meta de una actividad
+        <select value={act} onChange={(e) => setAct(e.target.value)}>
+          <option value="">No cambiar</option>
+          {tipos.map((t) => <option key={t.actividad_id} value={t.actividad_id}>{t.nombre} ({t.unidad})</option>)}
+        </select>
+      </label>
+      {act && <input inputMode="numeric" aria-label="Meta en bloque" value={meta} onChange={(e) => setMeta(e.target.value.replace(/\D/g, ""))}
+        placeholder={`Vacío = volver a la meta base${elegida?.meta_seccion != null ? ` (${elegida.meta_seccion})` : ""}`} />}
+      <div className="pl-pie"><button className="pl-btn" disabled={enviando || (prior === "igual" && !act) || n === 0} onClick={aplicar}>{enviando ? "Aplicando…" : "Aplicar"}</button></div>
       {error && <div className="pl-error">{error}</div>}
     </div>
   );

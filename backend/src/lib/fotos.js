@@ -67,3 +67,26 @@ export function guardarImagenIdentidad(dataUrl, subcarpeta, nombreBase) {
     return { error: "No se pudo guardar la imagen" };
   }
 }
+
+/**
+ * Fase 5f-2: borra del disco fotos locales a partir de sus URL públicas (las que guardó
+ * guardarFotoBase64). Ignora URLs externas y cualquier ruta que salga de UPLOAD_DIR.
+ * No lanza; devuelve cuántas borró.
+ */
+export function borrarFotosLocales(urls) {
+  let base;
+  try { base = new URL(UPLOAD_URL_BASE, "http://local").pathname.replace(/\/+$/, ""); }
+  catch { base = "/uploads"; }
+  const raiz = path.resolve(UPLOAD_DIR);
+  let n = 0;
+  for (const u of urls || []) {
+    let ruta = String(u || "");
+    try { if (/^https?:\/\//i.test(ruta)) { const x = new URL(ruta); ruta = x.pathname; if (!UPLOAD_URL_BASE.startsWith(x.origin)) continue; } }
+    catch { continue; }
+    if (!ruta.startsWith(base + "/")) continue;
+    const abs = path.resolve(raiz, decodeURIComponent(ruta.slice(base.length + 1)));
+    if (!abs.startsWith(raiz + path.sep)) continue;
+    try { fs.unlinkSync(abs); n++; } catch (e) { if (e.code !== "ENOENT") console.error("✗ borrar foto:", e.message); }
+  }
+  return n;
+}
