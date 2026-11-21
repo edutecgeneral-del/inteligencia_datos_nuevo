@@ -22,12 +22,12 @@
 //   DELETE /api/territorio/planeacion/rutas/:id
 import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
-import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+import { requiereAuth, requierePermiso, PERMISO_TERRITORIO } from "../middleware/auth.js";
 import { consultaCampana, enCampana } from "../lib/campana.js";
 
 const router = Router();
 const lectura = [requiereAuth, requierePermiso("consultar")];
-const edicion = [requiereAuth, requierePermiso("editar")];
+const edicion = [requiereAuth, requierePermiso(PERMISO_TERRITORIO)];   // admin y coordinadores
 const BASE = "/territorio/planeacion";
 const TIPOS_VOTANTE = ["duro", "blando", "oposicion"];
 
@@ -55,7 +55,7 @@ const texto = (v, max = 120) => (v == null ? null : (String(v).trim().replace(/\
 router.get(BASE, ...lectura, async (req, res) => {
   try {
     const r = await consultaCampana(req, `SELECT ${SCHEMA}.territorio_planeacion($1) AS p`, [req.contexto.ambito_id]);
-    res.json({ ok: true, ...r.rows[0].p, puede_editar: req.contexto.permisos?.editar === true });
+    res.json({ ok: true, ...r.rows[0].p, puede_editar: req.contexto.permisos?.[PERMISO_TERRITORIO] === true });
   } catch (e) { responder(res, e, "lectura"); }
 });
 

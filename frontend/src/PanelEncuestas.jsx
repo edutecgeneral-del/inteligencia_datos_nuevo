@@ -3,6 +3,7 @@ import "./PanelEncuestas.css";
 import { GraficoTracking, BarrasHorizontales, FichasCandidato, EstatusPostulante } from "./graficosEncuestas";
 
 import { opcionesCampana } from "./campanaActiva.js";
+import CapturaEncuestas from "./CapturaEncuestas.jsx";
 /*
  * PanelEncuestas — componente 2.2 del Diagnóstico (sistema de campañas).
  * Consume /api/encuestas?ambito=N (core.encuestas_config).
@@ -28,6 +29,8 @@ export default function PanelEncuestas({ ambitoId = null }) {
   const [estado, setEstado] = useState("cargando"); // cargando | listo | error | sin_datos
   const [data, setData] = useState(null);
   const [errMsg, setErrMsg] = useState("");
+  const [capturar, setCapturar] = useState(false);   // fase 5f: pantalla de captura
+  const [version, setVersion] = useState(0);         // se recarga al volver de capturar
 
   useEffect(() => {
     let vivo = true;
@@ -42,13 +45,19 @@ export default function PanelEncuestas({ ambitoId = null }) {
       })
       .catch((e) => { if (vivo) { setErrMsg(e.message); setEstado("error"); } });
     return () => { vivo = false; };
-  }, [ambitoId]);
+  }, [ambitoId, version]);
+
+  if (capturar) return <CapturaEncuestas onVolver={() => { setCapturar(false); setVersion((v) => v + 1); }} />;
+  const botonCaptura = data?.puede_editar && (
+    <div className="enc-barra-captura"><button className="cc-btn" onClick={() => setCapturar(true)}>Capturar encuestas</button></div>
+  );
 
   if (estado === "cargando") return <div className="enc-loader">Cargando encuestas…</div>;
   if (estado === "error") return <div className="enc-error">No se pudieron cargar las encuestas: {errMsg}</div>;
   if (estado === "sin_datos") {
     return (
       <div className="enc-vacio">
+        {botonCaptura}
         <div className="enc-vacio-icono" aria-hidden="true">◔</div>
         <div className="enc-vacio-titulo">Sin encuestas para este ámbito todavía</div>
         <p className="enc-vacio-texto">{data?.contrato || "Este componente está listo para recibir microdatos de la casa encuestadora."}</p>
@@ -56,7 +65,7 @@ export default function PanelEncuestas({ ambitoId = null }) {
     );
   }
 
-  return <Contenido data={data} />;
+  return <>{botonCaptura}<Contenido data={data} /></>;
 }
 
 function Contenido({ data }) {
@@ -65,9 +74,14 @@ function Contenido({ data }) {
     [data]
   );
 
-  // último punto del tracking de voto = "cómo vamos" del postulante
-  const trackVoto = data.tracking_voto || [];
-  const trackAprob = data.tracking_aprobacion || [];
+  // último punto del tracking de voto = "cómo vamos" del postulante.
+  // Fase 5f: si no hay seguimiento diario, la tendencia se arma con los cortes de encuesta.
+  const cortesV = (data.cortes || []).filter((c) => c.voto != null).map((c) => ({ fecha: c.fecha, valor: Number(c.voto), banda: 0 }));
+  const cortesA = (data.cortes || []).filter((c) => c.aprobacion != null).map((c) => ({ fecha: c.fecha, valor: Number(c.aprobacion), banda: 0 }));
+  const porCortesV = !(data.tracking_voto || []).length && cortesV.length > 0;
+  const porCortesA = !(data.tracking_aprobacion || []).length && cortesA.length > 0;
+  const trackVoto = porCortesV ? cortesV : (data.tracking_voto || []);
+  const trackAprob = porCortesA ? cortesA : (data.tracking_aprobacion || []);
   const ultimoVoto = trackVoto[trackVoto.length - 1];
   const primerVoto = trackVoto[0];
   const ultimoAprob = trackAprob[trackAprob.length - 1];
@@ -83,9 +97,11 @@ function Contenido({ data }) {
   // cortes de intención (la encuesta puntual) a superponer sobre el tracking:
   // el % del postulante en el último corte, en su fecha de cierre.
   const cortesVoto = useMemo(() => {
+    if (porCortesV) return cortesV;
+    if (cortesV.length) return cortesV;
     if (!postulante || !data.intencion?.encuesta?.fecha_fin) return [];
     return [{ fecha: data.intencion.encuesta.fecha_fin, valor: postulante.pct }];
-  }, [postulante, data]);
+  }, [postulante, data, porCortesV, cortesV]);
 
   return (
     <div className="enc-panel">
@@ -107,6 +123,9 @@ function Contenido({ data }) {
             </span>
           </div>
           <FichasCandidato candidatos={data.intencion.candidatos} />
+          {data.intencion.opciones?.length > 0 && (
+            <div className="enc-opciones">{data.intencion.opciones.map((o) => `${o.nombre}: ${Number(o.pct).toFixed(1)}%`).join(" · ")}</div>
+          )}
         </section>
       )}
 
@@ -124,8 +143,8 @@ function Contenido({ data }) {
             )}
           </div>
           <div className="enc-hero-meta">
-            <div className="enc-hero-t">Tracking de intención{postulante ? ` · ${postulante.nombre}` : ""}</div>
-            <div className="enc-hero-s">Promedio móvil 7 días{ultimoVoto ? ` · al ${fechaLarga(ultimoVoto.fecha)}` : ""}</div>
+            <div className="enc-hero-t">{porCortesV ? "Evolución por encuesta" : "Tracking de intención"}{postulante ? ` · ${postulante.nombre}` : ""}</div>
+            <div className="enc-hero-s">{porCortesV ? "Un punto por cada corte" : "Promedio móvil 7 días"}{ultimoVoto ? ` · al ${fechaLarga(ultimoVoto.fecha)}` : ""}</div>
           </div>
         </div>
 
@@ -155,7 +174,7 @@ function Contenido({ data }) {
             </div>
             <div className="enc-hero-meta">
               <div className="enc-hero-t">Aprobación</div>
-              <div className="enc-hero-s">Promedio móvil 30 días{ultimoAprob ? ` · al ${fechaLarga(ultimoAprob.fecha)}` : ""}</div>
+              <div className="enc-hero-s">{porCortesA ? "Un punto por cada corte" : "Promedio móvil 30 días"}{ultimoAprob ? ` · al ${fechaLarga(ultimoAprob.fecha)}` : ""}</div>
             </div>
           </div>
           <GraficoTracking serie={trackAprob} color="#1baf7a" dominio={domAprob} />
@@ -168,7 +187,7 @@ function Contenido({ data }) {
         <section className="enc-seccion">
           <div className="enc-seccion-head">
             <h3 className="enc-seccion-t">Principales problemas percibidos</h3>
-            <span className="enc-seccion-fuente">Lo que la ciudadanía reporta como más urgente</span>
+            <span className="enc-seccion-fuente">Lo que la ciudadanía reporta como más urgente{data.problemas.fuente ? ` · ${data.problemas.fuente.casa}, ${fechaLarga(data.problemas.fuente.fecha_fin)}` : ""}</span>
           </div>
           <BarrasHorizontales items={data.problemas.items} />
         </section>

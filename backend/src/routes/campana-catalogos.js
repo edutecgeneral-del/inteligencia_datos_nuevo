@@ -8,7 +8,7 @@
 //   PUT  /api/catalogos/item/:id         { nombre?, color?, orden?, activo? }  (editar)
 import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
-import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+import { requiereAuth, requierePermiso, PERMISO_MODULOS } from "../middleware/auth.js";
 
 const router = Router();
 export const CATALOGOS = {
@@ -64,7 +64,7 @@ router.get("/catalogos", requiereAuth, requierePermiso("consultar"), async (req,
   } catch (e) { responder(res, e, "lectura"); }
 });
 
-router.post("/catalogos/:catalogo", requiereAuth, requierePermiso("editar"), async (req, res) => {
+router.post("/catalogos/:catalogo", requiereAuth, requierePermiso(PERMISO_MODULOS), async (req, res) => {
   try {
     const cat = req.params.catalogo;
     if (!CATALOGOS[cat]) throw new ErrorCaptura("Catálogo inválido", 404);
@@ -87,7 +87,7 @@ router.post("/catalogos/:catalogo", requiereAuth, requierePermiso("editar"), asy
   } catch (e) { responder(res, e, "alta"); }
 });
 
-router.put("/catalogos/item/:id", requiereAuth, requierePermiso("editar"), async (req, res) => {
+router.put("/catalogos/item/:id", requiereAuth, requierePermiso(PERMISO_MODULOS), async (req, res) => {
   try {
     const b = req.body || {};
     const camp = req.contexto.campana_id;

@@ -11,7 +11,7 @@ import { Modal, Campo, useCatalogos, CatalogosCampana, ArchivosRegistro, FormMov
  *  - Panel lateral derecho: ficha del evento seleccionado (se edita desde ahí)
  *  - Barra inferior: alertas de vencimiento de reportes
  * Clave legal: reporte al INE con 72h de anticipación (semáforo verde/amarillo/rojo).
- * Fase 5e-1: captura completa (admin de la campaña y coordinadores); los tipos de evento y las
+ * Fase 5e-1: captura completa (admin de la campaña; fase 5f); los tipos de evento y las
  * áreas son listas editables de la campaña; el acuse del INE se sube como archivo privado.
  */
 

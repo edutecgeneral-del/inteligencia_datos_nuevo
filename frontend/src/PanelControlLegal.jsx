@@ -8,7 +8,7 @@ import { Modal, Campo, useCatalogos, CatalogosCampana, ArchivosRegistro, FormMov
  * Centro de control del blindaje jurídico. Barra superior con semáforo de riesgo
  * jurídico + denuncias activas, y 4 pestañas: Calendario, Batalla Legal,
  * Fiscalización, Presupuesto.
- * Fase 5e-2: captura completa (admin de la campaña y coordinadores): hitos, denuncias con sus
+ * Fase 5e-2: captura completa (admin de la campaña; fase 5f): hitos, denuncias con sus
  * evidencias, movimientos con comprobantes y XML, tope y umbrales, y presupuesto por rubro.
  */
 

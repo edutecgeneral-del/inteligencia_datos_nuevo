@@ -10,13 +10,15 @@ const router = Router();
 
 // GET /api/modulos-electorales
 // Los módulos marcados solo_superusuario (p. ej. Administración) solo se listan al
-// superusuario / admin global; el resto los ve todos (fase 5).
+// superusuario / admin global; el resto los ve todos (fase 5). Fase 5f: permiso_campana
+// dice qué permiso de la campaña elegida hace falta para listarlo (lo filtra HomeCampanas,
+// que conoce la campaña); el panel y sus rutas lo exigen de todos modos en el backend.
 router.get("/modulos-electorales", sesionOpcional, async (req, res) => {
   try {
     const esSuper = await esSuperusuarioBD(req.usuario?.id);
     const r = await pool.query(
       `SELECT id, clave, nombre, descripcion, icono, color, orden, estado,
-              preview_tipo, preview_url,
+              preview_tipo, preview_url, permiso_campana,
               (estado = 'implementado') AS navegable
        FROM ${SCHEMA}.modulos_electorales
        WHERE NOT solo_superusuario OR $1

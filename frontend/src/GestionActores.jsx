@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { opcionesCampana } from "./campanaActiva.js";
+import { opcionesCampana, esAdminCampana as puedeCurar } from "./campanaActiva.js";  // fase 5f: cura solo el admin
 
 /*
  * GestionActores — Fase C: curación de actores asociados (co-menciones).
@@ -72,14 +72,14 @@ export default function GestionActores({ ambito, candidato }) {
                 {etiTipo(a.tipo)}{a.curado ? " ✓" : ""}
               </span>
             </div>
-            <div className="ga-tipos">
+            {puedeCurar() && <div className="ga-tipos">
               {TIPOS.filter((x) => x.v !== "sin_clasificar").map((x) => (
                 <button key={x.v}
                   className={"ga-tipo-b" + (a.tipo === x.v ? " on" : "")}
                   style={a.tipo === x.v ? { background: x.color, color: "#fff", borderColor: x.color } : {}}
                   onClick={() => curar(a.handle, x.v)}>{x.t}</button>
               ))}
-            </div>
+            </div>}
           </div>
         ))}
       </div>

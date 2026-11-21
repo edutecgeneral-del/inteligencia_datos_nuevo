@@ -3,8 +3,8 @@
 // Centro de mando operativo: calendario maestro, monitor de cumplimiento INE (72h),
 // y panel de alertas. Coordina equipos y blinda legalmente cada evento.
 //
-// Fase 5 · bloque 5e-1: captura completa desde la pantalla, con validación. Capturan el admin de
-// la campaña y los coordinadores (permiso 'editar'). Los tipos de evento y las áreas de equipo
+// Fase 5 · bloque 5e-1: captura completa desde la pantalla, con validación. Captura el admin de
+// la campaña (PERMISO_MODULOS; fase 5f: los coordinadores solo editan Territorio). Los tipos de evento y las áreas de equipo
 // salen de los catálogos de la campaña (routes/campana-catalogos.js); el acuse del INE y otros
 // documentos se suben como archivos privados (routes/archivos.js).
 //
@@ -20,7 +20,7 @@
 //   DELETE /api/agenda/evento/tarea/:id
 import { Router } from "express";
 import { SCHEMA } from "../db.js";
-import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+import { requiereAuth, requierePermiso, PERMISO_MODULOS } from "../middleware/auth.js";
 import { consultaCampana, enCampana } from "../lib/campana.js";
 import { opcionesDe } from "./campana-catalogos.js";
 import { quitarArchivosDe, borrarDelDisco } from "../lib/archivos.js";
@@ -30,7 +30,7 @@ const router = Router();
 // La campaña elegida llega en la cabecera 'x-campana-id'. requierePermiso valida el acceso y deja
 // req.contexto { campana_id, ambito_id, … }; el ámbito SIEMPRE sale de la campaña.
 const lectura   = [requiereAuth, requierePermiso("consultar")];
-const escritura = [requiereAuth, requierePermiso("editar")];
+const escritura = [requiereAuth, requierePermiso(PERMISO_MODULOS)];   // fase 5f: solo el admin
 export const ESTATUS_PREP = ["en_preparacion", "listo", "ejecutado"];
 
 class ErrorCaptura extends Error { constructor(m, s = 422) { super(m); this.status = s; } }
@@ -67,7 +67,7 @@ router.get("/agenda/monitor", ...lectura, async (req, res) => {
     const hasta = fechaHora(req.query.hasta, "La fecha final");
     if (desde && hasta && new Date(hasta) - new Date(desde) > 62 * 86400000) throw new ErrorCaptura("El rango puede ser de hasta 62 días");
     const r = await consultaCampana(req, `SELECT ${SCHEMA}.agenda_monitor($1,$2,$3) AS d`, [req.contexto.ambito_id, desde, hasta]);
-    res.json({ ...(r.rows[0].d || { estado: "sin_config" }), puede_editar: req.contexto.permisos?.editar === true });
+    res.json({ ...(r.rows[0].d || { estado: "sin_config" }), puede_editar: req.contexto.permisos?.[PERMISO_MODULOS] === true });
   } catch (e) { responder(res, e, "monitor"); }
 });
 

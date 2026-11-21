@@ -4,12 +4,12 @@
 //          cabecera x-nombre-archivo = nombre original (codificado con encodeURIComponent)
 //   GET    /api/archivos/:id      lo entrega (con sesión y acceso a la campaña del archivo)
 //   DELETE /api/archivos/:id
-// Suben y borran el admin de la campaña y los coordinadores (permiso 'editar'); ver pide 'consultar'.
+// Suben y borran el admin de la campaña (PERMISO_MODULOS); ver pide 'consultar'.
 // Se acepta PDF, PNG, JPG, WebP y XML (factura CFDI) de hasta 10 MB; el tipo se valida por contenido.
 import { Router, raw } from "express";
 import fs from "fs";
 import { pool, SCHEMA } from "../db.js";
-import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+import { requiereAuth, requierePermiso, PERMISO_MODULOS } from "../middleware/auth.js";
 import {
   ENTIDADES, MAX_BYTES, detectarTipo, limpiarNombre, guardarArchivo, rutaAbsoluta, borrarDelDisco,
 } from "../lib/archivos.js";
@@ -19,7 +19,7 @@ const MAX_POR_REGISTRO = 30;
 
 function error(res, status, msg) { return res.status(status).json({ ok: false, error: msg }); }
 
-router.post("/archivos", requiereAuth, requierePermiso("editar"),
+router.post("/archivos", requiereAuth, requierePermiso(PERMISO_MODULOS),
   raw({ type: "application/octet-stream", limit: MAX_BYTES }),
   async (req, res) => {
     const campana = req.contexto.campana_id;
@@ -82,7 +82,7 @@ router.get("/archivos/:id", requiereAuth, requierePermiso("consultar"), async (r
   }
 });
 
-router.delete("/archivos/:id", requiereAuth, requierePermiso("editar"), async (req, res) => {
+router.delete("/archivos/:id", requiereAuth, requierePermiso(PERMISO_MODULOS), async (req, res) => {
   try {
     const r = await pool.query(
       `DELETE FROM ${SCHEMA}.campana_archivo WHERE id = $1 AND campana_id = $2 RETURNING ruta`,

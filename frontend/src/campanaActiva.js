@@ -37,6 +37,15 @@ export function campanaActiva() {
   return actual;
 }
 
+/**
+ * Fase 5f: ¿el usuario administra la campaña elegida? (permiso 'configurar': admin de la
+ * campaña o superusuario). Los coordinadores solo editan Territorio; el resto de los
+ * módulos y la Configuración de campaña los edita el admin.
+ */
+export function esAdminCampana() {
+  return actual?.permisos?.configurar === true;
+}
+
 /** Opciones de fetch para rutas por campaña: sesión + cabecera x-campana-id. */
 export function opcionesCampana(extra = {}) {
   return {

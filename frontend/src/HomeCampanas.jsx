@@ -56,9 +56,14 @@ export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion,
     return () => { vivo = false; };
   }, []);
 
+  // Fase 5f: un módulo con permiso_campana (p. ej. Configuración de campaña → 'configurar')
+  // solo se lista si el usuario tiene ese permiso en la campaña elegida.
+  const visibles = useMemo(() => modulos.filter((m) => !m.permiso_campana || campana?.permisos?.[m.permiso_campana] === true),
+    [modulos, campana]);
+
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    return modulos.filter((m) => {
+    return visibles.filter((m) => {
       const coincideTexto = !q || m.nombre.toLowerCase().includes(q);
       const coincideFiltro =
         filtro === "todos" ||
@@ -66,9 +71,9 @@ export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion,
         (filtro === "construccion" && !m.navegable);
       return coincideTexto && coincideFiltro;
     });
-  }, [modulos, busqueda, filtro]);
+  }, [visibles, busqueda, filtro]);
 
-  const disponibles = modulos.filter((m) => m.navegable).length;
+  const disponibles = visibles.filter((m) => m.navegable).length;
   const nombreUsuario = usuario?.nombre || usuario?.usuario || "Usuario";
   function limpiarTodo() { setBusqueda(""); setFiltro("todos"); }
 
@@ -122,7 +127,7 @@ export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion,
             </button>
           ))}
           <div className="hc-contadores">
-            <span>{modulos.length} módulos</span>
+            <span>{visibles.length} módulos</span>
             <span>{disponibles} disponibles</span>
           </div>
         </div>

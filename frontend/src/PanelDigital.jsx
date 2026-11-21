@@ -3,7 +3,7 @@ import "./PanelDigital.css";
 import MonitorDigital from "./MonitorDigital";
 import { LineasMenciones, DonaPlataformas, colorPlataforma, BarrasUnicos, BarrasVocerias, etiquetaSubtipo, BarrasTemasCandidato, MatrizCalor, BarrasVisitasPerfil, DonaOrigenes, tipoCuenta, PastelSOV, BarraApiladaRetorno } from "./graficosDigital";
 import GestionTemas from "./GestionTemas";
-import ConfiguracionCampana from "./ConfiguracionCampana.jsx";
+import ConfiguracionCampana, { SECCIONES_DIGITAL } from "./ConfiguracionCampana.jsx";
 
 import { opcionesCampana, urlConCampana } from "./campanaActiva.js";
 /*
@@ -80,7 +80,7 @@ export default function PanelDigital({ municipioId = 1, ambitoId, usuario, campa
       ) : activo === "comparativo" ? (
         <ApartadoComparativo ambito={ambito} />
       ) : activo === "configuracion" ? (
-        <ConfiguracionCampana />
+        <ConfiguracionCampana secciones={SECCIONES_DIGITAL} />
       ) : (
         <EnConstruccion apartado={APARTADOS.find((a) => a.clave === activo)} />
       )}

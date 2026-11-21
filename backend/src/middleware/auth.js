@@ -51,6 +51,16 @@ export function requiereRol(...roles) {
 }
 
 /**
+ * Quién edita qué (fase 5f, decisión de José): los coordinadores editan solo el módulo
+ * de Territorio (planeación, metas, movilización y rutas); todo lo demás —Agenda,
+ * Control Legal, Encuestas, Focus groups, Digital, Estrategia y la configuración de la
+ * campaña— lo edita el admin de la campaña (permiso 'configurar') o el superusuario.
+ * Capturar en campo sigue con su propio permiso ('capturar').
+ */
+export const PERMISO_TERRITORIO = "editar";
+export const PERMISO_MODULOS = "configurar";
+
+/**
  * Autorización por CAMPAÑA para el panel de Campañas (modelo de roles nuevo).
  * Se usa después de requiereAuth:
  *   router.post("/ruta", requiereAuth, requierePermiso("editar"), handler)

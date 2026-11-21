@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import GestionActores from "./GestionActores";
 import "./GestionTemas.css";
 
-import { opcionesCampana } from "./campanaActiva.js";
+import { opcionesCampana, esAdminCampana as puedeCurar } from "./campanaActiva.js";  // fase 5f: cura solo el admin
 /*
  * GestionTemas — Fase B del topic modeling: curación de temas descubiertos.
  * El equipo revisa los temas que sugirió el modelo (BERTopic) y los:
@@ -102,7 +102,7 @@ function PanelTemas({ ambito }) {
             )}
 
             {/* acciones */}
-            {editando !== t.id && (
+            {puedeCurar() && editando !== t.id && (
               <div className="gt-acciones">
                 {fusionando && fusionando !== t.id ? (
                   <button className="gt-b-fusion-dest" onClick={() => { accion(fusionando, "fusionar", { destino: t.id }); setFusionando(null); }}>

@@ -2,8 +2,8 @@
 // MÓDULO 6 — CONTROL LEGAL, FISCALIZACIÓN Y DEFENSA (sexto eje del Tablero).
 // Centro de control del blindaje jurídico: calendario, denuncias, fiscalización, presupuesto.
 //
-// Fase 5 · bloque 5e-2: captura completa desde la pantalla, con validación. Capturan el admin de
-// la campaña y los coordinadores (permiso 'editar'). Los rubros salen de los catálogos de la campaña;
+// Fase 5 · bloque 5e-2: captura completa desde la pantalla, con validación. Captura el admin de
+// la campaña (PERMISO_MODULOS; fase 5f: los coordinadores solo editan Territorio). Los rubros salen de los catálogos de la campaña;
 // evidencias, expedientes, comprobantes y facturas XML se suben como archivos privados.
 //
 // Endpoints:
@@ -21,7 +21,7 @@
 //   POST   /api/legal/config               → { tope_gastos, umbral_amarillo, umbral_rojo, presupuesto_activo }
 import { Router } from "express";
 import { SCHEMA } from "../db.js";
-import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+import { requiereAuth, requierePermiso, PERMISO_MODULOS } from "../middleware/auth.js";
 import { consultaCampana, enCampana } from "../lib/campana.js";
 import { opcionesDe } from "./campana-catalogos.js";
 import { quitarArchivosDe, borrarDelDisco } from "../lib/archivos.js";
@@ -31,7 +31,7 @@ const router = Router();
 // La campaña elegida llega en la cabecera 'x-campana-id'. requierePermiso valida el acceso y deja
 // req.contexto { campana_id, ambito_id, … }; el ámbito SIEMPRE sale de la campaña.
 const lectura   = [requiereAuth, requierePermiso("consultar")];
-const escritura = [requiereAuth, requierePermiso("editar")];
+const escritura = [requiereAuth, requierePermiso(PERMISO_MODULOS)];   // fase 5f: solo el admin
 
 export const TIPOS_HITO = ["oficial", "fiscalizacion", "interno"];
 export const ESTATUS_HITO = ["pendiente", "en_proceso", "cumplido", "vencido"];
@@ -72,7 +72,7 @@ const id = (v) => { const n = Number.parseInt(v, 10); return Number.isInteger(n)
 router.get("/legal/monitor", ...lectura, async (req, res) => {
   try {
     const r = await consultaCampana(req, `SELECT ${SCHEMA}.legal_monitor($1) AS d`, [req.contexto.ambito_id]);
-    res.json({ ...(r.rows[0].d || { estado: "sin_config" }), puede_editar: req.contexto.permisos?.editar === true });
+    res.json({ ...(r.rows[0].d || { estado: "sin_config" }), puede_editar: req.contexto.permisos?.[PERMISO_MODULOS] === true });
   } catch (e) { responder(res, e, "monitor"); }
 });
 

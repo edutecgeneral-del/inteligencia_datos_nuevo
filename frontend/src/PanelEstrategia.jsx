@@ -38,9 +38,9 @@ export default function PanelEstrategia({ municipioId = 1, usuario, campana }) {
   // Fase 1: edita quien tenga permiso de configurar en la campaña elegida (admin de
   // cliente o admin global); el backend exige lo mismo (requierePermiso("configurar")).
   const puedeEditar = campana ? campana.permisos?.configurar === true : usuario?.rol === "admin";
-  // Fase 5c: el relato por sección lo redactan el admin de la campaña y los coordinadores
-  // (permiso 'editar'); el backend exige lo mismo.
-  const puedeRedactar = campana ? campana.permisos?.editar === true : usuario?.rol === "admin";
+  // Fase 5f: el relato por sección también lo redacta solo el admin de la campaña
+  // (los coordinadores solo editan Territorio); el backend exige lo mismo.
+  const puedeRedactar = puedeEditar;
 
   const cargar = useCallback(() => {
     let vivo = true;

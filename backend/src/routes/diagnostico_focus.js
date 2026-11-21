@@ -12,7 +12,7 @@
 //   DELETE /api/diagnostico/focus/grupo/:id         → eliminar grupo (y su contenido)
 import { Router } from "express";
 import { SCHEMA } from "../db.js";
-import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+import { requiereAuth, requierePermiso, PERMISO_MODULOS } from "../middleware/auth.js";
 import { consultaCampana } from "../lib/campana.js";
 
 const router = Router();
@@ -24,7 +24,7 @@ const router = Router();
 // ?municipio=), y las consultas corren con consultaCampana() para que las funciones SQL
 // que derivan la campaña del ámbito (territorio_campana_activa) usen la elegida.
 const lectura   = [requiereAuth, requierePermiso("consultar")];
-const escritura = [requiereAuth, requierePermiso("editar")];
+const escritura = [requiereAuth, requierePermiso(PERMISO_MODULOS)];   // fase 5f: solo el admin
 const pi = (x) => (Number.isInteger(parseInt(x, 10)) ? parseInt(x, 10) : null);
 
 // El grupo focal debe pertenecer a la campaña elegida: evita agregar contenido a grupos

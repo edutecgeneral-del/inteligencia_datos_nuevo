@@ -88,7 +88,8 @@ function Componente({ comp, ambitoId }) {
   if (comp.clave === "analisis_electoral" && comp.disponible) {
     return <div className="dg-comp dg-comp-electoral"><PanelAnalisisElectoral ambitoId={ambitoId} /></div>;
   }
-  if (comp.clave === "encuestas" && comp.disponible) {
+  // Fase 5f: Encuestas se muestra aunque la campaña aún no tenga encuestas, para poder capturarlas.
+  if (comp.clave === "encuestas") {
     return <div className="dg-comp dg-comp-encuestas"><PanelEncuestas ambitoId={ambitoId} /></div>;
   }
   if (comp.clave === "redes" && comp.disponible) {

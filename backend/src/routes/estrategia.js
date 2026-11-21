@@ -3,7 +3,7 @@
 // Capa 1: lectura del lienzo. Capa 2: guardar tarjeta + historial de versiones.
 import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
-import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+import { requiereAuth, requierePermiso, PERMISO_MODULOS } from "../middleware/auth.js";
 import { consultaCampana } from "../lib/campana.js";
 
 const router = Router();
@@ -15,7 +15,7 @@ const router = Router();
 // ?municipio=), y las consultas corren con consultaCampana() para que las funciones SQL
 // que derivan la campaña del ámbito (territorio_campana_activa) usen la elegida.
 const lectura   = [requiereAuth, requierePermiso("consultar")];
-const escritura = [requiereAuth, requierePermiso("editar")];
+const escritura = [requiereAuth, requierePermiso(PERMISO_MODULOS)];   // fase 5f: solo el admin
 const configuracion = [requiereAuth, requierePermiso("configurar")];   // antes: requiereRol("admin")
 
 // GET /api/estrategia?municipio=1  → lienzo completo (lectura, requiere sesión)
@@ -136,7 +136,7 @@ router.get("/estrategia/relato-mapa", ...lectura, async (req, res) => {
 });
 
 // ─────────────── relato por sección (fase 5 · bloque 5c) ───────────────
-// Lo redactan el admin de la campaña y los coordinadores (permiso 'editar').
+// Lo redacta el admin de la campaña (PERMISO_MODULOS, fase 5f).
 // Un relato vacío borra el de la sección. Al guardar deja de contar como ejemplo.
 const TIPOS_VOTANTE = ["duro", "blando", "oposicion"];
 const MAX_RELATO = 2000;

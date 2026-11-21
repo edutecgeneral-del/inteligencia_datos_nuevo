@@ -1,5 +1,8 @@
 // ConfiguracionCampana.jsx — Configuración de la campaña (fase 5 · bloque 5b).
-// Pestaña «Configuración» del módulo Digital. Cuatro secciones:
+// Fase 5f: lo que usan varios módulos (candidatos y temas) se muestra en el módulo propio
+// «Configuración de campaña» (PanelConfiguracion.jsx); la pestaña «Configuración» de Digital
+// se queda con lo que solo usa Digital (eventos y panel). Se elige con la prop `secciones`.
+// Las cuatro secciones:
 //   · Candidatos (propio, rivales y opciones solo de encuesta)
 //   · Temas de debate (nombre, color y términos)
 //   · Eventos (marcas de fechas clave en las gráficas)
@@ -26,12 +29,15 @@ async function pedir(ruta, metodo = "GET", cuerpo) {
 
 const TIPOS = [
   { v: "propio", et: "Candidato propio", ayuda: "El de esta campaña. Solo puede haber uno activo." },
-  { v: "rival", et: "Rival", ayuda: "Aparece en Digital, Mediático y Encuestas." },
+  { v: "rival", et: "Rival", ayuda: "Candidato de oposición: aparece en Digital, Mediático y Encuestas." },
   { v: "encuesta", et: "Solo encuesta", ayuda: "Opciones como «Ninguno / NS-NC»; no se monitorean." },
 ];
 const ET_TIPO = Object.fromEntries(TIPOS.map((t) => [t.v, t.et]));
 
-export default function ConfiguracionCampana() {
+export const SECCIONES_COMUNES = ["candidatos", "temas"];
+export const SECCIONES_DIGITAL = ["eventos", "panel"];
+
+export default function ConfiguracionCampana({ secciones = [...SECCIONES_COMUNES, ...SECCIONES_DIGITAL] }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   const [aviso, setAviso] = useState(null);
@@ -52,15 +58,16 @@ export default function ConfiguracionCampana() {
     <div className="cfc">
       {aviso && <div className="cfc-toast">{aviso}</div>}
       <p className="cfc-intro">
-        {editable
-          ? "Lo que se configura aquí lo usan Digital, Mediático y Encuestas de esta campaña."
-          : "Solo el admin de la campaña puede cambiar esta configuración."}
-        {" "}La conexión con la fuente de datos del monitoreo se configura aparte.
+        {secciones.includes("candidatos")
+          ? "Los candidatos y los temas que se configuran aquí los usan todos los módulos de esta campaña: Diagnóstico, Encuestas, Digital y Mediático."
+          : "Fechas clave y ajustes del panel de Digital. Los candidatos y los temas se configuran en el módulo Configuración de campaña."}
+        {!editable && " Solo el admin de la campaña puede cambiar esta configuración."}
+        {secciones.includes("panel") && " La conexión con la fuente de datos del monitoreo se configura aparte."}
       </p>
-      <Candidatos lista={d.candidatos} editable={editable} onCambio={hecho} />
-      <Temas lista={d.temas} editable={editable} onCambio={hecho} />
-      <Eventos lista={d.eventos} editable={editable} onCambio={hecho} />
-      <Panel panel={d.panel} porDefecto={d.panel_por_defecto} catalogos={d.catalogos} editable={editable} onCambio={hecho} />
+      {secciones.includes("candidatos") && <Candidatos lista={d.candidatos} editable={editable} onCambio={hecho} />}
+      {secciones.includes("temas") && <Temas lista={d.temas} editable={editable} onCambio={hecho} />}
+      {secciones.includes("eventos") && <Eventos lista={d.eventos} editable={editable} onCambio={hecho} />}
+      {secciones.includes("panel") && <Panel panel={d.panel} porDefecto={d.panel_por_defecto} catalogos={d.catalogos} editable={editable} onCambio={hecho} />}
     </div>
   );
 }

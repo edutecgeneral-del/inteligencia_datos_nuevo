@@ -41,6 +41,7 @@ import PanelCaptura from "./PanelCaptura.jsx";
 import AppCaptura from "./AppCaptura.jsx";
 import PanelAltas from "./PanelAltas.jsx";
 import PanelAdministracion from "./PanelAdministracion.jsx";
+import PanelConfiguracion from "./PanelConfiguracion.jsx";
 import { campanasDelTablero, campanaInicial, fijarCampana } from "./campanaActiva.js";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
@@ -58,7 +59,7 @@ const TABLEROS = {
 // que entra por código, sigue usando la membresía del capturista).
 const MODULOS_POR_CAMPANA = new Set([
   "diagnostico", "estrategia", "territorio", "digital", "mediatico",
-  "control_legal", "agenda", "altas", "captura",
+  "control_legal", "agenda", "altas", "captura", "configuracion",
 ]);
 
 // CAMPAÑAS: mapea la clave del módulo a su panel.
@@ -73,6 +74,7 @@ const PANELES_CAMPANAS = {
   territorio: PanelGeoportal,
   captura: PanelCaptura,
    altas: PanelAltas,
+  configuracion: PanelConfiguracion,     // fase 5f: solo se lista a quien administra la campaña
   administracion: PanelAdministracion,   // fase 5: solo superusuario (el módulo solo se lista para él)
 };
 
