@@ -24,6 +24,7 @@ export const GRUPOS = [
     // Subgrupos: la sección se muestra dividida en estos encabezados (el título del grupo
     // sólo da nombre a la pestaña). Cada capa se asigna con `subgrupo` en CAPAS.
     subgrupos: [
+      { id: 'promo_secciones', titulo: 'Avance por sección' },
       { id: 'promo_brigada', titulo: 'Actividades de brigada' },
       { id: 'promo_otras',   titulo: 'Otras actividades' },
     ] },
@@ -38,12 +39,22 @@ export const GRUPOS = [
 //   · campo   → lee un campo de las métricas del módulo.
 //   · suma    → suma esos campos sobre todas las filas del desglose por brigadista.
 //   · cuenta  → cuenta los registros de una capa de puntos cuyo `campo` valga `valor`.
+//   · raiz    → con `campo`, lo lee en la raíz de la respuesta (no dentro de `metricas`).
+//   · formato → 'pct' muestra el valor como porcentaje.
+// Brigada = grupo con líder de brigada que solo hace brigadeo; equipo = grupo con líder de
+// equipo que hace las demás actividades.
 export const KPIS_ENCABEZADO = [
+  { id: 'avance_general', etiqueta: 'Avance general', fecha: 'promocion',
+    fuente: 'promocion-metricas', campo: 'avance_general', raiz: true, formato: 'pct' },
+  { id: 'cobertura', etiqueta: 'Cobertura', fecha: 'promocion',
+    fuente: 'promocion-metricas', campo: 'cobertura', raiz: true, formato: 'pct' },
   { id: 'brigadas_activas', etiqueta: 'Brigadas activas', fecha: 'brigadeo',
     fuente: 'brigadeo-metricas', campo: 'brigadas_activas' },
+  { id: 'equipos_activos', etiqueta: 'Equipos activos', fecha: 'promocion',
+    fuente: 'promocion-metricas', campo: 'equipos_activos', raiz: true },
   { id: 'dialogos_totales', etiqueta: 'Diálogos totales', fecha: 'brigadeo',
     fuente: 'brigadeo-por-brigadista', suma: ['efectivos', 'rechazados', 'cancelados'] },
-  { id: 'visitas_candidato', etiqueta: 'Visitas del candidato', fecha: 'promocion',
+  { id: 'eventos_promocion', etiqueta: 'Eventos de promoción del voto', fecha: 'promocion',
     fuente: 'promocion-puntos', cuenta: { campo: 'actividad', valor: 'visita' } },
 ];
 
@@ -51,9 +62,9 @@ export const KPIS_ENCABEZADO = [
 export const ACTIVIDAD_PROMO = {
   perifoneo: { etiqueta: 'Perifoneo',            color: '#8a4fc4' },
   lona:      { etiqueta: 'Lona colocada',        color: '#e0952a' },
-  visita:    { etiqueta: 'Visita del candidato', color: '#9d1c2e' },
+  visita:    { etiqueta: 'Promoción del voto',   color: '#9d1c2e' },
   asamblea:  { etiqueta: 'Asamblea',             color: '#1baf7a' },
-  entrega:   { etiqueta: 'Entrega',              color: '#c46a1b' },
+  entrega:   { etiqueta: 'Entrega de apoyos',    color: '#c46a1b' },
   volanteo:  { etiqueta: 'Volanteo',             color: '#2E86C1' },
 };
 
@@ -61,6 +72,25 @@ export const ACTIVIDAD_PROMO = {
 const num = (v) => (v == null ? '—' : Number(v).toLocaleString('es-MX'));
 const pct = (v) => (v == null ? '—' : `${Number(v).toFixed(1)}%`);
 const signo = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)} pts`);
+
+// Tooltip de una sección de Promoción del voto: cobertura, avance y, por actividad, si ya se
+// realizó (✓) o no (✗) con lo realizado contra su meta y su unidad. Meta 0 = no aplica.
+// `act` viene de la capa: [{ k, nom, u, m, r, n }] (meta, realizado, registros).
+function tooltipSeccionPromo(p) {
+  const filas = [
+    ['Cobertura', p.cobertura != null ? `${pct(p.cobertura)} (${p.hechas} de ${p.con_meta} actividades)` : 'Sin metas'],
+    ['Avance de metas', p.avance != null ? pct(p.avance) : '—'],
+  ];
+  if (p.prioritaria) filas.push(['Prioritaria', 'Sí']);
+  (p.act || []).forEach((a) => {
+    let v;
+    if (a.m === 0) v = 'No aplica';
+    else if (a.n > 0) v = `✓ ${num(a.r)}${a.m ? ` / ${num(a.m)}` : ''} ${a.u}`;
+    else v = a.m ? `✗ 0 / ${num(a.m)} ${a.u}` : '✗ Sin registro';
+    filas.push([a.nom, v]);
+  });
+  return { titulo: `Sección ${p.seccion}`, filas };
+}
 
 // Etiqueta + color del tipo de votante. MISMA paleta que el mapa de diagnóstico
 // (variables --sem-alto/med/bajo de PanelAnalisisElectoral.css, tema día).
@@ -515,32 +545,51 @@ export const CAPAS = [
     }),
   },
 
-  // Cobertura por sección: coroplético continuo por nº de actividades (0 → rojo, más → verde).
+  // Indicadores por sección (fase 6b), acumulados a la fecha del calendario:
+  //   · cobertura = actividades ya realizadas / actividades con meta en la sección
+  //     (100% si ya se hicieron todas aunque no se cumpla la meta; 0% si ninguna).
+  //   · avance    = promedio del avance de cada actividad contra su meta (tope 100%).
+  // Las dos capas comparten el endpoint (una sola descarga) y el mismo tooltip, que dice
+  // qué actividades se realizaron en la sección. Sin meta = gris.
   {
     id: 'promocion_cobertura',
-    nombre: 'Otras actividades (sección)',
+    nombre: 'Cobertura por sección',
     grupo: 'promocion',
-    subgrupo: 'promo_otras',
+    subgrupo: 'promo_secciones',
     panelDetalle: 'promocion',
+    fechaPromocion: true,
     escala: 'seccion',
     geom: 'poligono',
     endpoint: '/api/geoportal/promocion-cobertura',
     activaPorDefecto: false,
     claveFiltro: (p) => String(p.seccion),
-    continua: { campo: 'total_act', metaMin: 'min_act', metaMax: 'max_act' },
+    continua: { campo: 'cobertura', metaMin: 'min_pct', metaMax: 'max_pct' },
     leyendaGradiente: {
       colores: ['#d14040', '#e0a52a', '#2e9e5b'],
-      etiquetaMin: 'Sin actividad', etiquetaMax: 'Más actividad',
-      metaMin: 'min_act', metaMax: 'max_act',
+      etiquetaMin: 'Ninguna actividad', etiquetaMax: 'Todas',
+      metaMin: 'min_pct', metaMax: 'max_pct', formato: (x) => ` (${Number(x)}%)`,
     },
-    tooltip: (p) => ({
-      titulo: `Sección ${p.seccion}`,
-      filas: [
-        ['Actividades', num(p.total_act)],
-        ['Meta sección', p.meta_act != null ? num(p.meta_act) : '—'],
-        ['Avance', p.cobertura_pct != null ? `${p.cobertura_pct}%` : '—'],
-      ],
-    }),
+    tooltip: (p) => tooltipSeccionPromo(p),
+  },
+  {
+    id: 'promocion_avance',
+    nombre: 'Avance de metas por sección',
+    grupo: 'promocion',
+    subgrupo: 'promo_secciones',
+    panelDetalle: 'promocion',
+    fechaPromocion: true,
+    escala: 'seccion',
+    geom: 'poligono',
+    endpoint: '/api/geoportal/promocion-cobertura',
+    activaPorDefecto: false,
+    claveFiltro: (p) => String(p.seccion),
+    continua: { campo: 'avance', metaMin: 'min_pct', metaMax: 'max_pct' },
+    leyendaGradiente: {
+      colores: ['#d14040', '#e0a52a', '#2e9e5b'],
+      etiquetaMin: 'Sin avance', etiquetaMax: 'Metas cumplidas',
+      metaMin: 'min_pct', metaMax: 'max_pct', formato: (x) => ` (${Number(x)}%)`,
+    },
+    tooltip: (p) => tooltipSeccionPromo(p),
   },
 
   // Puntos de actividad: círculo coloreado por tipo de actividad, con filtro por actividad.
@@ -554,6 +603,7 @@ export const CAPAS = [
     geom: 'punto',
     radio: 5,
     endpoint: '/api/geoportal/promocion-puntos',
+    fechaPromocion: true,
     activaPorDefecto: false,
     claveFiltro: (p) => String(p.seccion),
     categoria: {
@@ -566,8 +616,8 @@ export const CAPAS = [
     // El agente debe coincidir con la propiedad que expone la capa ('capturista').
     desglose: { agente: 'capturista', unidad: 'actividades' },
     tooltip: (p) => {
-      // Etiqueta de la cantidad según la actividad (sólo se muestra cuando aporta, > 1).
-      const UNIDAD_ACT = { volanteo: 'Volantes', brigadeo: 'Contactos', entrega: 'Entregas' };
+      // La cantidad sólo aplica a las actividades que la piden; se rotula con su unidad.
+      const unidad = p.unidad ? p.unidad.charAt(0).toUpperCase() + p.unidad.slice(1) : 'Cantidad';
       return {
       titulo: p.actividad_nombre || 'Actividad',
       filas: [
@@ -575,8 +625,10 @@ export const CAPAS = [
         ['Sección', p.seccion != null ? String(p.seccion) : '—'],
         ['Colonia', p.colonia || '—'],
         ['Fecha', p.fecha || '—'],
-        ['Brigada', p.lider_brigada || '—'],
-        ...(p.cantidad > 1 ? [[UNIDAD_ACT[p.actividad] || 'Cantidad', num(p.cantidad)]] : []),
+        ['Líder de equipo', p.lider_equipo || p.lider_brigada || '—'],
+        ...(p.pide_cantidad && p.cantidad != null ? [[unidad, num(p.cantidad)]] : []),
+        ...(p.duracion_min != null ? [['Duración', `${num(p.duracion_min)} min`]] : []),
+        ...(p.asistentes != null ? [['Asistentes', num(p.asistentes)]] : []),
         ...(p.n_fotos ? [['Fotos', String(p.n_fotos)]] : []),
       ],
       };

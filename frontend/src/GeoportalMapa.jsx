@@ -13,6 +13,16 @@ import { opcionesCampana } from './campanaActiva.js';
 const CENTRO_MX = [19.35, -99.14];
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/geoportal';
 
+// Clave de cache de los datos de una capa: incluye el día del calendario de su módulo.
+// La usan la carga y el pintado (deben coincidir).
+//   · brigadeo_puntos → día del calendario de brigadeo
+//   · capas con `fechaPromocion` → puntos del día / secciones acumuladas a ese día
+function claveDeCapa(c, fechaBrigadeo, fechaPromocion) {
+  if (c.id === 'brigadeo_puntos' && fechaBrigadeo) return `${c.endpoint}?fecha=${fechaBrigadeo}`;
+  if (c.fechaPromocion && fechaPromocion) return `${c.endpoint}?fecha=${fechaPromocion}`;
+  return c.endpoint;
+}
+
 export default function GeoportalMapa({
   ambito, estadoCapas, orden, filtros, onTooltip, onMeta, onConteos, onCruces, onResumen, onFilas,
   fechaBrigadeo, fechaPromocion, rangoFecha,
@@ -73,11 +83,7 @@ export default function GeoportalMapa({
     let vivo = true;
     // El brigadeo y actividades se filtran por fecha; su clave de cache incluye la fecha.
     const activos = CAPAS.filter((c) => (estadoCapas[c.id] || {}).activa);
-    const claveCon = (c) => {
-      if (c.id === 'brigadeo_puntos' && fechaBrigadeo) return `${c.endpoint}?fecha=${fechaBrigadeo}`;
-      if (c.id === 'promocion_puntos' && fechaPromocion) return `${c.endpoint}?fecha=${fechaPromocion}`;
-      return c.endpoint;
-    };
+    const claveCon = (c) => claveDeCapa(c, fechaBrigadeo, fechaPromocion);
     const endpointsActivos = [...new Set(activos.map(claveCon))];
     endpointsActivos.forEach(async (endpointClave) => {
       if (datos[endpointClave]) return;          // ya en cache
@@ -115,11 +121,7 @@ export default function GeoportalMapa({
     CAPAS.forEach((capa) => {
       const est = estadoCapas[capa.id] || {};
       const yaPintada = capasLeaflet.current[capa.id];
-      const claveCache = capa.id === 'brigadeo_puntos' && fechaBrigadeo
-        ? `${capa.endpoint}?fecha=${fechaBrigadeo}`
-        : capa.id === 'promocion_puntos' && fechaPromocion
-        ? `${capa.endpoint}?fecha=${fechaPromocion}`
-        : capa.endpoint;
+      const claveCache = claveDeCapa(capa, fechaBrigadeo, fechaPromocion);
       const geojson = datos[claveCache];
 
       // No activa (o sin datos aún): quitar del mapa si estaba y salir.

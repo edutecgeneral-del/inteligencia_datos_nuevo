@@ -571,3 +571,37 @@
 
 /* fase 5d: pestaña «Planeación» (metas y rutas), separada de las secciones del mapa */
 .gp-seccion-plan { margin-left: auto; }
+
+/* ── Fase 6b · Promoción del voto: avance general, cobertura y actividades por sección ── */
+.pm-indic { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+.pm-ind { background: #fff; border: 1px solid var(--gp-borde); border-radius: 8px; padding: 8px 10px; }
+.pm-ind-n { font-size: 22px; font-weight: 800; line-height: 1.1; }
+.pm-ind-l { font-size: 10.5px; color: var(--gp-tenue); margin: 2px 0 6px; line-height: 1.2; }
+.pm-ind-track { height: 6px; background: #e6e8ec; border-radius: 4px; overflow: hidden; }
+.pm-ind-track > div { height: 100%; border-radius: 4px; transition: width .25s ease; }
+.pm-kpis { flex-wrap: wrap; }
+.pm-kpi { min-width: 60px; }
+.pm-punto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.pm-barra-pie { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px;
+  color: var(--gp-tenue); margin-top: 3px; }
+.pm-cat + .pm-cat { margin-top: 8px; }
+.pm-prior { margin-left: 8px; font-size: 10px; font-weight: 700; color: #fff; background: var(--gp-guinda, #7a1f2b);
+  border-radius: 10px; padding: 2px 8px; vertical-align: 2px; }
+.pm-act { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px dashed var(--gp-borde); }
+.pm-act:last-child { border-bottom: none; }
+.pm-act-ico { width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center;
+  justify-content: center; font-size: 12px; font-weight: 800; color: #fff; }
+.pm-act-si .pm-act-ico { background: #2d7a3e; }
+.pm-act-no .pm-act-ico { background: #c8483d; }
+.pm-act-na .pm-act-ico { background: #b9b4ab; }
+.pm-act-na .pm-act-txt { color: var(--gp-tenue); }
+.pm-act-txt { flex: 1; min-width: 0; font-size: 11.5px; color: var(--gp-tinta); }
+.pm-act-top { display: flex; justify-content: space-between; gap: 8px; }
+.pm-act-pie { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; color: var(--gp-tenue); margin-top: 2px; }
+
+/* En el Panorama general: indicadores | KPIs | avance por actividad (por categoría) */
+.gp-pano .pm-bloque > .pm-indic { grid-column: 1; grid-row: 1; margin: 0; }
+.gp-pano .pm-bloque > .pm-kpis { display: grid; grid-template-columns: 1fr 1fr; }
+.gp-pano .pm-bloque > .pm-sub { display: block; }
+.gp-pano .pm-cat { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); column-gap: 18px; }
+.gp-pano .pm-cat + .pm-cat { margin-top: 6px; }

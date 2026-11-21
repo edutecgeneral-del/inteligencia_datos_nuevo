@@ -1,22 +1,69 @@
 // Panel derecho de PROMOCIÓN DEL VOTO. Con `embebido` devuelve sólo su contenido (sin el aside),
 // para vivir dentro del panel derecho unificado junto a la gráfica de categorías.
+//
+// Fase 6b: cada actividad se mide en su unidad (volantes, recorridos, diálogos efectivos…) contra
+// la meta de Planeación. Indicadores:
+//   · avance general = promedio del avance de cada actividad (máx. 100% por actividad)
+//   · cobertura      = por sección, actividades ya realizadas / actividades con meta; la del
+//                      ámbito es el promedio de las secciones
+// Con un día elegido en el calendario, avance y cobertura son lo ACUMULADO a ese día y se
+// agrega lo realizado ese día; brigadas y equipos son los activos ese día.
 import { useState, useEffect, useCallback } from 'react';
 import { opcionesCampana } from './campanaActiva.js';
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/geoportal';
 const nf = (v) => (v == null ? '—' : Number(v).toLocaleString('es-MX'));
+const pf = (v) => (v == null ? '—' : `${Number(v).toLocaleString('es-MX', { maximumFractionDigits: 1 })}%`);
+// Mismo semáforo que Planeación: completa · 50% o más · menos de 50% · sin meta.
+const colorPct = (v) => (v == null ? '#b9b4ab' : v >= 100 ? '#2d7a3e' : v >= 50 ? '#c17817' : '#c8483d');
+const fechaCorta = (f) => {
+  if (!f) return '';
+  const [a, m, d] = String(f).slice(0, 10).split('-');
+  return `${d}/${m}/${a}`;
+};
 
-function Barra({ label, realizado, meta, color }) {
-  const pct = meta > 0 ? Math.min(100, Math.round((100 * realizado) / meta)) : 0;
+// Agrupa las actividades por categoría (propaganda, territorial, apoyos), en el orden recibido.
+function porCategoria(lista) {
+  const grupos = [];
+  (lista || []).forEach((t) => {
+    const clave = t.categoria || 'otras';
+    let g = grupos.find((x) => x.clave === clave);
+    if (!g) { g = { clave, nombre: t.categoria_nombre || 'Otras', items: [] }; grupos.push(g); }
+    g.items.push(t);
+  });
+  return grupos;
+}
+
+// Avance de una actividad contra su meta, con su unidad. `conDia` agrega lo realizado el día elegido.
+function BarraMeta({ t, conDia }) {
+  const sinMeta = !(t.meta > 0);
+  const av = sinMeta ? null : Number(t.avance);
   return (
     <div className="pm-barra">
       <div className="pm-barra-top">
-        <span>{label}</span>
-        <b>{nf(realizado)}<span className="pm-barra-meta"> / {nf(meta)}</span></b>
+        <span><i className="pm-punto" style={{ background: t.color }} />{t.nombre}</span>
+        <b>{nf(t.realizado)}<span className="pm-barra-meta"> / {sinMeta ? 'sin meta' : nf(t.meta)}</span></b>
       </div>
       <div className="pm-barra-track">
-        <div className="pm-barra-fill" style={{ width: `${pct}%`, background: color || '#1F5D8A' }} />
+        <div className="pm-barra-fill" style={{ width: `${sinMeta ? 0 : Math.min(100, av)}%`, background: colorPct(av) }} />
       </div>
+      <div className="pm-barra-pie">
+        <span>{t.unidad}{t.modo === 'total' ? ' · meta de campaña' : ''}</span>
+        <span>
+          {!sinMeta && <b style={{ color: colorPct(av) }}>{pf(av)}</b>}
+          {conDia && <> · {nf(t.realizado_dia)} ese día</>}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Indicador({ valor, etiqueta, ayuda }) {
+  return (
+    <div className="pm-ind" title={ayuda}>
+      <div className="pm-ind-n" style={{ color: colorPct(valor) }}>{valor == null ? '—' : pf(valor)}</div>
+      <div className="pm-ind-l">{etiqueta}</div>
+      <div className="pm-ind-track"><div style={{ width: `${Math.min(100, valor || 0)}%`, background: colorPct(valor) }} /></div>
     </div>
   );
 }
@@ -27,7 +74,35 @@ function Kpi({ valor, etiqueta }) {
   );
 }
 
-// modo 'general' → métricas generales (cobertura, KPIs, avance por actividad): panel "Panorama general".
+// Estado de una actividad dentro de una sección: ✓ realizada / ✗ pendiente / no aplica / sin meta.
+function FilaActividadSeccion({ a }) {
+  const noAplica = a.meta === 0;
+  const sinMeta = a.meta == null;
+  const estado = noAplica ? 'na' : a.hecha ? 'si' : 'no';
+  return (
+    <div className={`pm-act pm-act-${estado}`}>
+      <span className="pm-act-ico" aria-hidden="true">{noAplica ? '–' : a.hecha ? '✓' : '✗'}</span>
+      <div className="pm-act-txt">
+        <div className="pm-act-top">
+          <span>{a.nombre}</span>
+          <b>{noAplica ? 'No aplica' : sinMeta ? `${nf(a.realizado)} ${a.unidad}`
+            : `${nf(a.realizado)} / ${nf(a.meta)}`}</b>
+        </div>
+        {!noAplica && (
+          <div className="pm-act-pie">
+            <span>{sinMeta ? 'sin meta' : a.unidad}{a.meta_propia ? ' · meta propia' : ''}</span>
+            <span>
+              {a.ultima_fecha ? `último: ${fechaCorta(a.ultima_fecha)}` : 'sin registros'}
+              {!sinMeta && <> · <b style={{ color: colorPct(a.avance) }}>{pf(a.avance)}</b></>}
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// modo 'general' → métricas generales (avance, cobertura, KPIs, avance por actividad): panel "Panorama general".
 // modo 'detalle' → calendario + detalle de lo seleccionado en el mapa (panel derecho).
 export default function PanelPromocion({ ambito, seleccion, abierto, embebido, fecha, onFecha, modo = 'general' }) {
   const [colapsado, setColapsado] = useState(false);
@@ -38,7 +113,7 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
 
   // Fechas disponibles de actividades (una vez).
   useEffect(() => {
-    fetch(`${API}/geoportal/promocion-fechas?ambito=${ambito}`, opcionesCampana())
+    fetch(`${API}/promocion-fechas?ambito=${ambito}`, opcionesCampana())
       .then((r) => r.json()).then((d) => d.ok && setFechas(d.fechas || [])).catch(() => {});
   }, [ambito]);
 
@@ -53,7 +128,7 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
   }, [ambito, fecha, modo]);
 
   useEffect(() => {
-    if (!seleccion) { setDetalle(null); return; }
+    if (!seleccion) { setDetalle(null); return undefined; }
     const { capaId, props } = seleccion;
     let vivo = true;
     if (capaId === 'promocion_puntos' && props.id != null) {
@@ -61,12 +136,13 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
         .then((r) => r.json()).then((d) => { if (vivo) setDetalle({ tipo: 'actividad', data: d }); })
         .catch(() => {});
     } else if (props.seccion_id != null) {
-      fetch(`${API}/promocion-seccion/${props.seccion_id}?ambito=${ambito}`, opcionesCampana())
+      const qf = fecha ? `&fecha=${fecha}` : '';
+      fetch(`${API}/promocion-seccion/${props.seccion_id}?ambito=${ambito}${qf}`, opcionesCampana())
         .then((r) => r.json()).then((d) => { if (vivo) setDetalle({ tipo: 'seccion', data: d }); })
         .catch(() => {});
     }
     return () => { vivo = false; };
-  }, [seleccion, ambito]);
+  }, [seleccion, ambito, fecha]);
 
   const abrirCarrusel = useCallback((fotos, idx) => setCarrusel({ fotos, idx: idx || 0 }), []);
   const cerrarCarrusel = useCallback(() => setCarrusel(null), []);
@@ -74,7 +150,7 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
     c ? { ...c, idx: (c.idx + d + c.fotos.length) % c.fotos.length } : c), []);
 
   useEffect(() => {
-    if (!carrusel) return;
+    if (!carrusel) return undefined;
     const h = (e) => { if (e.key === 'Escape') cerrarCarrusel(); if (e.key === 'ArrowRight') mover(1); if (e.key === 'ArrowLeft') mover(-1); };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
@@ -82,10 +158,14 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
 
   if (!abierto) return null;
 
+  const g = gen?.general || {};
+  const sec = detalle?.tipo === 'seccion' ? detalle.data : null;
+  const act = detalle?.tipo === 'actividad' ? detalle.data : null;
+
   const cuerpo = (
     <>
       {modo === 'general' && <h3 className="pm-titulo">Promoción del voto</h3>}
-      {/* Calendario: afecta capa de actividades y métricas (como en brigadas) */}
+      {/* Calendario: afecta capas de actividades y secciones, y las métricas (como en brigadas) */}
       {onFecha && (
         <>
           <div className="bd-cal">
@@ -95,75 +175,97 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
               onChange={(e) => onFecha(e.target.value || null)} />
             {fecha && <button className="bd-cal-x" onClick={() => onFecha(null)} title="Ver histórico">✕</button>}
           </div>
-          {!fecha && <div className="bd-cal-nota">Mostrando histórico (toda la campaña)</div>}
+          <div className="bd-cal-nota">
+            {fecha ? `Avance y cobertura acumulados al ${fechaCorta(fecha)}` : 'Mostrando histórico (toda la campaña)'}
+          </div>
         </>
       )}
-      {modo === 'general' && gen && (
+      {modo === 'general' && gen && !gen.error && (
         <div className="pm-bloque">
-          <Barra label="Cobertura acumulada" realizado={gen.secciones_cubiertas}
-            meta={gen.secciones_total} color="#2e9e5b" />
-          <div className="pm-cob-pct">{gen.cobertura_pct}% de las secciones con actividad</div>
+          <div className="pm-indic">
+            <Indicador valor={gen.avance_general} etiqueta="Avance general"
+              ayuda="Promedio del avance de cada actividad contra su meta (máximo 100% por actividad)" />
+            <Indicador valor={gen.cobertura} etiqueta="Cobertura"
+              ayuda="Por sección: actividades ya realizadas entre las que tienen meta, aunque no se haya cumplido la meta. Es el promedio de las secciones." />
+          </div>
+          <div className="pm-cob-pct">
+            {g.secciones_con_meta
+              ? <>{nf(g.secciones_completas)} de {nf(g.secciones_con_meta)} secciones con todas sus actividades · {nf(g.secciones_sin_actividad)} sin ninguna</>
+              : 'Aún no hay metas por sección: se definen en Planeación.'}
+          </div>
           <div className="pm-kpis">
             <Kpi valor={nf(gen.brigadas_activas)} etiqueta="Brigadas activas" />
+            <Kpi valor={nf(gen.equipos_activos)} etiqueta="Equipos activos" />
             <Kpi valor={nf(gen.total_fotos)} etiqueta="Fotos subidas" />
             <Kpi valor={nf(gen.promedio_diario_equipo)} etiqueta="Acciones/día por equipo" />
           </div>
-          {gen.avance_tipo && (
-            <div className="pm-sub">
-              <div className="pm-sub-h">Avance por actividad (campaña)</div>
-              {gen.avance_tipo.map((t) => (
-                <Barra key={t.clave} label={t.nombre} realizado={t.realizado} meta={t.meta} color={t.color} />
-              ))}
-            </div>
-          )}
+          <div className="pm-sub">
+            {porCategoria(gen.avance_tipo).map((grupo) => (
+              <div className="pm-cat" key={grupo.clave}>
+                <div className="pm-sub-h">{grupo.nombre}</div>
+                {grupo.items.map((t) => <BarraMeta key={t.id} t={t} conDia={!!fecha} />)}
+              </div>
+            ))}
+          </div>
         </div>
       )}
       {modo === 'general' && !gen && <div className="pm-vacio">Cargando métricas…</div>}
+      {modo === 'general' && gen?.error && <div className="pm-vacio">{gen.error}</div>}
 
-      {modo === 'detalle' && detalle?.tipo === 'seccion' && (
+      {modo === 'detalle' && sec && (
         <div className="pm-bloque pm-detalle">
-          <div className="pm-detalle-h">Sección {detalle.data.seccion}</div>
-          <Barra label="Cobertura de la sección" realizado={detalle.data.total_actividades}
-            meta={detalle.data.meta_seccion} color="#2e9e5b" />
-          <div className="pm-kpis">
-            <Kpi valor={nf(detalle.data.brigadas_activas)} etiqueta="Brigadas" />
-            <Kpi valor={nf(detalle.data.total_fotos)} etiqueta="Fotos" />
-            <Kpi valor={nf(detalle.data.promedio_diario_equipo)} etiqueta="Acciones/día" />
+          <div className="pm-detalle-h">
+            Sección {sec.seccion}
+            {sec.prioritaria && <span className="pm-prior">Prioritaria</span>}
           </div>
-          {detalle.data.lideres?.length > 0 && (
-            <div className="pm-lideres">Líder(es): {detalle.data.lideres.join(', ')}</div>
-          )}
-          {detalle.data.avance_tipo && (
-            <div className="pm-sub">
-              <div className="pm-sub-h">Avance por actividad</div>
-              {detalle.data.avance_tipo.map((t) => (
-                <Barra key={t.clave} label={t.nombre} realizado={t.realizado} meta={t.meta} color={t.color} />
-              ))}
+          <div className="pm-indic">
+            <Indicador valor={sec.cobertura} etiqueta={`Cobertura · ${nf(sec.hechas)} de ${nf(sec.con_meta)} actividades`}
+              ayuda="Actividades ya realizadas en la sección entre las que tienen meta" />
+            <Indicador valor={sec.avance} etiqueta="Avance de metas"
+              ayuda="Promedio del avance de cada actividad de la sección (máximo 100% por actividad)" />
+          </div>
+          {porCategoria(sec.actividades).map((grupo) => (
+            <div className="pm-sub" key={grupo.clave}>
+              <div className="pm-sub-h">{grupo.nombre}</div>
+              {grupo.items.map((a) => <FilaActividadSeccion key={a.id} a={a} />)}
             </div>
+          ))}
+          <div className="pm-kpis">
+            <Kpi valor={nf(sec.brigadas?.length)} etiqueta="Brigadas" />
+            <Kpi valor={nf(sec.equipos?.length)} etiqueta="Equipos" />
+            <Kpi valor={nf(sec.total_fotos)} etiqueta="Fotos" />
+          </div>
+          {sec.equipos?.length > 0 && (
+            <div className="pm-lideres">Líder(es) de equipo: {sec.equipos.join(', ')}</div>
+          )}
+          {sec.brigadas?.length > 0 && (
+            <div className="pm-lideres">Brigada(s): {sec.brigadas.join(', ')}</div>
           )}
         </div>
       )}
 
-      {modo === 'detalle' && detalle?.tipo === 'actividad' && (
+      {modo === 'detalle' && act && (
         <div className="pm-bloque pm-detalle">
-          <div className="pm-detalle-h" style={{ color: detalle.data.color }}>{detalle.data.actividad}</div>
+          <div className="pm-detalle-h" style={{ color: act.color }}>{act.actividad}</div>
           <dl className="pm-dl">
-            <dt>Tipo</dt><dd>{detalle.data.tipo || '—'}</dd>
-            <dt>Sección</dt><dd>{detalle.data.seccion ?? '—'}</dd>
-            <dt>Colonia</dt><dd>{detalle.data.colonia || '—'}</dd>
-            <dt>Fecha</dt><dd>{detalle.data.fecha || '—'} {detalle.data.hora || ''}</dd>
-            <dt>Brigada</dt><dd>{detalle.data.lider_brigada || '—'}</dd>
-            {detalle.data.responsable && (<><dt>Responsable</dt><dd>{detalle.data.responsable}</dd></>)}
-            {detalle.data.cantidad > 1 && (<><dt>Cantidad</dt><dd>{nf(detalle.data.cantidad)}</dd></>)}
-            {detalle.data.notas && (<><dt>Notas</dt><dd>{detalle.data.notas}</dd></>)}
+            <dt>Tipo</dt><dd>{act.tipo || '—'}</dd>
+            <dt>Sección</dt><dd>{act.seccion ?? '—'}</dd>
+            <dt>Colonia</dt><dd>{act.colonia || '—'}</dd>
+            <dt>Fecha</dt><dd>{act.fecha ? fechaCorta(act.fecha) : '—'} {act.hora ? String(act.hora).slice(0, 5) : ''}</dd>
+            <dt>Líder de equipo</dt><dd>{act.lider_equipo || act.lider_brigada || '—'}</dd>
+            {act.responsable && (<><dt>Responsable</dt><dd>{act.responsable}</dd></>)}
+            {act.pide_cantidad && act.cantidad != null && (<><dt>Cantidad</dt><dd>{nf(act.cantidad)} {act.unidad}</dd></>)}
+            {act.duracion_min != null && (<><dt>Duración</dt><dd>{nf(act.duracion_min)} min</dd></>)}
+            {act.dato_extra === 'asistentes' && (<><dt>Asistentes</dt><dd>{act.asistentes != null ? nf(act.asistentes) : 'No registrado'}</dd></>)}
+            {act.notas && (<><dt>Notas</dt><dd>{act.notas}</dd></>)}
           </dl>
-          {detalle.data.fotos?.length > 0 && (
+          {act.fotos?.length > 0 && (
             <div className="pm-foto-wrap">
-              <img className="pm-foto" src={detalle.data.fotos[0]} alt="Actividad"
-                onClick={() => abrirCarrusel(detalle.data.fotos, 0)} />
-              {detalle.data.fotos.length > 1 && (
-                <div className="pm-foto-n" onClick={() => abrirCarrusel(detalle.data.fotos, 0)}>
-                  +{detalle.data.fotos.length - 1} fotos
+              <img className="pm-foto" src={act.fotos[0]} alt="Actividad"
+                onClick={() => abrirCarrusel(act.fotos, 0)} />
+              {act.fotos.length > 1 && (
+                <div className="pm-foto-n" onClick={() => abrirCarrusel(act.fotos, 0)}>
+                  +{act.fotos.length - 1} fotos
                 </div>
               )}
             </div>

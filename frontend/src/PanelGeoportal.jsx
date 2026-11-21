@@ -281,7 +281,10 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
 
   const alSeleccionar = useCallback((capaId, props) => setSeleccion({ capaId, props }), []);
   const recibirMeta = useCallback((endpoint, meta) => {
-    setMetas((prev) => (prev[endpoint] ? prev : { ...prev, [endpoint]: meta }));
+    // Las capas con calendario llegan como «endpoint?fecha=…»: el meta también se guarda bajo
+    // el endpoint base, que es con el que la leyenda lo busca.
+    const base = endpoint.split('?')[0];
+    setMetas((prev) => (prev[endpoint] ? prev : { ...prev, [endpoint]: meta, [base]: meta }));
   }, []);
 
   return (
@@ -382,7 +385,7 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
                 <div className="gp-pano-tabs" role="tablist">
                   <button role="tab" aria-selected={vistaPanorama === 'actividades'}
                     className={'gp-pano-tab' + (vistaPanorama === 'actividades' ? ' on' : '')}
-                    onClick={() => setVistaPanorama('actividades')}>Otras actividades</button>
+                    onClick={() => setVistaPanorama('actividades')}>Avance y cobertura</button>
                   <button role="tab" aria-selected={vistaPanorama === 'brigadas'}
                     className={'gp-pano-tab' + (vistaPanorama === 'brigadas' ? ' on' : '')}
                     onClick={() => setVistaPanorama('brigadas')}>Brigadas</button>
@@ -516,7 +519,9 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
                               real mínimo→máximo (precalculado en el meta). */}
                           {activa && c.leyendaGradiente && (() => {
                             const meta = metas[c.endpoint];
-                            const fmt = (x) => (x == null ? '' : ` (${x > 0 ? '+' : ''}${Number(x).toFixed(1)} pts)`);
+                            const fmt = (x) => (x == null ? ''
+                              : c.leyendaGradiente.formato ? c.leyendaGradiente.formato(x)
+                              : ` (${x > 0 ? '+' : ''}${Number(x).toFixed(1)} pts)`);
                             const mn = meta?.[c.leyendaGradiente.metaMin];
                             const mx = meta?.[c.leyendaGradiente.metaMax];
                             const tieneRango = mn != null && mx != null && Number(mx) > Number(mn);

@@ -80,8 +80,19 @@ router.get("/geoportal/filtro-opciones", ...acceso, async (req, res) => {
 // ───────── PROMOCIÓN DEL VOTO ─────────
 // En vivo (no snapshot): el snapshot es por ámbito y no distingue campañas.
 
-router.get("/geoportal/promocion-cobertura", ...acceso, (req, res) =>
-  servirCapa(req, res, "promocion-cobertura", "geoportal_promocion_cobertura_build"));
+// Capa de secciones (fase 6b): cobertura, avance y actividades realizadas por sección,
+// acumuladas a la fecha del calendario (?fecha=, o a hoy).
+router.get("/geoportal/promocion-cobertura", ...acceso, async (req, res) => {
+  try {
+    const r = await consultaCampana(req,
+      `SELECT ${SCHEMA}.geoportal_promocion_secciones_build($1, $2) AS gj`,
+      [req.contexto.ambito_id, fechaParam(req.query)]);
+    res.json(r.rows[0].gj);
+  } catch (e) {
+    console.error("geoportal/promocion-cobertura", e.message);
+    res.status(500).json({ error: "No se pudo cargar la capa promocion-cobertura." });
+  }
+});
 
 router.get("/geoportal/promocion-puntos", ...acceso, async (req, res) => {
   try {
@@ -109,11 +120,12 @@ router.get("/geoportal/promocion-fechas", ...acceso, async (req, res) => {
   }
 });
 
-// Métricas del panel derecho (con ?fecha opcional). Estas funciones ya reciben campaña.
+// Indicadores generales (fase 6b): avance general, cobertura, avance por actividad con su
+// unidad, brigadas y equipos activos. Con ?fecha: acumulado a ese día + lo hecho ese día.
 router.get("/geoportal/promocion-metricas", ...acceso, async (req, res) => {
   try {
     const r = await pool.query(
-      `SELECT ${SCHEMA}.territorio_promocion_metricas($1, $2) AS m`,
+      `SELECT ${SCHEMA}.promocion_indicadores($1, $2) AS m`,
       [req.contexto.campana_id, fechaParam(req.query)]);
     res.json(r.rows[0].m);
   } catch (e) {
@@ -122,13 +134,15 @@ router.get("/geoportal/promocion-metricas", ...acceso, async (req, res) => {
   }
 });
 
-// Métricas de una sección (al seleccionarla).
+// Detalle de una sección al seleccionarla (fase 6b): cobertura, avance, qué actividades
+// se hicieron, equipos y brigadas; acumulado a la fecha del calendario.
 router.get("/geoportal/promocion-seccion/:seccionId", ...acceso, async (req, res) => {
   const seccionId = parseInt(req.params.seccionId, 10);
+  if (!Number.isInteger(seccionId)) return res.status(400).json({ error: "Sección inválida." });
   try {
     const r = await pool.query(
-      `SELECT ${SCHEMA}.territorio_promocion_seccion($1, $2) AS s`,
-      [req.contexto.campana_id, seccionId]);
+      `SELECT ${SCHEMA}.promocion_seccion_detalle($1, $2, $3) AS s`,
+      [req.contexto.campana_id, seccionId, fechaParam(req.query)]);
     res.json(r.rows[0].s);
   } catch (e) {
     console.error("geoportal/promocion-seccion", e.message);

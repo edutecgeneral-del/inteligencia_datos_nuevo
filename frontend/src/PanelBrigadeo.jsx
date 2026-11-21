@@ -268,7 +268,13 @@ export default function PanelBrigadeo({ ambito, fecha, onFecha, filtros, selecci
               <div className="bd-cifras">
                 {/* Fila 1: efectividad del diálogo + avance de meta (% con semáforo) */}
                 <Cifra valor={pf(m.efectividad)} etiqueta="Efectividad del diálogo" tono={semaforo(m.efectividad)} />
-                <Cifra valor={m.avance_meta != null ? pf(m.avance_meta) : "Sin meta"} etiqueta="Avance de la meta" tono={semaforo(m.avance_meta)} />
+                {/* Meta de diálogos efectivos: sale de Planeación (Promoción del voto → Brigadeo).
+                    El avance es lo acumulado hasta el día elegido (o a hoy). */}
+                <Cifra valor={m.avance_meta != null ? pf(m.avance_meta) : "Sin meta"}
+                  etiqueta={m.meta > 0
+                    ? `Avance de la meta (${nf(m.efectivos_acumulados ?? m.efectivos)} de ${nf(m.meta)} diálogos efectivos)`
+                    : "Avance de la meta · se define en Planeación"}
+                  tono={semaforo(m.avance_meta)} />
                 {/* Fila 2: diálogos efectivos + viviendas visitadas (sin semáforo) */}
                 <Cifra valor={nf(m.efectivos)} etiqueta="Diálogos efectivos" />
                 <Cifra valor={nf(m.visitas)} etiqueta="Viviendas visitadas" />

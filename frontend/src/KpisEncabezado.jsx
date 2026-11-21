@@ -7,15 +7,19 @@ import { opcionesCampana } from './campanaActiva.js';
 
 const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/geoportal';
 const nf = (v) => (v == null ? '—' : Number(v).toLocaleString('es-MX'));
+const formatear = (k, v) => (v == null ? '—'
+  : k.formato === 'pct' ? `${Number(v).toLocaleString('es-MX', { maximumFractionDigits: 1 })}%`
+  : nf(v));
 
-async function leerKpi(k, ambito, fecha) {
+// Varios KPIs leen la misma fuente: una sola petición por URL en cada recarga.
+async function leerKpi(k, ambito, fecha, cache) {
   const qf = fecha ? `&fecha=${fecha}` : '';
   let url = `${BASE}/${k.fuente}?ambito=${ambito}${qf}`;
   if (k.fuente === 'brigadeo-por-brigadista') url += '&agrupar=brigadista';
-  const r = await fetch(url, opcionesCampana());  // sesión + campaña elegida
-  const d = await r.json();
+  if (!cache.has(url)) cache.set(url, fetch(url, opcionesCampana()).then((r) => r.json())); // sesión + campaña elegida
+  const d = await cache.get(url);
 
-  if (k.campo) return d?.metricas?.[k.campo] ?? null;
+  if (k.campo) return (k.raiz ? d?.[k.campo] : d?.metricas?.[k.campo]) ?? null;
   if (k.suma) {
     const filas = d?.data?.brigadistas;
     if (!Array.isArray(filas)) return null;
@@ -36,10 +40,11 @@ export default function KpisEncabezado({ ambito, fechaBrigadeo, fechaPromocion }
     if (ambito == null) { setValores({}); return undefined; }
     let vivo = true;
     setValores({});
+    const cache = new Map();
     KPIS_ENCABEZADO.forEach(async (k) => {
       const fecha = k.fecha === 'promocion' ? fechaPromocion : fechaBrigadeo;
       let v = null;
-      try { v = await leerKpi(k, ambito, fecha); } catch { v = null; }
+      try { v = await leerKpi(k, ambito, fecha, cache); } catch { v = null; }
       if (vivo) setValores((p) => ({ ...p, [k.id]: v }));
     });
     return () => { vivo = false; };
@@ -49,7 +54,7 @@ export default function KpisEncabezado({ ambito, fechaBrigadeo, fechaPromocion }
     <div className="gp-kpis" role="group" aria-label="Indicadores generales">
       {KPIS_ENCABEZADO.map((k) => (
         <div className="gp-kpi" key={k.id}>
-          <div className="gp-kpi-n">{k.id in valores ? nf(valores[k.id]) : '…'}</div>
+          <div className="gp-kpi-n">{k.id in valores ? formatear(k, valores[k.id]) : '…'}</div>
           <div className="gp-kpi-l">{k.etiqueta}</div>
         </div>
       ))}
