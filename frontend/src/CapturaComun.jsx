@@ -169,9 +169,18 @@ const hoyLocal = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-/** Alta de un movimiento de Fiscalización. inicial: { tipo, rubro, concepto, monto, fecha_mov, evento_id } */
-export function FormMovimiento({ inicial = {}, rubrosGasto = [], rubrosIngreso = [], onGuardado, onCerrar, titulo = "Registrar movimiento" }) {
-  const [f, setF] = useState({ tipo: "gasto", rubro: "", concepto: "", monto: "", fecha_mov: hoyLocal(), comprobado: false, reportado_sif: false, ...inicial });
+/**
+ * Alta o edición de un movimiento de Fiscalización.
+ * inicial: { id?, tipo, rubro, concepto, monto, fecha_mov, comprobado, reportado_sif, evento_id?, archivos? }
+ * Al editar (con id) también se suben y quitan sus comprobantes; onArchivos recarga después de cada cambio.
+ */
+export function FormMovimiento({ inicial = {}, rubrosGasto = [], rubrosIngreso = [], onGuardado, onCerrar, onArchivos,
+                                 titulo = "Registrar movimiento", puedeEditar = true }) {
+  const [f, setF] = useState(() => {
+    const { archivos: _a, evento: _e, ...resto } = inicial;
+    return { tipo: "gasto", rubro: "", concepto: "", monto: "", fecha_mov: hoyLocal(), comprobado: false, reportado_sif: false,
+             ...resto, rubro: resto.rubro || "", concepto: resto.concepto || "", fecha_mov: String(resto.fecha_mov || hoyLocal()).slice(0, 10) };
+  });
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const rubros = (f.tipo === "gasto" ? rubrosGasto : rubrosIngreso).filter((r) => r.activo || r.clave === f.rubro);
@@ -180,14 +189,16 @@ export function FormMovimiento({ inicial = {}, rubrosGasto = [], rubrosIngreso =
     e.preventDefault();
     setGuardando(true); setError(null);
     try {
-      await pedirApi("/legal/movimiento", "POST", { ...f, monto: Number(f.monto), rubro: f.rubro || null });
+      const { id, tipo, rubro, concepto, monto, fecha_mov, comprobado, reportado_sif, evento_id } = f;
+      await pedirApi("/legal/movimiento", "POST", { id, tipo, rubro: rubro || null, concepto, monto: Number(monto), fecha_mov,
+                                                    comprobado, reportado_sif, ...(id ? {} : { evento_id }) });
       await onGuardado();
     } catch (err) { setError(err.message); } finally { setGuardando(false); }
   }
   return (
     <Modal titulo={titulo} onCerrar={onCerrar}>
       <form className="cc-form" onSubmit={guardar}>
-        {!inicial.evento_id && (
+        {!inicial.evento_id && !inicial.evento && (
           <div className="cc-fila">
             {["gasto", "ingreso"].map((t) => (
               <label key={t} className="cc-check"><input type="radio" checked={f.tipo === t} onChange={() => setF({ ...f, tipo: t, rubro: "" })} /> {t === "gasto" ? "Gasto" : "Ingreso"}</label>
@@ -209,7 +220,15 @@ export function FormMovimiento({ inicial = {}, rubrosGasto = [], rubrosIngreso =
           <label className="cc-check"><input type="checkbox" checked={f.comprobado} onChange={set("comprobado")} /> Comprobado</label>
           <label className="cc-check"><input type="checkbox" checked={f.reportado_sif} onChange={set("reportado_sif")} /> Reportado al SIF</label>
         </div>
-        {inicial.evento_id && <p className="cc-ayuda">Queda ligado al evento; los comprobantes se suben desde Control Legal.</p>}
+        {inicial.evento_id && !inicial.id && <p className="cc-ayuda">Queda ligado al evento; los comprobantes se suben desde Control Legal.</p>}
+        {inicial.evento && <p className="cc-ayuda">Viene de la Agenda: {inicial.evento.titulo}</p>}
+        {inicial.id && (
+          <div className="cc-campo"><span>Comprobantes</span>
+            <ArchivosRegistro entidad="legal_movimiento" entidadId={inicial.id} archivos={inicial.archivos || []} puedeEditar={puedeEditar}
+              roles={[{ rol: "comprobante", etiqueta: "Comprobante (PDF o imagen)" }, { rol: "cfdi", etiqueta: "Factura XML (CFDI)" }]}
+              vacio="Sin comprobantes." onCambio={onArchivos || (async () => {})} />
+          </div>
+        )}
         {error && <div className="cc-error">{error}</div>}
         <div className="cc-pie">
           <button type="button" className="cc-btn sec" onClick={onCerrar}>Cancelar</button>

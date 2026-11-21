@@ -4,8 +4,8 @@
 .cl-vacio-t { font-size: 18px; font-weight: 600; color: #1a1a1a; margin-bottom: 8px; }
 .cl-vacio-x { color: #9aa0a6; font-size: 13px; padding: 16px; text-align: center; }
 
-/* Barra superior con semáforo */
-.cl-barra { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 16px; }
+/* Barra superior con semáforo (antes .cl-barra, que chocaba con las barras de Fiscalización) */
+.cl-encabezado { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 16px; }
 .cl-titulo { font-size: 22px; font-weight: 800; color: var(--ident-primario, #56132C); }
 .cl-sub { font-size: 13px; color: #646766; margin-top: 2px; }
 .cl-semaforo-zona { display: flex; align-items: center; gap: 20px; }
@@ -97,3 +97,42 @@
 .cl-presu-barra { flex: 1; height: 8px; background: #eef0f3; border-radius: 4px; overflow: hidden; min-width: 80px; }
 .cl-presu-barra div { height: 100%; border-radius: 4px; }
 .cl-presu-exec span { font-weight: 600; min-width: 42px; text-align: right; }
+
+/* ===== Fase 5e-2: captura ===== */
+.cl-toast { position: fixed; right: 24px; bottom: 24px; z-index: 1600; background: #1a1614; color: #fff; padding: 11px 17px; border-radius: 10px; font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+.cl-acciones { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap; }
+.cl-col-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.cl-col-cab .cl-h4 { margin-bottom: 0; }
+.cl-cal-resumen { align-items: center; }
+.cl-prueba { font-size: 10px; font-weight: 700; color: #a9791a; background: #fdf5e3; border-radius: 999px; padding: 1px 7px; margin-left: 6px; }
+.cl-boton-texto { background: none; border: none; padding: 0; font: inherit; text-align: left; cursor: pointer; color: inherit; }
+.cl-boton-texto:hover { color: var(--ident-primario, #56132C); text-decoration: underline; }
+.cl-estatus-sel { border: 1px solid #ddd5cd; border-radius: 999px; padding: 2px 8px; font: inherit; font-size: 11.5px; font-weight: 600; background: #fff; }
+.cl-estatus-sel.cumplido { color: #2e7d4f; } .cl-estatus-sel.en_proceso { color: #a9791a; } .cl-estatus-sel.vencido { color: #b23138; }
+.cl-bat-metricas { align-items: center; }
+button.cl-denuncia { display: block; width: 100%; text-align: left; font: inherit; cursor: pointer; }
+button.cl-denuncia:hover { border-color: var(--ident-primario, #56132C); }
+.cl-denuncia.cerrada { opacity: .7; }
+.cl-den-cerrada { margin-left: auto; font-size: 11px; font-weight: 700; color: #6b7280; }
+.cl-izq { margin-right: auto; }
+.cc-fieldset { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cc-fieldset:disabled .cc-input { background: #faf8f6; color: #453e3a; }
+.cl-tope-form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #e5dfd8; }
+.cl-movs { grid-column: 1 / -1; background: #fff; border: 1px solid #e5dfd8; border-radius: 12px; padding: 14px 16px; margin-top: 16px; }
+.cl-tabla-scroll { max-height: 460px; overflow: auto; border: 1px solid #f0ebe6; border-radius: 10px; }
+.cl-mov-tabla { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.cl-mov-tabla th { position: sticky; top: 0; background: #faf8f6; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: #8a7f76; padding: 7px 9px; border-bottom: 1px solid #ece6e0; }
+.cl-mov-tabla td { padding: 6px 9px; border-bottom: 1px solid #f3efeb; vertical-align: middle; }
+.cl-mov-tabla .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cl-mov-tabla .cen { text-align: center; }
+.cl-mov-tabla .der { text-align: right; white-space: nowrap; }
+.cl-mov-tabla .der .cc-link { margin-left: 10px; }
+.cl-mov-tipo { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+.cl-mov-tipo.gasto { background: #fbe9ea; color: #b23138; } .cl-mov-tipo.ingreso { background: #eaf6ef; color: #2e7d4f; }
+.cl-mov-evento { color: #6b7280; font-size: 11.5px; }
+.cl-tenue { color: #b5ada6; }
+.cl-presu .cl-col-cab { margin-bottom: 12px; }
+.cl-presu-tabla .der { text-align: right; }
+.cl-presu-total td { font-weight: 800; border-top: 2px solid #e5dfd8; }
+.cl-monto { width: 130px; text-align: right; }
+.cl-presu-alta { margin-top: 12px; }
