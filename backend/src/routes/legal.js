@@ -14,6 +14,7 @@ import { Router } from "express";
 import { SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 import { consultaCampana } from "../lib/campana.js";
+import { opcionesDe } from "./campana-catalogos.js";
 
 const router = Router();
 
@@ -114,29 +115,51 @@ router.post("/legal/denuncia", ...escritura, async (req, res) => {
 });
 
 // ---- FISCALIZACIÓN: registrar movimiento ----
+// Fase 5e-1: se valida tipo, rubro (catálogo de la campaña), monto y fecha. Desde Agenda llega
+// evento_id: el movimiento queda ligado al evento (props.evento_id) y no se registra dos veces.
 router.post("/legal/movimiento", ...escritura, async (req, res) => {
-  const ambitoId = req.contexto.ambito_id;
   const b = req.body || {};
+  const campana = req.contexto.campana_id;
   try {
-    const campana = req.contexto.campana_id;
+    if (!["gasto", "ingreso"].includes(b.tipo)) return res.status(422).json({ ok: false, error: "Indica si es gasto o ingreso" });
+    const monto = Number(b.monto);
+    if (!Number.isFinite(monto) || monto <= 0 || monto > 1e10) return res.status(422).json({ ok: false, error: "El monto debe ser mayor a cero" });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.fecha_mov || "")) || Number.isNaN(new Date(b.fecha_mov).getTime())) {
+      return res.status(422).json({ ok: false, error: "La fecha debe tener el formato AAAA-MM-DD" });
+    }
+    const concepto = b.concepto == null ? null : String(b.concepto).trim().slice(0, 300) || null;
+    const rubros = await opcionesDe({ query: (q, p) => consultaCampana(req, q, p) }, campana, b.tipo === "gasto" ? "rubro_gasto" : "rubro_ingreso", { soloActivas: false });
+    if (b.rubro && !rubros.has(b.rubro)) return res.status(422).json({ ok: false, error: "Elige un rubro de la lista" });
     if (b.id) {
-      await consultaCampana(req,
+      const u = await consultaCampana(req,
         `UPDATE ${SCHEMA}.legal_movimiento SET tipo=$2, rubro=$3, concepto=$4, monto=$5, fecha_mov=$6,
            comprobado=$7, comprobante_url=$8, reportado_sif=$9 WHERE id=$1 AND campana_id=$10`,
-        [b.id, b.tipo, b.rubro || null, b.concepto || null, b.monto, b.fecha_mov,
+        [b.id, b.tipo, b.rubro || null, concepto, monto, b.fecha_mov,
          !!b.comprobado, b.comprobante_url || null, !!b.reportado_sif, campana]);
+      if (!u.rowCount) return res.status(404).json({ ok: false, error: "El movimiento no existe en esta campaña." });
       return res.json({ ok: true, id: b.id });
+    }
+    let props = {};
+    let origen = "manual";
+    if (b.evento_id != null) {
+      const eventoId = Number.parseInt(b.evento_id, 10) || 0;
+      const ev = await consultaCampana(req, `SELECT 1 FROM ${SCHEMA}.agenda_evento WHERE id=$1 AND campana_id=$2`, [eventoId, campana]);
+      if (!ev.rows.length) return res.status(404).json({ ok: false, error: "El evento no existe en esta campaña." });
+      const ya = await consultaCampana(req, `SELECT 1 FROM ${SCHEMA}.legal_movimiento WHERE campana_id=$1 AND props->>'evento_id' = $2`, [campana, String(eventoId)]);
+      if (ya.rows.length) return res.status(409).json({ ok: false, error: "El gasto de este evento ya está registrado en Fiscalización." });
+      props = { evento_id: eventoId };
+      origen = "agenda";
     }
     const r = await consultaCampana(req,
       `INSERT INTO ${SCHEMA}.legal_movimiento (campana_id, tipo, rubro, concepto, monto, fecha_mov,
-         comprobado, comprobante_url, reportado_sif, origen_modulo)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-      [campana, b.tipo, b.rubro || null, b.concepto || null, b.monto, b.fecha_mov,
-       !!b.comprobado, b.comprobante_url || null, !!b.reportado_sif, b.origen_modulo || "manual"]);
+         comprobado, comprobante_url, reportado_sif, origen_modulo, props)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb) RETURNING id`,
+      [campana, b.tipo, b.rubro || null, concepto, monto, b.fecha_mov,
+       !!b.comprobado, b.comprobante_url || null, !!b.reportado_sif, origen, JSON.stringify(props)]);
     res.json({ ok: true, id: r.rows[0].id });
   } catch (err) {
     console.error("✗ /api/legal/movimiento:", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: "No se pudo guardar el movimiento" });
   }
 });
 

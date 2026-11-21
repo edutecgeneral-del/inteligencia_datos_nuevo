@@ -30,3 +30,7 @@ electoral/scripts/*.csv
 ingesta/monitoreo/.env
 ingesta/monitoreo/venv/
 ingesta/monitoreo/*.log
+
+# Archivos privados de las campañas (fase 5e): nunca al repositorio
+backend/archivos_privados/
+archivos_privados/

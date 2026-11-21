@@ -75,3 +75,50 @@
 .ag-alerta-evento { font-weight: 600; }
 .ag-alerta-motivo { color: #6b7280; flex: 1; }
 .ag-alerta-fecha { font-size: 11.5px; color: #9aa0a6; text-transform: capitalize; }
+
+/* ===== Fase 5e-1: captura ===== */
+.ag-toast { position: fixed; right: 24px; bottom: 24px; z-index: 1600; background: #1a1614; color: #fff; padding: 11px 17px; border-radius: 10px; font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+.ag-acciones { display: flex; gap: 8px; }
+.ag-btn { height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--ident-primario, #56132C); background: var(--ident-primario, #56132C); color: #fff; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ag-btn.sec { background: #fff; color: var(--ident-primario, #56132C); }
+.ag-vistas { display: inline-flex; border: 1px solid #d9dde2; border-radius: 8px; overflow: hidden; margin-right: 6px; }
+.ag-nav .ag-vistas button { border: none; border-radius: 0; height: 30px; }
+.ag-nav .ag-vistas button.on { background: var(--ident-primario, #56132C); color: #fff; }
+.ag-nav-rango { text-transform: capitalize; }
+.ag-col-head { position: relative; }
+.ag-col-mas { position: absolute; top: 4px; right: 2px; width: 22px; height: 22px; border-radius: 6px; border: 1px dashed #cfc7bf; background: #fff; color: #8a7f76; cursor: pointer; font-size: 14px; line-height: 1; opacity: 0; transition: opacity .12s; }
+.ag-col:hover .ag-col-mas, .ag-mes-celda:hover .ag-col-mas, .ag-col-mas:focus-visible { opacity: 1; }
+
+.ag-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; background: #fff; border: 1px solid #e5dfd8; border-radius: 12px; padding: 10px; align-content: start; }
+.ag-mes-dia { font-size: 11px; color: #9aa0a6; text-transform: uppercase; text-align: center; padding-bottom: 4px; }
+.ag-mes-celda { min-height: 96px; border: 1px solid #f0ebe6; border-radius: 8px; padding: 4px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ag-mes-celda.fuera { background: #faf8f6; opacity: .65; }
+.ag-mes-celda.hoy { border-color: var(--ident-primario, #56132C); }
+.ag-mes-num { position: relative; height: 22px; }
+.ag-mes-num .ag-col-mas { top: 0; right: 0; }
+.ag-mes-ir { background: none; border: none; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; padding: 0 3px; color: #453e3a; }
+.ag-mes-celda .ag-evento { padding: 3px 5px; }
+.ag-mes-celda .ag-evento-hora { display: inline; margin-right: 4px; }
+.ag-mes-celda .ag-evento-titulo { display: inline; font-size: 11px; }
+.ag-mes-mas { background: none; border: none; font: inherit; font-size: 11px; color: var(--ident-primario, #56132C); cursor: pointer; text-align: left; padding: 0 3px; }
+
+.ag-ficha-cab { display: flex; align-items: center; gap: 8px; }
+.ag-ficha-cab .cc-link { margin-left: auto; }
+.ag-prueba { font-size: 10px; font-weight: 700; color: #a9791a; background: #fdf5e3; border-radius: 999px; padding: 2px 8px; }
+.ag-ficha-desc { font-size: 12.5px; color: #453e3a; margin: 8px 0 0; white-space: pre-wrap; }
+.ag-prep-sel { border: 1px solid #ddd5cd; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 600; background: #f0eef2; }
+.ag-prep-sel.ejecutado { background: #eaf6ef; color: #2e7d4f; } .ag-prep-sel.listo { background: #fdf5e3; color: #a9791a; }
+.ag-ficha-ine { display: flex; flex-direction: column; gap: 8px; }
+.ag-ficha-ine .cc-btn { align-self: flex-start; }
+.ag-ficha-ine .cc-link { align-self: flex-start; }
+.ag-agregar { display: flex; gap: 6px; margin-top: 6px; }
+.ag-agregar .cc-input { flex: 1; min-width: 0; }
+.ag-tareas { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.ag-tarea { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.ag-tarea span { flex: 1; }
+.ag-tarea.hecha span { color: #9aa0a6; text-decoration: line-through; }
+.ag-gasto-ok { font-size: 12px; color: #2e7d4f; font-weight: 600; margin-top: 4px; }
+.ag-ficha-gasto .cc-btn { margin-top: 8px; }
+.ag-ficha-borrar { margin-top: 16px; padding-top: 12px; border-top: 1px solid #eee; }
+.ag-aviso { background: #fdf5e3; color: #8a5410; border-radius: 8px; padding: 7px 11px; font-size: 12.5px; }
+button.ag-alerta { border: none; font: inherit; text-align: left; cursor: pointer; width: 100%; }

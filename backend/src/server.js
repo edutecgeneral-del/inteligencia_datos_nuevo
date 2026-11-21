@@ -43,6 +43,8 @@ import focusRouter from "./routes/diagnostico_focus.js";
 import adminRouter from "./routes/admin.js";
 import campanaConfigRouter from "./routes/campana-config.js";
 import territorioPlaneacionRouter from "./routes/territorio-planeacion.js";
+import catalogosRouter from "./routes/campana-catalogos.js";
+import archivosRouter from "./routes/archivos.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -87,6 +89,8 @@ app.use("/api", focusRouter);
 app.use("/api", adminRouter);   // fase 5: clientes y campañas (solo superusuario)
 app.use("/api", campanaConfigRouter);   // fase 5: candidatos, temas, eventos y panel de la campaña
 app.use("/api", territorioPlaneacionRouter);   // fase 5: metas de promoción y movilización, rutas de brigadas
+app.use("/api", catalogosRouter);   // fase 5: listas editables por campaña (tipos de evento, áreas, rubros)
+app.use("/api", archivosRouter);    // fase 5: archivos privados de la campaña (acuses, evidencias, comprobantes)
 
 if (UPLOAD_URL_BASE.startsWith("/")) {
   app.use(UPLOAD_URL_BASE, express.static(UPLOAD_DIR));
