@@ -2,7 +2,7 @@
 // Módulo Estrategia (eje 2 del Tablero Electoral).
 // Capa 1: lectura del lienzo. Capa 2: guardar tarjeta + historial de versiones.
 import { Router } from "express";
-import { SCHEMA } from "../db.js";
+import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 import { consultaCampana } from "../lib/campana.js";
 
@@ -132,6 +132,80 @@ router.get("/estrategia/relato-mapa", ...lectura, async (req, res) => {
   } catch (err) {
     console.error("✗ GET /api/estrategia/relato-mapa:", err.message);
     res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ─────────────── relato por sección (fase 5 · bloque 5c) ───────────────
+// Lo redactan el admin de la campaña y los coordinadores (permiso 'editar').
+// Un relato vacío borra el de la sección. Al guardar deja de contar como ejemplo.
+const TIPOS_VOTANTE = ["duro", "blando", "oposicion"];
+const MAX_RELATO = 2000;
+function textoRelato(v) {
+  if (v === null || v === undefined) return "";
+  return String(v).replace(/\r\n/g, "\n").trim();
+}
+
+// PUT /api/estrategia/relato/:seccion_id   { relato }
+router.put("/estrategia/relato/:seccion_id", ...escritura, async (req, res) => {
+  const seccionId = Number.parseInt(req.params.seccion_id, 10);
+  const relato = textoRelato(req.body?.relato);
+  if (!Number.isInteger(seccionId)) return res.status(422).json({ ok: false, error: "Sección inválida" });
+  if (relato.length > MAX_RELATO) return res.status(422).json({ ok: false, error: `El relato no puede pasar de ${MAX_RELATO} caracteres` });
+  const { ambito_id: ambito, campana_id: campana } = req.contexto;
+  try {
+    const dentro = await pool.query(
+      `SELECT 1 FROM ${SCHEMA}.secciones_de_ambito($1) WHERE seccion_id = $2`, [ambito, seccionId]);
+    if (!dentro.rows.length) return res.status(422).json({ ok: false, error: "Esa sección no es del ámbito de la campaña" });
+    if (!relato) {
+      await pool.query(
+        `DELETE FROM ${SCHEMA}.estrategia_relato_seccion WHERE campana_id = $1 AND seccion_id = $2`, [campana, seccionId]);
+      return res.json({ ok: true, borrado: true });
+    }
+    await pool.query(
+      `INSERT INTO ${SCHEMA}.estrategia_relato_seccion
+         (municipio_id, seccion_id, campana_id, relato, es_semilla, actualizado_por, actualizado_en)
+       VALUES ($1, $2, $3, $4, false, $5, now())
+       ON CONFLICT (campana_id, seccion_id) DO UPDATE SET
+         relato = EXCLUDED.relato, es_semilla = false,
+         actualizado_por = EXCLUDED.actualizado_por, actualizado_en = now()`,
+      [ambito, seccionId, campana, relato, req.usuario.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("✗ PUT /api/estrategia/relato:", err.message);
+    res.status(500).json({ ok: false, error: "No se pudo guardar el relato" });
+  }
+});
+
+// POST /api/estrategia/relato/bloque   { tipo: duro|blando|oposicion, relato }
+// Aplica el texto a las secciones de ese tipo (según la lectura electoral de la campaña)
+// que todavía NO tienen relato. No toca las que ya tienen uno, ni las de ejemplo.
+router.post("/estrategia/relato/bloque", ...escritura, async (req, res) => {
+  const tipo = req.body?.tipo;
+  const relato = textoRelato(req.body?.relato);
+  if (!TIPOS_VOTANTE.includes(tipo)) return res.status(422).json({ ok: false, error: "Elige el tipo de votante" });
+  if (!relato) return res.status(422).json({ ok: false, error: "Escribe el relato que se va a aplicar" });
+  if (relato.length > MAX_RELATO) return res.status(422).json({ ok: false, error: `El relato no puede pasar de ${MAX_RELATO} caracteres` });
+  const { ambito_id: ambito, campana_id: campana } = req.contexto;
+  try {
+    const r = await consultaCampana(req,
+      `WITH lect AS (SELECT ${SCHEMA}.lectura_electoral_campana($1) AS l)
+       INSERT INTO ${SCHEMA}.estrategia_relato_seccion
+         (municipio_id, seccion_id, campana_id, relato, es_semilla, actualizado_por, actualizado_en)
+       SELECT $1, s.id, $2, $3, false, $4, now()
+         FROM geo.secciones_vigentes s
+         JOIN ${SCHEMA}.secciones_de_ambito($1) sa ON sa.seccion_id = s.id
+        WHERE ((SELECT l FROM lect) -> (s.seccion::text) ->> 'clasificacion') = $5
+          AND NOT EXISTS (SELECT 1 FROM ${SCHEMA}.estrategia_relato_seccion r
+                           WHERE r.campana_id = $2 AND r.seccion_id = s.id AND btrim(coalesce(r.relato, '')) <> '')
+       ON CONFLICT (campana_id, seccion_id) DO UPDATE SET
+         relato = EXCLUDED.relato, es_semilla = false,
+         actualizado_por = EXCLUDED.actualizado_por, actualizado_en = now()
+       RETURNING seccion_id`,
+      [ambito, campana, relato, req.usuario.id, tipo]);
+    res.json({ ok: true, aplicadas: r.rowCount });
+  } catch (err) {
+    console.error("✗ POST /api/estrategia/relato/bloque:", err.message);
+    res.status(500).json({ ok: false, error: "No se pudo aplicar el relato" });
   }
 });
 

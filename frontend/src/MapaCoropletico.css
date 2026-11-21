@@ -36,3 +36,9 @@
   background: var(--sem-riesgo-bg, #fbf0e0); color: var(--sem-riesgo, #c17817);
   padding: 3px 8px; border-radius: 999px;
 }
+
+/* fase 5c: relato por sección */
+.cor-con-relato { stroke: #1a1614; stroke-width: 0.9; }
+.cor-tenue { opacity: .25; }
+.cor-sel { stroke: #534AB7; stroke-width: 2.4; pointer-events: none; }
+.cor-ley-relato { background: #fff !important; border: 1.5px solid #1a1614; box-sizing: border-box; }

@@ -27,13 +27,22 @@ export const ETIQUETA_VOTANTE = {
   duro: "Duro", blando: "Blando", oposicion: "Oposición",
 };
 
-export default function MapaCoropletico({ alto = 220, onSeccion }) {
-  const [geo, setGeo] = useState(null);
-  const [cargando, setCargando] = useState(true);
+// Props (fase 5c):
+//   datos        GeoJSON ya cargado (si viene, no se vuelve a pedir)
+//   ancho        ancho lógico del SVG (la vista de redacción usa uno mayor)
+//   seleccion    seccion_id resaltada
+//   marcarRelato distingue con borde las secciones que ya tienen relato
+//   atenuar      Set de seccion_id que NO pasan el filtro (se ven tenues)
+export default function MapaCoropletico({ alto = 220, ancho = 320, onSeccion, datos = null, seleccion = null,
+                                          marcarRelato = false, atenuar = null }) {
+  const [geoPropio, setGeo] = useState(null);
+  const [cargando, setCargando] = useState(!datos);
   const [error, setError] = useState(null);
   const [hover, setHover] = useState(null);
+  const geo = datos || geoPropio;
 
   useEffect(() => {
+    if (datos) return undefined;
     let vivo = true;
     setCargando(true); setError(null);
     fetch(`${API}/api/estrategia/relato-mapa`, opcionesCampana())  // el ámbito sale de la campaña elegida
@@ -41,7 +50,7 @@ export default function MapaCoropletico({ alto = 220, onSeccion }) {
       .then((d) => { if (vivo) { setGeo(d); setCargando(false); } })
       .catch((e) => { if (vivo) { setError(e.message); setCargando(false); } });
     return () => { vivo = false; };
-  }, []);
+  }, [datos]);
 
   // Proyección: calcula el bounding box y mapea lon/lat a coordenadas SVG.
   const proyectado = useMemo(() => {
@@ -56,7 +65,7 @@ export default function MapaCoropletico({ alto = 220, onSeccion }) {
       return { polys, props: f.properties };
     });
 
-    const W = 320, H = alto;
+    const W = ancho, H = alto;
     const escala = Math.min(W / (maxX - minX), H / (maxY - minY));
     const offX = (W - (maxX - minX) * escala) / 2;
     const offY = (H - (maxY - minY) * escala) / 2;
@@ -69,9 +78,9 @@ export default function MapaCoropletico({ alto = 220, onSeccion }) {
       props,
     }));
     return { paths, W, H };
-  }, [geo, alto]);
+  }, [geo, alto, ancho]);
 
-  if (cargando) return <div className="cor-loader" style={{ height: alto }}>Cargando mapa…</div>;
+  if (cargando && !geo) return <div className="cor-loader" style={{ height: alto }}>Cargando mapa…</div>;
   if (error) return <div className="cor-error">No se pudo cargar el mapa: {error}</div>;
   if (!proyectado) return <div className="cor-vacio" style={{ height: alto }}>Sin secciones para mostrar.</div>;
 
@@ -83,16 +92,22 @@ export default function MapaCoropletico({ alto = 220, onSeccion }) {
         {proyectado.paths.map((p, i) => {
           const tipo = p.props?.tipo_votante;
           const color = COLOR_VOTANTE[tipo] || COLOR_VOTANTE._sin;
+          const clases = "cor-seccion" + (hover === i ? " cor-hover" : "")
+            + (marcarRelato && p.props?.tiene_relato ? " cor-con-relato" : "")
+            + (atenuar && atenuar.has(p.props?.seccion_id) ? " cor-tenue" : "");
           return (
             <path
-              key={i} d={p.d} fill={color}
-              className={"cor-seccion" + (hover === i ? " cor-hover" : "")}
+              key={i} d={p.d} fill={color} className={clases}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
               onClick={() => onSeccion && onSeccion(p.props)}
             />
           );
         })}
+        {/* la sección elegida, encima de todas para que su borde se vea completo */}
+        {seleccion != null && proyectado.paths.filter((p) => p.props?.seccion_id === seleccion).map((p) => (
+          <path key="sel" d={p.d} fill="none" className="cor-sel" />
+        ))}
       </svg>
 
       {/* Tooltip de la sección bajo el cursor */}
@@ -101,6 +116,7 @@ export default function MapaCoropletico({ alto = 220, onSeccion }) {
           Sección {proyectado.paths[hover].props?.seccion}
           {proyectado.paths[hover].props?.tipo_votante &&
             <> · {ETIQUETA_VOTANTE[proyectado.paths[hover].props.tipo_votante]}</>}
+          {marcarRelato && <> · {proyectado.paths[hover].props?.tiene_relato ? "con relato" : "sin relato"}</>}
         </div>
       )}
 
@@ -109,6 +125,7 @@ export default function MapaCoropletico({ alto = 220, onSeccion }) {
         <span><i style={{ background: COLOR_VOTANTE.duro }} /> Duro</span>
         <span><i style={{ background: COLOR_VOTANTE.blando }} /> Blando</span>
         <span><i style={{ background: COLOR_VOTANTE.oposicion }} /> Oposición</span>
+        {marcarRelato && <span><i className="cor-ley-relato" /> Con relato</span>}
       </div>
 
       {resumen.tiene_semilla && <div className="cor-semilla">Datos de ejemplo</div>}

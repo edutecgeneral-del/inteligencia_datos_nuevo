@@ -103,3 +103,12 @@
   background: var(--ident-primario, var(--gam-guinda, #9d1c2e));
   color: #fff;
 }
+
+/* Relato territorial (fase 5c): secciones por tipo con cuántas tienen relato */
+.rt-tipos { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; }
+.rt-tipo { display: grid; grid-template-columns: 92px 1fr 64px; align-items: center; gap: 8px; font-size: 12px; }
+.rt-tipo-et { display: flex; align-items: center; gap: 6px; color: var(--gam-ink-soft, #453e3a); }
+.rt-tipo-et i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.rt-tipo-barra { height: 8px; border-radius: 4px; background: var(--gam-border-soft, #ebe6df); overflow: hidden; }
+.rt-tipo-barra span { display: block; height: 100%; border-radius: 4px; }
+.rt-tipo-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--gam-ink-3, #8a7f76); }

@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import EditorTarjeta from "./EditorTarjeta";
 import MapaConceptual from "./MapaConceptual";
-import MapaCoropletico from "./MapaCoropletico";
+import MapaCoropletico, { COLOR_VOTANTE } from "./MapaCoropletico";
+import RelatoPorSeccion from "./RelatoPorSeccion.jsx";
 import "./PanelEstrategia.css";
 import "./ResumenTarjeta.css";
 
@@ -32,10 +33,14 @@ export default function PanelEstrategia({ municipioId = 1, usuario, campana }) {
   const [expandida, setExpandida] = useState(null);  // clave expandida (resumen)
   const [editando, setEditando] = useState(null);    // tarjeta en edición (panel detalle)
   const [verMapa, setVerMapa] = useState(false);     // vista de mapa conceptual (Estrategia General)
+  const [verRelato, setVerRelato] = useState(false); // vista de redacción del relato por sección (fase 5c)
 
   // Fase 1: edita quien tenga permiso de configurar en la campaña elegida (admin de
   // cliente o admin global); el backend exige lo mismo (requierePermiso("configurar")).
   const puedeEditar = campana ? campana.permisos?.configurar === true : usuario?.rol === "admin";
+  // Fase 5c: el relato por sección lo redactan el admin de la campaña y los coordinadores
+  // (permiso 'editar'); el backend exige lo mismo.
+  const puedeRedactar = campana ? campana.permisos?.editar === true : usuario?.rol === "admin";
 
   const cargar = useCallback(() => {
     let vivo = true;
@@ -82,7 +87,9 @@ export default function PanelEstrategia({ municipioId = 1, usuario, campana }) {
         </div>
       </div>
 
-      {verMapa ? (
+      {verRelato ? (
+        <RelatoPorSeccion puedeEditar={puedeRedactar} onCerrar={() => { setVerRelato(false); cargar(); }} />
+      ) : verMapa ? (
         <MapaConceptual
           municipioId={municipioId}
           puedeEditar={puedeEditar}
@@ -108,6 +115,8 @@ export default function PanelEstrategia({ municipioId = 1, usuario, campana }) {
                         onToggle={() => setExpandida(expandida === t.clave ? null : t.clave)}
                         onEditar={() => setEditando(t)}
                         onVerMapa={() => setVerMapa(true)}
+                        puedeRedactar={puedeRedactar}
+                        onRedactar={() => setVerRelato(true)}
                       />
                     ))}
                   </div>
@@ -133,7 +142,7 @@ export default function PanelEstrategia({ municipioId = 1, usuario, campana }) {
   );
 }
 
-function TarjetaEstrategia({ tarjeta, expandida, puedeEditar, onToggle, onEditar, onVerMapa }) {
+function TarjetaEstrategia({ tarjeta, expandida, puedeEditar, onToggle, onEditar, onVerMapa, puedeRedactar, onRedactar }) {
   const info = ESTADO_INFO[tarjeta.estado] || ESTADO_INFO.vacio;
   return (
     <div className={"et-card " + (expandida ? "et-card-abierta" : "")}>
@@ -160,6 +169,11 @@ function TarjetaEstrategia({ tarjeta, expandida, puedeEditar, onToggle, onEditar
                 Ver mapa conceptual
               </button>
             )}
+            {tarjeta.clave === "relato_territorial" && (
+              <button className="et-card-mapa" onClick={onRedactar}>
+                {puedeRedactar ? "Redactar por sección" : "Ver relato por sección"}
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -179,7 +193,8 @@ function ResumenTarjeta({ tarjeta }) {
   const vacio = !c || Object.keys(c).filter((k) => k !== "_semilla").length === 0;
   const esSemilla = c._semilla === true;
 
-  if (vacio) return <div className="et-resumen-vacio">Aún sin contenido. Se define al editar esta tarjeta.</div>;
+  // El relato territorial siempre muestra lo calculado (cobertura, tipos y mapa), aunque no tenga notas.
+  if (vacio && tarjeta.clave !== "relato_territorial") return <div className="et-resumen-vacio">Aún sin contenido. Se define al editar esta tarjeta.</div>;
 
   return (
     <div className="rt-wrap">
@@ -329,29 +344,53 @@ function RCanales({ c }) {
   );
 }
 
-/* Relato Territorial: % de cobertura + reparto por tipo de votante */
+/* Relato Territorial (fase 5c): todo calculado — cobertura real, secciones por tipo de
+   votante con cuántas ya tienen relato, y el mapa. Las notas son los lineamientos generales. */
 function RRelatoTerritorial({ c }) {
-  const cob = c.cobertura_pct ?? null;
-  const voto = c.voto || null;
+  const [geo, setGeo] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    fetch(`${API}/api/estrategia/relato-mapa`, opcionesCampana())
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then((d) => { if (vivo) setGeo(d); })
+      .catch((e) => { if (vivo) setError(e.message); });
+    return () => { vivo = false; };
+  }, []);
+  const r = geo?.resumen || null;
+  const tipos = [["duro", "Duro"], ["blando", "Blando"], ["oposicion", "Oposición"]];
   return (
     <div>
-      {cob != null && (
-        <div className="rt-cobertura">
-          <div className="rt-cob-num">{cob}%</div>
-          <div className="rt-cob-lbl">
-            secciones con relato
-            {c.secciones_con_relato != null && c.secciones_total != null &&
-              <span className="rt-cob-detalle"> · {c.secciones_con_relato} de {c.secciones_total}</span>}
+      {error && <div className="et-resumen-vacio">No se pudo calcular el relato: {error}</div>}
+      {r && (
+        <>
+          <div className="rt-cobertura">
+            <div className="rt-cob-num">{Math.round(Number(r.cobertura_pct) || 0)}%</div>
+            <div className="rt-cob-lbl">
+              secciones con relato
+              <span className="rt-cob-detalle"> · {r.con_relato} de {r.total}</span>
+              {r.semilla > 0 && <span className="rt-cob-detalle"> · {r.semilla} de ejemplo</span>}
+            </div>
           </div>
-        </div>
+          <div className="rt-tipos">
+            {tipos.map(([k, et]) => {
+              const t = r.por_tipo?.[k] || { total: 0, con_relato: 0 };
+              const pct = t.total ? (100 * t.con_relato) / t.total : 0;
+              return (
+                <div key={k} className="rt-tipo">
+                  <span className="rt-tipo-et"><i style={{ background: COLOR_VOTANTE[k] }} />{et}</span>
+                  <span className="rt-tipo-barra"><span style={{ width: `${pct}%`, background: COLOR_VOTANTE[k] }} /></span>
+                  <span className="rt-tipo-num">{t.con_relato} / {t.total}</span>
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
-
-      {/* Mapa de calor real: polígonos de las secciones coloreados por tipo de votante */}
       <div className="rt-mapa">
         <div className="rt-voto-titulo">Mapa de calor por sección</div>
-        <MapaCoropletico alto={200} />
+        {geo ? <MapaCoropletico alto={200} datos={geo} marcarRelato /> : !error && <div className="et-resumen-vacio">Calculando…</div>}
       </div>
-
       {c.notas && <p className="rt-texto">{c.notas}</p>}
     </div>
   );
