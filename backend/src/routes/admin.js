@@ -4,7 +4,7 @@
 // Da de alta y edita:
 //   · clientes (nombre, activo, límites de admins/coordinadores)
 //   · su identidad gráfica (colores, tipografía, logo, logo del login, textura)
-//   · sus campañas (ámbito existente, elección, partido de referencia, umbrales, metas, archivo)
+//   · sus campañas (ámbito existente, elección, partido de referencia, umbrales, archivo)
 //   · el admin de cada campaña (usuario nuevo o uno existente del mismo cliente)
 //
 // Los ámbitos NO se dan de alta aquí: llevan su cartografía y se cargan en la base.
@@ -108,7 +108,7 @@ router.get("/admin/clientes", ...soloSuper, async (_req, res) => {
                         'eleccion_id', ca.eleccion_id, 'proceso_id', ca.proceso_id, 'anio', ca.anio,
                         'fecha_eleccion', ca.fecha_eleccion, 'partido_ancla', ca.partido_ancla,
                         'etiqueta_bloque', ca.etiqueta_bloque, 'umbral_duro', ca.umbral_duro,
-                        'umbral_oposicion', ca.umbral_oposicion, 'meta_movilizacion', ca.meta_movilizacion,
+                        'umbral_oposicion', ca.umbral_oposicion,
                         'estado', ca.estado, 'activa', ca.activa, 'archivado_modo', ca.archivado_modo,
                         'es_semilla', ca.es_semilla,
                         'admins', COALESCE((
@@ -263,10 +263,8 @@ async function datosCampana(db, b, { ambitoId }) {
   if (Number.isNaN(anio) || (anio !== null && (anio < 2000 || anio > 2100))) throw new ErrorCaptura("El año no es válido");
   const fe = fecha(b.fecha_eleccion);
   if (fe === "invalida") throw new ErrorCaptura("La fecha de la elección debe tener el formato AAAA-MM-DD");
-  const meta = entero(b.meta_movilizacion);
-  if (Number.isNaN(meta) || (meta !== null && meta < 0)) throw new ErrorCaptura("La meta de movilización debe ser un entero positivo, o vacía");
 
-  return { nombre, eleccionId, procesoId: el.proceso_id, partido, etiqueta, ud, uo, anio, fe, meta };
+  return { nombre, eleccionId, procesoId: el.proceso_id, partido, etiqueta, ud, uo, anio, fe };
 }
 
 // Límite de admins del cliente (usuarios distintos con rol admin_cliente activo).
@@ -350,11 +348,11 @@ router.post("/admin/campanas", ...soloSuper, async (req, res) => {
       const ins = await db.query(
         `INSERT INTO ${SCHEMA}.campana (cliente_id, ambito_id, proceso_id, eleccion_id, anio, nombre, fecha_eleccion,
                                         partido_ancla, etiqueta_bloque, umbral_duro, umbral_oposicion,
-                                        meta_movilizacion, activa, estado, es_semilla)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, true, 'activa', false)
+                                        activa, estado, es_semilla)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, true, 'activa', false)
          RETURNING id, cliente_id, ambito_id`,
         [clienteId, ambitoId, d.procesoId, d.eleccionId, d.anio, d.nombre, d.fe, d.partido, d.etiqueta,
-         d.ud, d.uo, d.meta]);
+         d.ud, d.uo]);
       const campana = ins.rows[0];
       // Configuración base del panel de Digital (fase 5b). La ingesta no se crea aquí:
       // queda para la fase de Onclusive Social, así una campaña nueva no gasta llamadas a APIs.
@@ -393,9 +391,9 @@ router.put("/admin/campanas/:id", ...soloSuper, async (req, res) => {
       }
       await db.query(
         `UPDATE ${SCHEMA}.campana SET nombre=$2, eleccion_id=$3, proceso_id=$4, anio=$5, fecha_eleccion=$6,
-                partido_ancla=$7, etiqueta_bloque=$8, umbral_duro=$9, umbral_oposicion=$10, meta_movilizacion=$11
+                partido_ancla=$7, etiqueta_bloque=$8, umbral_duro=$9, umbral_oposicion=$10
           WHERE id = $1`,
-        [id, d.nombre, d.eleccionId, d.procesoId, d.anio, d.fe, d.partido, d.etiqueta, d.ud, d.uo, d.meta]);
+        [id, d.nombre, d.eleccionId, d.procesoId, d.anio, d.fe, d.partido, d.etiqueta, d.ud, d.uo]);
       return { reclasificada: cambiaLectura };
     });
     res.json({ ok: true, id, ...salida });

@@ -4,7 +4,7 @@
 // Izquierda: lista de clientes. Derecha: el cliente elegido, en tres pestañas:
 //   · Datos      — nombre, activo, límites de admins y coordinadores
 //   · Identidad  — colores, tipografía, logo, logo del login y textura (con vista previa)
-//   · Campañas   — alta/edición (ámbito existente, elección, partido, umbrales, metas),
+//   · Campañas   — alta/edición (ámbito existente, elección, partido, umbrales),
 //                  archivo/reactivación y admins de cada campaña
 //
 // Los ámbitos no se crean aquí: llevan cartografía y se cargan en la base.
@@ -330,7 +330,6 @@ function Campanas({ cliente, catalogos, onCambio, avisar }) {
               <div className="adm-camp-lectura">
                 <span><b>{c.partido_ancla}</b> · {c.etiqueta_bloque}</span>
                 <span>Duro ≥ {Number(c.umbral_duro)}% · Oposición &lt; {Number(c.umbral_oposicion)}%</span>
-                {c.meta_movilizacion != null && <span>Meta de movilización: {Number(c.meta_movilizacion).toLocaleString("es-MX")}</span>}
                 <span>{c.miembros} persona(s) en la campaña</span>
               </div>
               <div className="adm-camp-admins">
@@ -391,7 +390,6 @@ function FormCampana({ cliente, catalogos, campana, onGuardado }) {
     etiqueta_bloque: campana?.etiqueta_bloque ?? "",
     umbral_duro: campana?.umbral_duro != null ? Number(campana.umbral_duro) : 55,
     umbral_oposicion: campana?.umbral_oposicion != null ? Number(campana.umbral_oposicion) : 35,
-    meta_movilizacion: campana?.meta_movilizacion ?? "",
   });
   const [etiquetaManual, setEtiquetaManual] = useState(!nueva);
   const [admin, setAdmin] = useState({ modo: "nuevo", nombre: "", apellido_pat: "", apellido_mat: "", telefono: "", usuario: "" });
@@ -458,9 +456,6 @@ function FormCampana({ cliente, catalogos, campana, onGuardado }) {
       <div className="adm-fila">
         <Campo etiqueta="Año de la campaña"><input type="number" min="2000" max="2100" value={f.anio} onChange={set("anio")} /></Campo>
         <Campo etiqueta="Fecha de la elección"><input type="date" value={f.fecha_eleccion} onChange={set("fecha_eleccion")} /></Campo>
-        <Campo etiqueta="Meta de movilización" ayuda="Votantes; vacío si aún no se define.">
-          <input type="number" min="0" value={f.meta_movilizacion} onChange={set("meta_movilizacion")} />
-        </Campo>
       </div>
 
       <fieldset className="adm-grupo">

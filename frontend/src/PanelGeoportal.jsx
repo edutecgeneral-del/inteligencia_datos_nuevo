@@ -14,6 +14,7 @@ import GraficaExtremos from './GraficaExtremos.jsx';
 import TablaAtributos from './TablaAtributos.jsx';
 import KpisEncabezado from './KpisEncabezado.jsx';
 import VentanaFlotante from './VentanaFlotante.jsx';
+import PlaneacionTerritorio from './PlaneacionTerritorio.jsx';
 import { CAPAS, GRUPOS, capasDeGrupo } from './registroCapas.js';
 import './PanelGeoportal.css';
 import { opcionesCampana } from './campanaActiva.js';
@@ -62,6 +63,8 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
 
   // Sección activa (pestaña superior). Los filtros y su estado son COMUNES a todas las secciones.
   const [seccionId, setSeccionId] = useState(() => SECCIONES[0]?.id ?? null);
+  // Pestaña «Planeación» (fase 5d): metas y rutas; reemplaza el mapa mientras está abierta.
+  const [enPlaneacion, setEnPlaneacion] = useState(false);
   const seccion = SECCIONES.find((s) => s.id === seccionId) || null;
   // Grupos que se dibujan en el panel izquierdo: los de la sección (o todos si no hay secciones).
   const gruposVisibles = seccion
@@ -290,15 +293,24 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
             <button
               key={s.id}
               role="tab"
-              aria-selected={s.id === seccionId}
-              className={'gp-seccion-b' + (s.id === seccionId ? ' on' : '')}
-              onClick={() => cambiarSeccion(s.id)}
+              aria-selected={!enPlaneacion && s.id === seccionId}
+              className={'gp-seccion-b' + (!enPlaneacion && s.id === seccionId ? ' on' : '')}
+              onClick={() => { setEnPlaneacion(false); cambiarSeccion(s.id); }}
             >
               {s.titulo}
             </button>
           ))}
+          <button
+            role="tab"
+            aria-selected={enPlaneacion}
+            className={'gp-seccion-b gp-seccion-plan' + (enPlaneacion ? ' on' : '')}
+            onClick={() => setEnPlaneacion(true)}
+          >
+            Planeación
+          </button>
         </nav>
       )}
+      {enPlaneacion ? <PlaneacionTerritorio /> : (<>
       {/* KPIs generales (también siguen en el panel derecho de su módulo) */}
       <KpisEncabezado ambito={ambito} fechaBrigadeo={fechaBrigadeo} fechaPromocion={fechaPromocion} />
       <div className="gp-cuerpo">
@@ -868,6 +880,7 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
           );
         })()}
       </div>
+      </>)}
     </div>
   );
 }

@@ -33,8 +33,14 @@ export const ETIQUETA_VOTANTE = {
 //   seleccion    seccion_id resaltada
 //   marcarRelato distingue con borde las secciones que ya tienen relato
 //   atenuar      Set de seccion_id que NO pasan el filtro (se ven tenues)
+// Props (fase 5d, para otros usos del mismo mapa; si no vienen, se colorea por tipo de votante):
+//   colorDe(props)  color de relleno de la sección
+//   marcaDe(props)  true → borde marcado (p. ej., sección prioritaria)
+//   tipDe(props)    texto extra del tooltip
+//   leyenda         [{ color, etiqueta, marca? }] en lugar de la de tipo de votante
 export default function MapaCoropletico({ alto = 220, ancho = 320, onSeccion, datos = null, seleccion = null,
-                                          marcarRelato = false, atenuar = null }) {
+                                          marcarRelato = false, atenuar = null,
+                                          colorDe = null, marcaDe = null, tipDe = null, leyenda = null }) {
   const [geoPropio, setGeo] = useState(null);
   const [cargando, setCargando] = useState(!datos);
   const [error, setError] = useState(null);
@@ -91,9 +97,10 @@ export default function MapaCoropletico({ alto = 220, ancho = 320, onSeccion, da
       <svg viewBox={`0 0 ${proyectado.W} ${proyectado.H}`} className="cor-svg" preserveAspectRatio="xMidYMid meet">
         {proyectado.paths.map((p, i) => {
           const tipo = p.props?.tipo_votante;
-          const color = COLOR_VOTANTE[tipo] || COLOR_VOTANTE._sin;
+          const color = colorDe ? colorDe(p.props || {}) : (COLOR_VOTANTE[tipo] || COLOR_VOTANTE._sin);
           const clases = "cor-seccion" + (hover === i ? " cor-hover" : "")
             + (marcarRelato && p.props?.tiene_relato ? " cor-con-relato" : "")
+            + (marcaDe && marcaDe(p.props || {}) ? " cor-con-relato" : "")
             + (atenuar && atenuar.has(p.props?.seccion_id) ? " cor-tenue" : "");
           return (
             <path
@@ -117,16 +124,26 @@ export default function MapaCoropletico({ alto = 220, ancho = 320, onSeccion, da
           {proyectado.paths[hover].props?.tipo_votante &&
             <> · {ETIQUETA_VOTANTE[proyectado.paths[hover].props.tipo_votante]}</>}
           {marcarRelato && <> · {proyectado.paths[hover].props?.tiene_relato ? "con relato" : "sin relato"}</>}
+          {tipDe && tipDe(proyectado.paths[hover].props || {}) && <> · {tipDe(proyectado.paths[hover].props || {})}</>}
         </div>
       )}
 
       {/* Leyenda */}
+      {leyenda ? (
+        <div className="cor-leyenda">
+          {leyenda.map((l) => (
+            <span key={l.etiqueta}><i className={l.marca ? "cor-ley-relato" : undefined}
+              style={l.marca ? undefined : { background: l.color }} /> {l.etiqueta}</span>
+          ))}
+        </div>
+      ) : (
       <div className="cor-leyenda">
         <span><i style={{ background: COLOR_VOTANTE.duro }} /> Duro</span>
         <span><i style={{ background: COLOR_VOTANTE.blando }} /> Blando</span>
         <span><i style={{ background: COLOR_VOTANTE.oposicion }} /> Oposición</span>
         {marcarRelato && <span><i className="cor-ley-relato" /> Con relato</span>}
       </div>
+      )}
 
       {resumen.tiene_semilla && <div className="cor-semilla">Datos de ejemplo</div>}
     </div>

@@ -568,3 +568,6 @@
 .bd-caja .bd-det-fila:last-of-type { border-bottom: none; }
 .bd-caja .bd-brig-tot { margin-bottom: 10px; }
 .bd-caja .bd-verdetalle { margin-top: 2px; }
+
+/* fase 5d: pestaña «Planeación» (metas y rutas), separada de las secciones del mapa */
+.gp-seccion-plan { margin-left: auto; }
