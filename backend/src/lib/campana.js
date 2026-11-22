@@ -2,9 +2,9 @@
 // Ejecuta consultas "dentro" de la campaña elegida por el usuario.
 //
 // Las funciones SQL del tablero reciben el ámbito y obtienen la campaña con
-// core.territorio_campana_activa(ámbito). Esa función respeta la variable de
-// transacción app.campana_id: si está fijada (y la campaña es de ese ámbito) usa
-// esa campaña; si no, cae a la activa más reciente del ámbito (comportamiento anterior).
+// core.territorio_campana_activa(ámbito). Esa función lee la variable de transacción
+// app.campana_id: devuelve esa campaña si es de ese ámbito; si no hay campaña fijada,
+// devuelve NULL (los datos son de la campaña, nunca «la activa del ámbito»).
 //
 // Uso (siempre después de requierePermiso, que valida el acceso y deja req.contexto):
 //   const r = await consultaCampana(req, `SELECT core.fn($1) AS x`, [req.contexto.ambito_id]);

@@ -1,8 +1,6 @@
 // routes/redes.js
 // Componente 2.4 (Redes Sociales / "Radiografía Digital") del Diagnóstico — sistema de campañas.
-// GET /api/redes?ambito=N → core.redes_config(ambito)
-// El ámbito sale de la sesión (req.usuario.municipio_id); un superusuario
-// (rol 'admin') puede mirar otro con ?ambito=N.
+// GET /api/redes → core.redes_config(ámbito de la campaña elegida), con la campaña fijada.
 import { Router } from "express";
 import { SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso, PERMISO_MODULOS } from "../middleware/auth.js";

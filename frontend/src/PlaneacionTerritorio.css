@@ -131,3 +131,12 @@
 .pl-total { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
 .pl-aviso-fila td { background: #fdf4e3; font-size: 12.5px; padding: 6px 10px; }
 .pl-alerta-txt { color: #8a5a0b; }
+
+/* Fase 6c · meta de votos */
+.pl-explica { margin: 0 0 10px; line-height: 1.45; }
+.pl-mv-form { margin-bottom: 10px; }
+.pl-mv-form .pl-global { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.pl-ind { font-style: normal; font-size: 10px; font-weight: 700; text-transform: uppercase;
+  color: #8a5a00; background: #fff3d6; border: 1px solid #f0d48a; border-radius: 8px; padding: 0 5px; margin-left: 4px; }
+.pl-nota-ind { font-size: 12px; color: #6b6760; font-style: italic; margin-top: 8px; }
+.pl-bien { color: #2d7a3e; font-weight: 700; }

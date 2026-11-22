@@ -138,12 +138,13 @@ export function colorContinuo(valor, min, max, stops) {
 // Rampa secuencial blanco → rojo (para "más = rojo", p. ej. votantes movilizados).
 export const BR = [[255, 255, 255], [209, 64, 64]];
 
-// Paleta de la capa de puntos de movilización, por estatus del votante.
+// Paleta de la capa de puntos de movilización, por estatus de la persona (fase 6c: una persona =
+// un registro que avanza; la clave interna 'confirmado' se muestra como «Votó»).
 // 'invalido' = punto marcado no válido por el coordinador (se pinta atenuado).
 export const ESTATUS_MOV = {
-  confirmado:   { etiqueta: 'Confirmado (ya votó)',   color: '#2e9e5b' },
+  confirmado:   { etiqueta: 'Votó',                     color: '#2e9e5b' },
   transportado: { etiqueta: 'Transportado (en camino)', color: '#e0a52a' },
-  contactado:   { etiqueta: 'Contactado',             color: '#5b8def' },
+  contactado:   { etiqueta: 'Contactado',               color: '#5b8def' },
   invalido:     { etiqueta: 'Inválido',               color: '#bdbbb3' },
 };
 
@@ -153,7 +154,7 @@ export const BRIGADEO_EFECTIVO = {
   no_efectivo: { etiqueta: 'No efectivo', color: '#d1434a' }, // rojo
 };
 
-// Semáforo de movilización por casilla (avance de confirmados vs meta de la casilla).
+// Semáforo de movilización por casilla (personas que votaron vs meta de la casilla).
 export const SEMAFORO_MOV = {
   verde:    { etiqueta: 'Verde (>80% de meta)',   color: '#2e9e5b' },
   amarillo: { etiqueta: 'Amarillo (50–80%)',      color: '#e0a52a' },
@@ -693,7 +694,7 @@ export const CAPAS = [
 
 
   // ───────── MOVILIZACIÓN Y DEFENSA DEL VOTO ─────────
-  // Votantes movilizados por sección: coroplético continuo por confirmados (más = rojo, menos = blanco).
+  // Votantes movilizados por sección: coroplético continuo por personas que votaron.
   {
     id: 'movilizacion_votantes',
     nombre: 'Votantes movilizados',
@@ -712,7 +713,7 @@ export const CAPAS = [
     tooltip: (p) => ({
       titulo: `Sección ${p.seccion}`,
       filas: [
-        ['Confirmados', p.confirmados != null ? num(p.confirmados) : '—'],
+        ['Votaron', p.confirmados != null ? num(p.confirmados) : '—'],
         ['Meta', p.meta != null ? num(p.meta) : '—'],
         ['Avance', p.pct != null ? `${p.pct}%` : '—'],
       ],
@@ -742,6 +743,7 @@ export const CAPAS = [
       titulo: p.valido === false ? 'Punto inválido' : (ESTATUS_MOV[p.estatus]?.etiqueta || 'Votante'),
       filas: [
         ['Estatus', ESTATUS_MOV[p.estatus]?.etiqueta || p.estatus || '—'],
+        ...(p.transportado ? [['Transporte', 'Sí']] : []),
         ['Brigadista', p.capturista || '—'],
         ['Sección', p.seccion != null ? String(p.seccion) : '—'],
         ['Casilla', p.casilla || '—'],
@@ -775,7 +777,7 @@ export const CAPAS = [
         ['Tipo', p.tipo || '—'],
         ['Sección', p.seccion != null ? String(p.seccion) : '—'],
         ['Responsable', p.responsable || '—'],
-        ['Confirmados', p.confirmados != null ? String(p.confirmados) : '—'],
+        ['Votaron', p.confirmados != null ? String(p.confirmados) : '—'],
         ['Meta', p.meta != null ? String(p.meta) : '—'],
         ['Avance', p.pct != null ? `${p.pct}%` : '—'],
         ['Ubicación', p.ubicacion || '—'],

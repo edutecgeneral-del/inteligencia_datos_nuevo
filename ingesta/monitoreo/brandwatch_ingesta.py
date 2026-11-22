@@ -22,7 +22,7 @@ Variables de entorno (en ingesta/monitoreo/.env, junto al DATABASE_URL del backe
   BRANDWATCH_QUERY      id de la query (ej. 2004148429)
 
 Uso:
-  ./venv/bin/python brandwatch_ingesta.py --campana 2 --candidato 5 --ambito 1 \
+  ./venv/bin/python brandwatch_ingesta.py --campana 2 --candidato 5 \
        --desde 2026-01-01 [--hasta 2026-10-14] [--dry-run]
 
 Dependencias:  pip install psycopg2-binary python-dotenv
@@ -165,7 +165,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--campana", type=int, required=True)
     ap.add_argument("--candidato", type=int, required=True)
-    ap.add_argument("--ambito", type=int, required=True)
+    ap.add_argument("--ambito", type=int, default=None,
+                    help="opcional: el ámbito sale de la campaña; si se da, debe coincidir")
     ap.add_argument("--desde", default="2026-01-01")
     ap.add_argument("--hasta", default=None)
     ap.add_argument("--proyecto", default=os.getenv("BRANDWATCH_PROJECT"))
@@ -181,6 +182,16 @@ def main():
     if not dburl: sys.exit("Falta DATABASE_URL en el entorno (.env).")
     conn = psycopg2.connect(dburl); conn.autocommit = False
     cur = conn.cursor()
+
+    # Los datos son de la CAMPAÑA: el ámbito sale de ella y el candidato debe ser suyo.
+    cur.execute(f"SELECT ambito_id FROM {SCHEMA}.campana WHERE id=%s", (a.campana,))
+    fila = cur.fetchone()
+    if not fila: sys.exit(f"La campaña {a.campana} no existe.")
+    if a.ambito is not None and a.ambito != fila[0]:
+        sys.exit(f"--ambito {a.ambito} no es el de la campaña {a.campana} (es {fila[0]}).")
+    a.ambito = fila[0]
+    cur.execute(f"SELECT 1 FROM {SCHEMA}.candidato WHERE id=%s AND campana_id=%s", (a.candidato, a.campana))
+    if not cur.fetchone(): sys.exit(f"El candidato {a.candidato} no es de la campaña {a.campana}.")
 
     # id_externos ya cargados para esta campaña (dedup)
     cur.execute(f"SELECT id_externo FROM {SCHEMA}.mencion_candidato WHERE campana_id=%s AND id_externo IS NOT NULL", (a.campana,))

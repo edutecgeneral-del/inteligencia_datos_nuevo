@@ -66,3 +66,27 @@
 .cap-guardar { width: 100%; margin-top: 14px; background: var(--g); color: #fff; border: none;
   border-radius: 12px; padding: 15px; font-size: 16px; font-weight: 700; cursor: pointer; }
 .cap-guardar:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Fase 6c: una persona = un registro que avanza (Registrar / Mis personas) */
+.cap-vistas { display: flex; gap: 6px; background: #eef0f3; padding: 4px; border-radius: 12px; margin-bottom: 10px; }
+.cap-vista { flex: 1; border: none; background: transparent; border-radius: 9px; padding: 10px 6px;
+  font-size: 13px; font-weight: 700; color: var(--tn); cursor: pointer; }
+.cap-vista.on { background: #fff; color: var(--g); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.cap-oculto { display: none; }
+.cap-ayuda { font-size: 12.5px; color: var(--tn); margin: 0 0 8px; }
+.cap-filtros { display: flex; gap: 8px; margin-bottom: 8px; }
+.cap-filtro { flex: 1; border: 1px solid var(--bd); background: #fff; border-radius: 10px; padding: 9px;
+  font-size: 13px; font-weight: 600; cursor: pointer; }
+.cap-filtro.on { border-color: var(--g); color: var(--g); }
+.cap-persona { display: flex; gap: 10px; align-items: center; justify-content: space-between;
+  border: 1px solid var(--bd); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
+.cap-persona.invalida { opacity: .55; }
+.cap-persona-txt { min-width: 0; }
+.cap-persona-h { font-size: 14px; font-weight: 700; }
+.cap-persona-sub { font-size: 12px; color: var(--tn); margin: 2px 0 6px; }
+.cap-chip { display: inline-block; color: #fff; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 2px 9px; }
+.cap-persona-acc { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+.cap-paso { border: none; border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 700; color: #fff; cursor: pointer; }
+.cap-paso.trans { background: #1F5D8A; }
+.cap-paso.voto { background: #2e9e5b; }
+.cap-paso:disabled { opacity: .5; }

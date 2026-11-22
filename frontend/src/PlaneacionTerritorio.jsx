@@ -4,7 +4,9 @@
 //   · Promoción     fase 6: metas por actividad en su unidad, meta propia por sección, prioridad,
 //                   cobertura (actividades hechas) y avance (una a una o en bloque)
 //   · Movilización  modo «Meta global» (se reparte por lista nominal) o «Meta por sección»
-//                   (el total es la suma); cada sección se baja a sus casillas
+//                   (el total es la suma); cada sección se baja a sus casillas.
+//                   Fase 6c: meta de votos (porcentaje o total, solo el admin), voto duro
+//                   INDICATIVO y si la meta de movilización alcanza para lo que falta.
 //   · Rutas         plan de recorridos de las brigadas, dibujado sobre el mapa
 // Capturan el admin de la campaña y los coordinadores (permiso «editar»); el resto consulta.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -403,8 +405,20 @@ function BloquePromo({ tipos, filtroTipo, soloPrior, n, onAplicado }) {
 }
 
 // ═══════════════════════════════════════════════════════════ Movilización
-function Movilizacion({ datos, puede, recargar, avisar }) {
+function Movilizacion({ datos, puede, recargar: recargarPlan, avisar }) {
   const m = datos.movilizacion;
+  const [mv, setMv] = useState(null);           // meta de votos (fase 6c)
+  const [mvError, setMvError] = useState(null);
+  const [soloNoAlcanza, setSoloNoAlcanza] = useState(false);
+  const cargarMv = useCallback(async () => {
+    try { setMv(await pedir("/meta-votos")); setMvError(null); }
+    catch (e) { setMvError(e.message); }
+  }, []);
+  useEffect(() => { cargarMv(); }, [cargarMv]);
+  // Lo que cambia la meta de movilización también cambia la brecha de la meta de votos.
+  const recargar = useCallback(async () => { await recargarPlan(); await cargarMv(); }, [recargarPlan, cargarMv]);
+  const mvSec = useMemo(() => Object.fromEntries((mv?.secciones || []).map((x) => [x.seccion_id, x])), [mv]);
+  const noAlcanza = (s) => (mvSec[s.seccion_id]?.brecha ?? 0) < 0;
   const secciones = useMemo(() => datos.secciones.features.map((f) => f.properties), [datos]);
   const [global, setGlobal] = useState(m.meta_global == null ? "" : String(m.meta_global));
   const [abierta, setAbierta] = useState(null);   // seccion_id con casillas desplegadas
@@ -418,7 +432,9 @@ function Movilizacion({ datos, puede, recargar, avisar }) {
   const descuadreTotal = esGlobal && m.meta_global != null && m.secciones_con_meta > 0 && Number(m.suma_secciones) !== Number(m.meta_global);
   const descuadra = (s) => s.mov_meta != null && s.casillas_con_meta > 0 && Number(s.suma_casillas) !== Number(s.mov_meta);
   const nDescuadre = secciones.filter(descuadra).length;
-  const visibles = secciones.filter((s) => (!buscar.trim() || String(s.seccion).includes(buscar.trim())) && (!soloDescuadre || descuadra(s)));
+  const visibles = secciones.filter((s) => (!buscar.trim() || String(s.seccion).includes(buscar.trim()))
+    && (!soloDescuadre || descuadra(s)) && (!soloNoAlcanza || noAlcanza(s)));
+  const nNoAlcanza = secciones.filter(noAlcanza).length;
 
   async function accion(fn, texto) {
     setOcupado(true); setError(null);
@@ -449,6 +465,8 @@ function Movilizacion({ datos, puede, recargar, avisar }) {
 
   return (
     <div className="pl-bloque">
+      <MetaVotos mv={mv} error={mvError} recargar={cargarMv} avisar={avisar} />
+
       <section className="pl-card">
         <div className="pl-card-cab"><h3>Meta de movilización</h3></div>
         <div className="pl-modos" role="radiogroup" aria-label="Modo de la meta">
@@ -474,7 +492,7 @@ function Movilizacion({ datos, puede, recargar, avisar }) {
           <div className="pl-kpi"><span>Suma de casillas</span><b>{fmt(m.suma_casillas)}</b></div>
           <div className="pl-kpi"><span>Lista nominal</span><b>{fmt(m.lista_nominal)}</b>
             <small>{m.meta_global && m.lista_nominal ? `meta = ${(m.meta_global / m.lista_nominal * 100).toFixed(1)}% de la lista` : ""}</small></div>
-          <div className="pl-kpi"><span>Confirmados</span><b>{fmt(m.confirmados)}</b>
+          <div className="pl-kpi"><span>Votaron</span><b>{fmt(m.confirmados)}</b>
             <small>{m.meta_global ? `${(m.confirmados / m.meta_global * 100).toFixed(1)}% de la meta` : ""}</small></div>
         </div>
         {descuadreTotal && (
@@ -499,14 +517,23 @@ function Movilizacion({ datos, puede, recargar, avisar }) {
           <div className="pl-chips">
             <input className="pl-buscar" style={{ width: 150 }} value={buscar} onChange={(e) => setBuscar(e.target.value.replace(/\D/g, ""))} placeholder="Buscar sección" inputMode="numeric" />
             <label className="pl-check"><input type="checkbox" checked={soloDescuadre} onChange={(e) => setSoloDescuadre(e.target.checked)} /> Casillas que no cuadran ({nDescuadre})</label>
+            <label className="pl-check"><input type="checkbox" checked={soloNoAlcanza} onChange={(e) => setSoloNoAlcanza(e.target.checked)} /> La movilización no alcanza ({nNoAlcanza})</label>
           </div>
         </div>
         <div className="pl-tabla-scroll">
           <table className="pl-tabla">
-            <thead><tr><th>Sección</th><th>Tipo</th><th className="n">Lista nominal</th><th className="n">Casillas</th><th className="n">Meta</th><th className="n">% de la lista</th><th className="n">Suma casillas</th><th /></tr></thead>
+            <thead><tr><th>Sección</th><th>Tipo</th><th className="n">Lista nominal</th>
+              <th className="n" title="Lista nominal × participación de la última elección">Votantes esperados</th>
+              <th className="n">Meta de votos</th>
+              <th className="n" title="Indicativo: no es voto asegurado">Voto duro*</th>
+              <th className="n">Debe aportar la movilización</th>
+              <th className="n">Meta movilización</th><th className="n">¿Alcanza?</th>
+              <th className="n">Suma casillas</th><th /></tr></thead>
             <tbody>
               {visibles.map((s) => (
-                <FilaSeccionMov key={s.seccion_id} s={s} puede={puede} abierta={abierta === s.seccion_id} descuadra={descuadra(s)}
+                <FilaSeccionMov key={s.seccion_id} s={s} v={mvSec[s.seccion_id]} puedeVotos={mv?.puede_editar === true}
+                  onMetaVotos={async (val) => { await pedir(`/meta-votos/secciones/${s.seccion_id}`, "PUT", { meta: val }); await cargarMv(); avisar(`Meta de votos de la sección ${s.seccion} guardada`); }}
+                  puede={puede} abierta={abierta === s.seccion_id} descuadra={descuadra(s)}
                   onAbrir={() => setAbierta(abierta === s.seccion_id ? null : s.seccion_id)}
                   onMeta={async (v) => { await pedir(`/movilizacion/secciones/${s.seccion_id}`, "PUT", { meta: v }); await recargar(); avisar(`Meta de la sección ${s.seccion} guardada`); }}
                   onRepartir={() => repartirCasillas(s)} recargar={recargar} ocupado={ocupado} />
@@ -514,27 +541,134 @@ function Movilizacion({ datos, puede, recargar, avisar }) {
             </tbody>
           </table>
         </div>
+        <div className="pl-nota-ind">* Voto duro: indicativo, no es voto asegurado.</div>
       </section>
     </div>
   );
 }
 
-function FilaSeccionMov({ s, puede, abierta, descuadra, onAbrir, onMeta, onRepartir, recargar, ocupado }) {
-  const pct = s.mov_meta != null && s.lista_nominal ? (s.mov_meta / s.lista_nominal * 100).toFixed(1) + "%" : "—";
+// ═══════════════════════════════ Meta de votos (fase 6c)
+// La edita solo el admin de la campaña; los coordinadores la consultan. Todo sale de la campaña:
+// su tipo de elección, su partido y los años que haya en la base (nada fijo).
+function MetaVotos({ mv, error, recargar, avisar }) {
+  const cfg = mv?.config;
+  const ref = mv?.referencia || {};
+  const r = mv?.resumen || {};
+  const puede = mv?.puede_editar === true;
+  const [modo, setModo] = useState("porcentaje");
+  const [pct, setPct] = useState("");
+  const [total, setTotal] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [err, setErr] = useState(null);
+  useEffect(() => {
+    if (!mv) return;
+    setModo(cfg?.modo || "porcentaje");
+    setPct(cfg?.porcentaje != null ? String(Number(cfg.porcentaje)) : "");
+    setTotal(cfg?.total != null ? String(cfg.total) : "");
+  }, [mv, cfg?.modo, cfg?.porcentaje, cfg?.total]);
+  if (error) return <section className="pl-card"><div className="pl-error">No se pudo cargar la meta de votos: {error}</div></section>;
+  if (!mv) return <section className="pl-card"><div className="pl-tn">Calculando votantes esperados y voto duro…</div></section>;
+
+  const sugerido = ref.primer_lugar?.pct;
+  async function accion(fn, texto) {
+    setOcupado(true); setErr(null);
+    try { await fn(); await recargar(); avisar(texto); }
+    catch (e) { setErr(e.message); }
+    finally { setOcupado(false); }
+  }
+  const guardar = () => accion(() => pedir("/meta-votos", "PUT", modo === "porcentaje"
+    ? { modo, porcentaje: Number(pct) } : { modo, total: Number(total) }), "Meta de votos guardada");
+  const valido = modo === "porcentaje" ? Number(pct) > 0 && Number(pct) <= 100 : Number(total) > 0;
+  const descuadre = r.meta_total != null && r.suma_secciones != null && Number(r.suma_secciones) !== Number(r.meta_total);
+
+  return (
+    <section className="pl-card">
+      <div className="pl-card-cab">
+        <h3>Meta de votos</h3>
+        {!puede && <span className="pl-tn">La define el admin de la campaña</span>}
+      </div>
+      <p className="pl-tn pl-explica">
+        Votantes esperados por sección = lista nominal × participación de la última elección
+        ({ref.anio ?? "—"}{ref.participacion != null ? `: ${ref.participacion}% en el ámbito` : ""}).
+        {ref.primer_lugar && <> En {ref.anio}, el primer lugar fue <b>{ref.primer_lugar.nombre}</b> con {ref.primer_lugar.pct}%; tu bloque sacó {ref.propio?.pct ?? "—"}%.</>}
+      </p>
+      {puede && (
+        <div className="pl-mv-form">
+          <div className="pl-modos" role="radiogroup" aria-label="Cómo se fija la meta de votos">
+            {[["porcentaje", "Porcentaje de los votantes esperados"], ["total", "Número de votos"]].map(([id, t]) => (
+              <label key={id} className={"pl-modo" + (modo === id ? " on" : "")}>
+                <input type="radio" name="modo-votos" checked={modo === id} disabled={ocupado} onChange={() => setModo(id)} />
+                <span><b>{t}</b></span>
+              </label>
+            ))}
+          </div>
+          <div className="pl-global">
+            {modo === "porcentaje"
+              ? <><input inputMode="decimal" value={pct} aria-label="Meta en porcentaje de los votantes esperados" placeholder={sugerido != null ? String(sugerido) : "%"}
+                    onChange={(e) => setPct(e.target.value.replace(/[^\d.]/g, ""))} /><span>%</span>
+                  {sugerido != null && <button className="pl-btn sec" disabled={ocupado} onClick={() => setPct(String(sugerido))}>Usar sugerido ({sugerido}%)</button>}</>
+              : <input inputMode="numeric" value={total} aria-label="Meta en número de votos" placeholder="votos"
+                  onChange={(e) => setTotal(e.target.value.replace(/\D/g, ""))} />}
+            <button className="pl-btn" disabled={ocupado || !valido} onClick={guardar}>Guardar</button>
+            {cfg && <button className="pl-btn sec" disabled={ocupado}
+              onClick={() => { if (window.confirm("¿Quitar la meta de votos de la campaña?")) accion(() => pedir("/meta-votos", "PUT", { modo: null }), "Meta de votos quitada"); }}>Quitar meta</button>}
+          </div>
+        </div>
+      )}
+      <div className="pl-kpis">
+        <div className="pl-kpi"><span>Votantes esperados</span><b>{fmt(r.votantes_esperados)}</b></div>
+        <div className="pl-kpi"><span>Meta de votos</span><b>{fmt(r.meta_total)}</b>
+          <small>{r.pct_de_esperados != null ? `${r.pct_de_esperados}% de los esperados` : "sin meta"}</small></div>
+        <div className="pl-kpi"><span>Voto duro <em className="pl-ind">indicativo</em></span><b>{fmt(r.voto_duro)}</b>
+          <small>no es voto asegurado</small></div>
+        <div className="pl-kpi"><span>Debe aportar la movilización</span><b>{fmt(r.por_movilizar)}</b></div>
+        <div className="pl-kpi"><span>Meta de movilización</span><b>{fmt(r.meta_movilizacion)}</b>
+          <small>{r.secciones_no_alcanza ? `no alcanza en ${r.secciones_no_alcanza} secciones` : (r.meta_total != null ? "alcanza en todas" : "")}</small></div>
+      </div>
+      {r.secciones_no_alcanza > 0 && (
+        <div className="pl-alerta">
+          En {fmt(r.secciones_no_alcanza)} secciones la meta de movilización es menor que lo que debe aportar: faltan {fmt(r.faltante_movilizacion)} personas.
+          Ajusta la meta de movilización de esas secciones (filtro «La movilización no alcanza»).
+        </div>
+      )}
+      {descuadre && (
+        <div className="pl-alerta">
+          Con los ajustes por sección ({r.secciones_ajustadas}), las secciones suman {fmt(r.suma_secciones)} y la meta es {fmt(r.meta_total)}.
+          {puede && <> <button className="pl-link" disabled={ocupado}
+            onClick={() => { if (window.confirm("¿Quitar los ajustes y volver al reparto por votantes esperados?")) accion(() => pedir("/meta-votos/ajustes", "DELETE"), "Ajustes quitados"); }}>Quitar ajustes</button></>}
+        </div>
+      )}
+      <div className="pl-nota-ind">
+        El voto duro es una referencia: votantes esperados × el porcentaje más bajo de tu bloque en las elecciones disponibles. No es voto asegurado.
+      </div>
+      {err && <div className="pl-error">{err}</div>}
+    </section>
+  );
+}
+
+function FilaSeccionMov({ s, v, puedeVotos, onMetaVotos, puede, abierta, descuadra, onAbrir, onMeta, onRepartir, recargar, ocupado }) {
+  const brecha = v?.brecha;
   return (
     <>
       <tr className={abierta ? "on" : undefined}>
         <td><b>{s.seccion}</b></td>
         <td><span className={"pl-tipo " + (s.tipo_votante || "sin")}>{ETIQUETA_VOTANTE[s.tipo_votante] || "Sin datos"}</span></td>
         <td className="n">{fmt(s.lista_nominal)}</td>
-        <td className="n">{s.n_casillas}</td>
-        <td className="n"><CeldaNumero valor={s.mov_meta} deshabilitado={!puede} onGuardar={onMeta} etiqueta={`Meta de la sección ${s.seccion}`} /></td>
-        <td className="n">{pct}</td>
+        <td className="n" title={v?.participacion != null ? `Participación ${v.participacion}%` : undefined}>{fmt(v?.votantes_esperados)}</td>
+        <td className="n">{puedeVotos && v?.meta_reparto != null
+          ? <CeldaNumero valor={v.meta_ajuste ?? null} placeholder={fmt(v.meta_reparto)}
+              onGuardar={onMetaVotos} etiqueta={`Meta de votos de la sección ${s.seccion} (vacío = reparto)`} ancho={76} />
+          : <span className="pl-num">{fmt(v?.meta_votos)}</span>}
+          {v?.meta_ajuste != null && <span className="pl-tn" title={`Ajustada a mano · reparto: ${fmt(v.meta_reparto)}`}> ✎</span>}</td>
+        <td className="n pl-ind-cel" title={v?.pct_piso != null ? `${v.pct_piso}% (${v.anio_piso}) · indicativo` : undefined}>{fmt(v?.voto_duro)}</td>
+        <td className="n">{fmt(v?.por_movilizar)}</td>
+        <td className="n"><CeldaNumero valor={s.mov_meta} deshabilitado={!puede} onGuardar={onMeta} etiqueta={`Meta de movilización de la sección ${s.seccion}`} /></td>
+        <td className="n">{brecha == null ? "—" : brecha < 0 ? <span className="pl-mal">faltan {fmt(-brecha)}</span> : <span className="pl-bien">sí</span>}</td>
         <td className={"n" + (descuadra ? " pl-mal" : "")}>{s.casillas_con_meta ? fmt(s.suma_casillas) : "—"}{descuadra && " ⚠"}</td>
         <td><button className="pl-link" onClick={onAbrir}>{abierta ? "Ocultar" : "Casillas"}</button></td>
       </tr>
       {abierta && (
-        <tr className="pl-sub"><td colSpan={8}>
+        <tr className="pl-sub"><td colSpan={11}>
           <Casillas s={s} puede={puede} onRepartir={onRepartir} recargar={recargar} ocupado={ocupado} descuadra={descuadra} />
         </td></tr>
       )}

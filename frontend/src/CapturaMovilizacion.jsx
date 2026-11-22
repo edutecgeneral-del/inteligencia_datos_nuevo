@@ -3,6 +3,8 @@
 // Hereda el contexto (campaña/ámbito/secciones) del backend protegido — no se teclea nada libre.
 // Flujo: elegir sección de jornada → por cada persona: coordenada (GPS o clic) → confirmar
 // casilla → estatus → fotos → guardar. La sección se hereda de la jornada; sólo se confirma casilla.
+// Fase 6c: una persona = un registro que avanza. Se registra una sola vez (normalmente como
+// Contactada) y después, en «Mis personas», se marca Transportada (opcional) y Votó.
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useLeaflet } from "./useLeaflet.js";
 import "./CapturaMovilizacion.css";
@@ -11,11 +13,14 @@ const API = (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api";
 // Origen del backend, para prefijar rutas de fotos relativas si hiciera falta.
 const ORIGEN = (import.meta.env.VITE_API_URL || "http://localhost:3001").replace(/\/api.*$/, "");
 
+// La clave interna «confirmado» se muestra como «Votó».
 const ESTATUS = [
   { clave: "contactado",   etiqueta: "Contactado",   color: "#e0a52a" },
   { clave: "transportado", etiqueta: "Transportado", color: "#1F5D8A" },
-  { clave: "confirmado",   etiqueta: "Confirmado",   color: "#2e9e5b" },
+  { clave: "confirmado",   etiqueta: "Votó",         color: "#2e9e5b" },
 ];
+const ETIQUETA_ESTATUS = Object.fromEntries(ESTATUS.map((e) => [e.clave, e]));
+const hora = (t) => (t ? new Date(t).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) : "");
 
 // Comprime una imagen de la cámara a JPEG (~1280px) para no subir 5 MB por foto.
 function comprimir(file, max = 1280, calidad = 0.72) {
@@ -89,11 +94,44 @@ function Capturador({ L, ctx, jornada, cabecera, onCambiarSeccion }) {
   const [geo, setGeo] = useState(null);            // sección detectada
   const [casillas, setCasillas] = useState([]);
   const [casilla, setCasilla] = useState("");
-  const [estatus, setEstatus] = useState("confirmado");
+  const [estatus, setEstatus] = useState("contactado");
+  const [referencia, setReferencia] = useState("");
+  const [vista, setVista] = useState("registrar");  // registrar | personas
+  const [personas, setPersonas] = useState(null);
+  const [avanzando, setAvanzando] = useState(null);  // id en proceso
   const [fotos, setFotos] = useState([]);          // dataURLs
   const [guardando, setGuardando] = useState(false);
   const [msg, setMsg] = useState(null);            // { tipo, texto }
-  const [nCapturados, setNCapturados] = useState(0);
+
+  const cargarPersonas = useCallback(() => {
+    fetch(`${API}/captura/movilizacion/personas?seccion_id=${jornada.seccion_id}`, { credentials: "include", headers: cabecera })
+      .then((r) => r.json()).then((d) => { if (d.ok) setPersonas(d.personas || []); }).catch(() => {});
+  }, [jornada.seccion_id]);
+  useEffect(() => { cargarPersonas(); }, [cargarPersonas]);
+  // El mapa vive oculto mientras se ve «Mis personas»: al volver, Leaflet recalcula su tamaño.
+  useEffect(() => {
+    if (vista === "registrar" && mapaRef.current) setTimeout(() => { try { mapaRef.current.invalidateSize(); } catch { /* sin mapa */ } }, 50);
+  }, [vista]);
+
+  const avanzar = async (p, paso) => {
+    const texto = paso === "voto" ? "¿Confirmas que esta persona ya votó?" : "¿Marcar a esta persona como transportada?";
+    if (!window.confirm(texto)) return;
+    setAvanzando(p.id); setMsg(null);
+    try {
+      const r = await fetch(`${API}/captura/movilizacion/${p.id}/avance`, {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json", ...cabecera },
+        body: JSON.stringify({ paso }),
+      });
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.error || "No se pudo actualizar");
+      setPersonas((prev) => (prev || []).map((x) => (x.id === p.id ? { ...x, ...d.persona } : x)));
+    } catch (e) {
+      setMsg({ tipo: "err", texto: e.message });
+    } finally { setAvanzando(null); }
+  };
+  const nPersonas = personas?.length ?? 0;
+  const nVotaron = (personas || []).filter((p) => p.estatus === "confirmado").length;
 
   // Casillas de la sección de jornada.
   useEffect(() => {
@@ -158,15 +196,15 @@ function Capturador({ L, ctx, jornada, cabecera, onCambiarSeccion }) {
         body: JSON.stringify({
           lat: coord.lat, lon: coord.lon, captura_modo: coord.modo, captura_precision: coord.precision,
           estatus, seccion_padron: jornada.seccion, seccion_confirmada: jornada.seccion_id,
-          casilla_confirmada: casilla, fotos,
+          casilla_confirmada: casilla, fotos, referencia: referencia.trim() || null,
         }),
       });
       const d = await r.json();
       if (!d.ok) throw new Error(d.error || "Error al guardar");
-      setNCapturados((n) => n + 1);
-      setMsg({ tipo: "ok", texto: `Punto guardado (#${d.id})` });
-      // Reset para el siguiente, conservando la sección de jornada.
-      setCoord(null); setGeo(null); setCasilla(""); setEstatus("confirmado"); setFotos([]);
+      setMsg({ tipo: "ok", texto: `Persona registrada como ${ETIQUETA_ESTATUS[estatus].etiqueta} (#${d.id})` });
+      cargarPersonas();
+      // Reset para la siguiente, conservando la sección de jornada.
+      setCoord(null); setGeo(null); setCasilla(""); setEstatus("contactado"); setReferencia(""); setFotos([]);
       if (marcadorRef.current && mapaRef.current) { mapaRef.current.removeLayer(marcadorRef.current); marcadorRef.current = null; }
     } catch (e) {
       setMsg({ tipo: "err", texto: e.message });
@@ -178,11 +216,24 @@ function Capturador({ L, ctx, jornada, cabecera, onCambiarSeccion }) {
       <div className="cap-barra">
         <div>
           <div className="cap-jornada">Sección {jornada.seccion}</div>
-          <div className="cap-contador">{nCapturados} capturados hoy</div>
+          <div className="cap-contador">{nPersonas} personas · {nVotaron} ya votaron</div>
         </div>
         <button className="cap-cambiar" onClick={onCambiarSeccion}>Cambiar</button>
       </div>
 
+      <div className="cap-vistas" role="tablist">
+        <button role="tab" aria-selected={vista === "registrar"} className={"cap-vista" + (vista === "registrar" ? " on" : "")}
+          onClick={() => setVista("registrar")}>Registrar persona</button>
+        <button role="tab" aria-selected={vista === "personas"} className={"cap-vista" + (vista === "personas" ? " on" : "")}
+          onClick={() => { setVista("personas"); cargarPersonas(); }}>Mis personas ({nPersonas - nVotaron} por votar)</button>
+      </div>
+
+      {vista === "personas" && (
+        <MisPersonas personas={personas} avanzando={avanzando} onAvanzar={avanzar} msg={msg} />
+      )}
+
+      <div className={vista === "registrar" ? undefined : "cap-oculto"}>
+      <p className="cap-ayuda">Registra a cada persona <b>una sola vez</b>. Cuando la lleves o vote, márcala en «Mis personas».</p>
       <div ref={mapRef} className="cap-mapa" />
 
       <div className="cap-acciones">
@@ -209,7 +260,11 @@ function Capturador({ L, ctx, jornada, cabecera, onCambiarSeccion }) {
         ))}
       </select>
 
-      <label className="cap-lbl">Estatus</label>
+      <label className="cap-lbl">Nombre o referencia (opcional)</label>
+      <input className="cap-select" value={referencia} maxLength={80} placeholder="Para reconocerla después en «Mis personas»"
+        onChange={(e) => setReferencia(e.target.value)} />
+
+      <label className="cap-lbl">¿En qué paso va?</label>
       <div className="cap-estatus">
         {ESTATUS.map((s) => (
           <button key={s.clave} className={"cap-est" + (estatus === s.clave ? " on" : "")}
@@ -234,11 +289,55 @@ function Capturador({ L, ctx, jornada, cabecera, onCambiarSeccion }) {
         )}
       </div>
 
-      {msg && <div className={"cap-msg " + (msg.tipo === "ok" ? "ok" : "err")}>{msg.texto}</div>}
+      {msg && vista === "registrar" && <div className={"cap-msg " + (msg.tipo === "ok" ? "ok" : "err")}>{msg.texto}</div>}
 
       <button className="cap-guardar" disabled={guardando || !coord || !casilla} onClick={guardar}>
-        {guardando ? "Guardando…" : "Guardar punto"}
+        {guardando ? "Guardando…" : "Guardar persona"}
       </button>
+      </div>
+    </div>
+  );
+}
+
+// Lista de las personas que registró este capturista en la sección: se avanzan con un toque.
+function MisPersonas({ personas, avanzando, onAvanzar, msg }) {
+  const [filtro, setFiltro] = useState("por_votar");
+  if (!personas) return <div className="cap-cargando">Cargando…</div>;
+  const porVotar = personas.filter((p) => p.estatus !== "confirmado");
+  const votaron = personas.filter((p) => p.estatus === "confirmado");
+  const lista = filtro === "por_votar" ? porVotar : votaron;
+  return (
+    <div className="cap-personas">
+      <div className="cap-filtros">
+        <button className={"cap-filtro" + (filtro === "por_votar" ? " on" : "")} onClick={() => setFiltro("por_votar")}>Por votar ({porVotar.length})</button>
+        <button className={"cap-filtro" + (filtro === "votaron" ? " on" : "")} onClick={() => setFiltro("votaron")}>Ya votaron ({votaron.length})</button>
+      </div>
+      {msg && msg.tipo === "err" && <div className="cap-msg err">{msg.texto}</div>}
+      {lista.length === 0 && <div className="cap-vacio">{filtro === "por_votar" ? "No hay personas pendientes." : "Aún no hay personas que hayan votado."}</div>}
+      {lista.map((p) => {
+        const e = ETIQUETA_ESTATUS[p.estatus] || { etiqueta: p.estatus, color: "#888" };
+        return (
+          <div key={p.id} className={"cap-persona" + (p.valido ? "" : " invalida")}>
+            <div className="cap-persona-txt">
+              <div className="cap-persona-h">{p.referencia || `Persona #${p.id}`}</div>
+              <div className="cap-persona-sub">
+                Casilla {p.casilla || "—"} · registrada {hora(p.capturado_en)}
+                {p.transportado && " · 🚐 transportada"}
+                {p.voto_en && p.estatus === "confirmado" && ` · votó ${hora(p.voto_en)}`}
+              </div>
+              <span className="cap-chip" style={{ background: e.color }}>{p.valido ? e.etiqueta : "No válida"}</span>
+            </div>
+            {p.valido && p.estatus !== "confirmado" && (
+              <div className="cap-persona-acc">
+                {p.estatus === "contactado" && (
+                  <button className="cap-paso trans" disabled={avanzando === p.id} onClick={() => onAvanzar(p, "transportado")}>🚐 Transportada</button>
+                )}
+                <button className="cap-paso voto" disabled={avanzando === p.id} onClick={() => onAvanzar(p, "voto")}>✓ Votó</button>
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

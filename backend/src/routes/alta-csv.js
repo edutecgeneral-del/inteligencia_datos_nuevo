@@ -18,17 +18,12 @@ import { asignarContrasena, rolUsaTablero } from "../lib/credenciales.js";
 
 const router = Router();
 
-// Resuelve la campaña activa a partir del contexto. Sigue el patrón del sistema
-// (como el geoportal): si el contexto trae campana_id se usa; si no, se deriva del
-// ámbito con core.territorio_campana_activa(ambito). Devuelve { campana_id, ambito_id } o null.
+// La campaña es la elegida por el usuario (cabecera x-campana-id), ya validada por
+// requierePermiso; el ámbito sale de esa campaña. Los datos son de la campaña, nunca
+// del ámbito: dos clientes pueden trabajar el mismo ámbito. Devuelve null si no hay campaña.
 async function resolverCampana(ctx) {
-  let campanaId = ctx?.campana_id ?? null;
-  const ambitoId = ctx?.ambito_id ?? null;
-  if (!campanaId && ambitoId != null) {
-    const r = await pool.query(`SELECT ${SCHEMA}.territorio_campana_activa($1) AS c`, [ambitoId]);
-    campanaId = r.rows[0]?.c ?? null;
-  }
-  return campanaId ? { campana_id: campanaId, ambito_id: ambitoId } : null;
+  const campanaId = ctx?.campana_id ?? null;
+  return campanaId ? { campana_id: campanaId, ambito_id: ctx?.ambito_id ?? null } : null;
 }
 
 // — Utilidades de parseo —

@@ -23,18 +23,23 @@
 //   POST /api/territorio/planeacion/movilizacion/repartir-casillas      { seccion_id? }
 //   GET  /api/territorio/planeacion/movilizacion/casillas/:seccion_id
 //   PUT  /api/territorio/planeacion/movilizacion/casillas         { seccion_id, casilla_clave, meta }
+//   GET  /api/territorio/planeacion/meta-votos                     (fase 6c: meta de votos, voto duro, brecha)
+//   PUT  /api/territorio/planeacion/meta-votos                     { modo: porcentaje|total|null, porcentaje?, total? }  (solo admin)
+//   PUT  /api/territorio/planeacion/meta-votos/secciones/:seccion_id { meta: número | null }  (solo admin; null = reparto)
+//   DELETE /api/territorio/planeacion/meta-votos/ajustes           (solo admin; quita los ajustes por sección)
 //   GET  /api/territorio/planeacion/rutas
 //   POST /api/territorio/planeacion/rutas                         { coords:[[lng,lat],…], fecha_ruta, brigada, responsable }
 //   PUT  /api/territorio/planeacion/rutas/:id                     (mismos campos)
 //   DELETE /api/territorio/planeacion/rutas/:id
 import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
-import { requiereAuth, requierePermiso, PERMISO_TERRITORIO } from "../middleware/auth.js";
+import { requiereAuth, requierePermiso, PERMISO_TERRITORIO, PERMISO_MODULOS } from "../middleware/auth.js";
 import { consultaCampana, enCampana } from "../lib/campana.js";
 
 const router = Router();
 const lectura = [requiereAuth, requierePermiso("consultar")];
 const edicion = [requiereAuth, requierePermiso(PERMISO_TERRITORIO)];   // admin y coordinadores
+const soloAdmin = [requiereAuth, requierePermiso(PERMISO_MODULOS)];    // meta de votos: solo el admin (fase 6c)
 const BASE = "/territorio/planeacion";
 const TIPOS_VOTANTE = ["duro", "blando", "oposicion"];
 
@@ -354,6 +359,73 @@ router.put(`${BASE}/movilizacion/casillas`, ...edicion, async (req, res) => {
     }
     res.json({ ok: true });
   } catch (e) { responder(res, e, "meta casilla"); }
+});
+
+// ─────────────────────────────────────────────── meta de votos (fase 6c)
+// Votantes esperados por sección (lista nominal × participación de la última elección del tipo),
+// voto duro INDICATIVO (piso histórico del bloque del partido de la campaña), meta de votos
+// (porcentaje o total, repartida por votantes esperados y ajustable por sección), lo que debe
+// aportar la movilización y si su meta alcanza. La ven todos; la edita solo el admin.
+router.get(`${BASE}/meta-votos`, ...lectura, async (req, res) => {
+  try {
+    const r = await consultaCampana(req, `SELECT ${SCHEMA}.meta_votos($1) AS m`, [req.contexto.campana_id]);
+    res.json({ ok: true, ...r.rows[0].m, puede_editar: req.contexto.permisos?.[PERMISO_MODULOS] === true });
+  } catch (e) { responder(res, e, "meta de votos"); }
+});
+
+router.put(`${BASE}/meta-votos`, ...soloAdmin, async (req, res) => {
+  const b = req.body || {};
+  try {
+    const camp = req.contexto.campana_id;
+    if (b.modo === null) {
+      await consultaCampana(req, `DELETE FROM ${SCHEMA}.campana_meta_votos WHERE campana_id = $1`, [camp]);
+      return res.json({ ok: true });
+    }
+    if (!["porcentaje", "total"].includes(b.modo)) throw new ErrorCaptura("Elige porcentaje o número de votos");
+    let pct = null, total = null;
+    if (b.modo === "porcentaje") {
+      pct = Number(b.porcentaje);
+      if (!Number.isFinite(pct) || pct <= 0 || pct > 100) throw new ErrorCaptura("El porcentaje debe ser mayor que 0 y hasta 100");
+      pct = Math.round(pct * 100) / 100;
+    } else {
+      total = Number(b.total);
+      if (!Number.isInteger(total) || total <= 0 || total > 100_000_000) throw new ErrorCaptura("El número de votos debe ser un entero mayor que 0");
+    }
+    await consultaCampana(req,
+      `INSERT INTO ${SCHEMA}.campana_meta_votos (campana_id, modo, porcentaje, total, actualizado_en)
+       VALUES ($1, $2, $3, $4, now())
+       ON CONFLICT (campana_id) DO UPDATE SET modo = EXCLUDED.modo, porcentaje = EXCLUDED.porcentaje,
+         total = EXCLUDED.total, actualizado_en = now()`,
+      [camp, b.modo, pct, total]);
+    res.json({ ok: true });
+  } catch (e) { responder(res, e, "meta de votos guardar"); }
+});
+
+router.put(`${BASE}/meta-votos/secciones/:seccion_id`, ...soloAdmin, async (req, res) => {
+  const seccion = Number.parseInt(req.params.seccion_id, 10);
+  try {
+    if (!Number.isInteger(seccion)) throw new ErrorCaptura("Sección inválida");
+    const meta = metaOpcional(req.body?.meta, "La meta de votos", 1_000_000);
+    const { ambito_id: ambito, campana_id: camp } = req.contexto;
+    await enCampana(camp, async (db) => {
+      await seccionDelAmbito(db, ambito, seccion);
+      if (meta === null) {
+        await db.query(`DELETE FROM ${SCHEMA}.campana_meta_votos_seccion WHERE campana_id = $1 AND seccion_id = $2`, [camp, seccion]);
+      } else {
+        await db.query(
+          `INSERT INTO ${SCHEMA}.campana_meta_votos_seccion (campana_id, seccion_id, meta) VALUES ($1, $2, $3)
+           ON CONFLICT (campana_id, seccion_id) DO UPDATE SET meta = EXCLUDED.meta`, [camp, seccion, meta]);
+      }
+    });
+    res.json({ ok: true });
+  } catch (e) { responder(res, e, "meta de votos sección"); }
+});
+
+router.delete(`${BASE}/meta-votos/ajustes`, ...soloAdmin, async (req, res) => {
+  try {
+    const r = await consultaCampana(req, `DELETE FROM ${SCHEMA}.campana_meta_votos_seccion WHERE campana_id = $1`, [req.contexto.campana_id]);
+    res.json({ ok: true, quitados: r.rowCount });
+  } catch (e) { responder(res, e, "meta de votos ajustes"); }
 });
 
 // ─────────────────────────────────────────────── rutas

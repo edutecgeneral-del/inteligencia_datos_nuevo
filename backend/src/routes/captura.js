@@ -94,8 +94,10 @@ router.post("/captura/movilizacion",
     const ctx = req.contexto;
     const {
       lat, lon, captura_modo, captura_precision, estatus,
-      seccion_padron, seccion_confirmada, casilla_confirmada, fotos,
+      seccion_padron, seccion_confirmada, casilla_confirmada, fotos, referencia,
     } = req.body || {};
+    // Nombre o referencia opcional para reconocer a la persona en «Mis personas» (fase 6c).
+    const ref = typeof referencia === "string" ? (referencia.trim().replace(/\s+/g, " ").slice(0, 80) || null) : null;
 
     if (Number.isNaN(parseFloat(lat)) || Number.isNaN(parseFloat(lon))) {
       return res.status(400).json({ ok: false, error: "Falta la coordenada" });
@@ -119,13 +121,13 @@ router.post("/captura/movilizacion",
         `INSERT INTO ${SCHEMA}.movilizacion_punto
            (campana_id, ambito_id, capturado_por, membresia_id, estatus, lat, lon,
             captura_modo, captura_precision, seccion_padron, seccion_detectada,
-            seccion_confirmada, casilla_confirmada, capturista_reasignado, valido)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true)
+            seccion_confirmada, casilla_confirmada, capturista_reasignado, valido, referencia)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true,$15)
          RETURNING id`,
         [ctx.campana_id, ctx.ambito_id, req.usuario.id, ctx.membresia_id, estatus, lat, lon,
          captura_modo || "gps", captura_precision ?? null,
          seccion_padron || null, seccionDetectada, seccionConf,
-         casilla_confirmada || null, reasignado]
+         casilla_confirmada || null, reasignado, ref]
       );
       const puntoId = ins.rows[0].id;
 
@@ -154,6 +156,65 @@ router.post("/captura/movilizacion",
     } catch (e) {
       console.error("✗ captura movilización:", e.message);
       res.status(500).json({ ok: false, error: "No se pudo guardar el punto" });
+    }
+  }
+);
+
+/* Fase 6c — una persona, un registro que avanza: contactado → (transportado) → votó.
+   El estatus interno «confirmado» es «Votó». El transporte es opcional. Cada capturista ve y
+   avanza solo SUS personas de la campaña elegida (nunca de otra campaña ni de otro capturista). */
+router.get("/captura/movilizacion/personas",
+  requiereAuth, requierePermiso("capturar"), exigeModulo("movilizacion"),
+  async (req, res) => {
+    const ctx = req.contexto;
+    const seccion = req.query.seccion_id ? Number.parseInt(req.query.seccion_id, 10) : null;
+    try {
+      const r = await pool.query(
+        `SELECT p.id, p.estatus, p.transportado, p.casilla_confirmada AS casilla, s.seccion, p.referencia,
+                p.capturado_en, p.transportado_en, p.voto_en, p.valido, p.foto1
+           FROM ${SCHEMA}.movilizacion_punto p
+           LEFT JOIN geo.secciones s ON s.id = p.seccion_confirmada
+          WHERE p.campana_id = $1 AND p.capturado_por = $2
+            AND ($3::int IS NULL OR p.seccion_confirmada = $3)
+          ORDER BY (p.estatus = 'confirmado'), p.capturado_en DESC
+          LIMIT 500`,
+        [ctx.campana_id, req.usuario.id, Number.isInteger(seccion) ? seccion : null]);
+      res.json({ ok: true, personas: r.rows });
+    } catch (e) {
+      console.error("✗ captura personas:", e.message);
+      res.status(500).json({ ok: false, error: "No se pudieron cargar tus registros" });
+    }
+  }
+);
+
+const PASOS = {
+  transportado: { estatus: "transportado", desde: ["contactado"] },
+  voto:         { estatus: "confirmado",   desde: ["contactado", "transportado"] },
+};
+router.post("/captura/movilizacion/:id/avance",
+  requiereAuth, requierePermiso("capturar"), exigeModulo("movilizacion"),
+  async (req, res) => {
+    const ctx = req.contexto;
+    const id = Number.parseInt(req.params.id, 10);
+    const paso = PASOS[req.body?.paso];
+    if (!Number.isInteger(id)) return res.status(400).json({ ok: false, error: "Registro inválido" });
+    if (!paso) return res.status(400).json({ ok: false, error: "Paso inválido" });
+    try {
+      const r = await pool.query(
+        `UPDATE ${SCHEMA}.movilizacion_punto SET estatus = $4, actualizado_en = now()
+          WHERE id = $1 AND campana_id = $2 AND capturado_por = $3 AND valido AND estatus = ANY($5::text[])
+          RETURNING id, estatus, transportado, transportado_en, voto_en`,
+        [id, ctx.campana_id, req.usuario.id, paso.estatus, paso.desde]);
+      if (r.rows.length) return res.json({ ok: true, persona: r.rows[0] });
+      const ex = await pool.query(
+        `SELECT estatus, valido FROM ${SCHEMA}.movilizacion_punto WHERE id = $1 AND campana_id = $2 AND capturado_por = $3`,
+        [id, ctx.campana_id, req.usuario.id]);
+      if (!ex.rows.length) return res.status(404).json({ ok: false, error: "Ese registro no es tuyo o no existe" });
+      if (!ex.rows[0].valido) return res.status(409).json({ ok: false, error: "El coordinador marcó este registro como no válido" });
+      return res.status(409).json({ ok: false, error: ex.rows[0].estatus === "confirmado" ? "Esta persona ya votó" : "Ese paso ya está hecho" });
+    } catch (e) {
+      console.error("✗ captura avance:", e.message);
+      res.status(500).json({ ok: false, error: "No se pudo actualizar" });
     }
   }
 );

@@ -193,6 +193,23 @@ router.get("/geoportal/movilizacion-metricas", ...acceso, async (req, res) => {
   }
 });
 
+// Meta de votos (fase 6c): resumen y referencia (sin el detalle por sección) para el panel.
+// El voto duro es INDICATIVO: no es voto asegurado.
+router.get("/geoportal/movilizacion-votos", ...acceso, async (req, res) => {
+  try {
+    const r = await consultaCampana(req, `SELECT ${SCHEMA}.meta_votos($1) AS m`, [req.contexto.campana_id]);
+    const m = r.rows[0].m || {};
+    const sec = req.query.seccion_id ? Number.parseInt(req.query.seccion_id, 10) : null;
+    res.json({
+      ok: true, config: m.config, referencia: m.referencia, resumen: m.resumen,
+      seccion: Number.isInteger(sec) ? (m.secciones || []).find((x) => x.seccion_id === sec) || null : undefined,
+    });
+  } catch (e) {
+    console.error("geoportal/movilizacion-votos", e.message);
+    res.status(500).json({ error: "No se pudo cargar la meta de votos." });
+  }
+});
+
 // Semáforo de una sección.
 router.get("/geoportal/movilizacion-seccion/:seccionId", ...acceso, async (req, res) => {
   const seccionId = parseInt(req.params.seccionId, 10);
