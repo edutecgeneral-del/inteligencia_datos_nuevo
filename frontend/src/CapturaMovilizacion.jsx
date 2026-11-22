@@ -23,7 +23,7 @@ const ETIQUETA_ESTATUS = Object.fromEntries(ESTATUS.map((e) => [e.clave, e]));
 const hora = (t) => (t ? new Date(t).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) : "");
 
 // Comprime una imagen de la cámara a JPEG (~1280px) para no subir 5 MB por foto.
-function comprimir(file, max = 1280, calidad = 0.72) {
+export function comprimir(file, max = 1280, calidad = 0.72) {
   return new Promise((resolve) => {
     const img = new Image();
     const fr = new FileReader();

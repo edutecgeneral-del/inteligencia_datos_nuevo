@@ -155,6 +155,15 @@ export const BRIGADEO_EFECTIVO = {
 };
 
 // Semáforo de movilización por casilla (personas que votaron vs meta de la casilla).
+// Incidencias de la jornada (Defensa del voto, 7b): gravedad en semáforo que elige quien
+// reporta; la casilla toma el color de su incidencia abierta más grave.
+export const GRAVEDAD_INCIDENCIA = {
+  rojo:     { etiqueta: 'Grave (se detuvo o hay riesgo)', color: '#d14040' },
+  amarillo: { etiqueta: 'Media (afecta, la casilla sigue)', color: '#e0a52a' },
+  verde:    { etiqueta: 'Leve (no afecta la votación)',   color: '#2e9e5b' },
+  atendida: { etiqueta: 'Atendidas',                       color: '#9a94ab' },
+};
+
 export const SEMAFORO_MOV = {
   verde:    { etiqueta: 'Verde (>80% de meta)',   color: '#2e9e5b' },
   amarillo: { etiqueta: 'Amarillo (50–80%)',      color: '#e0a52a' },
@@ -780,6 +789,36 @@ export const CAPAS = [
         ['Votaron', p.confirmados != null ? String(p.confirmados) : '—'],
         ['Meta', p.meta != null ? String(p.meta) : '—'],
         ['Avance', p.pct != null ? `${p.pct}%` : '—'],
+        ['Ubicación', p.ubicacion || '—'],
+      ],
+    }),
+  },
+
+  // Incidencias de la jornada (Defensa del voto): un punto por casilla con incidencias,
+  // del color de su incidencia abierta más grave.
+  {
+    id: 'defensa_incidencias',
+    nombre: 'Incidencias de la jornada',
+    grupo: 'movilizacion',
+    escala: 'seccion',
+    geom: 'punto',
+    radio: 7,
+    endpoint: '/api/geoportal/defensa-incidencias',
+    activaPorDefecto: false,
+    claveFiltro: (p) => String(p.seccion),
+    categoria: {
+      campo: 'gravedad',
+      valores: ['rojo', 'amarillo', 'verde', 'atendida'],
+      etiqueta: (v) => (GRAVEDAD_INCIDENCIA[v] || { etiqueta: v }).etiqueta,
+      color:    (v) => (GRAVEDAD_INCIDENCIA[v] || { color: '#555' }).color,
+    },
+    tooltip: (p) => ({
+      titulo: `Casilla ${p.seccion ?? ''} ${p.tipo_casilla || ''}`.trim(),
+      filas: [
+        ['Incidencias', `${p.incidencias ?? 0} (${p.abiertas ?? 0} abiertas)`],
+        ['Más grave abierta', p.gravedad === 'atendida' ? 'Todas atendidas' : (GRAVEDAD_INCIDENCIA[p.gravedad]?.etiqueta || '—')],
+        ['Última', p.ultimo_tipo || '—'],
+        ['Hora', p.ultima ? new Date(p.ultima).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : '—'],
         ['Ubicación', p.ubicacion || '—'],
       ],
     }),

@@ -13,3 +13,32 @@
 .def-buscar-btn { background: var(--g); color: #fff; border: none; border-radius: 10px; padding: 0 16px; font-weight: 600; cursor: pointer; }
 .def-buscar-btn:disabled { opacity: .5; }
 .def-nota { font-size: 12px; color: var(--tn); text-align: center; margin-top: 18px; }
+
+/* 7b — incidencias */
+.def-reportar { width: 100%; margin-top: 10px; padding: 11px; border-radius: 10px; border: 1px solid #f0c9a6;
+  background: #fff7ef; color: #9a4a00; font-weight: 700; font-size: 14px; cursor: pointer; }
+.def-enviada { background: #e8f5ec; color: #1f6b35; border: 1px solid #bfe3c9; border-radius: 10px; padding: 10px 12px;
+  font-size: 13.5px; margin-bottom: 10px; }
+.def-mias { margin-top: 10px; border-top: 1px dashed var(--bd); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.def-mia { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.def-mia-luz { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.def-mia-txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.def-mia-hora { color: var(--tn); font-size: 12px; }
+.def-mia-ok { font-size: 11px; font-weight: 700; color: #1f6b35; background: #e8f5ec; padding: 1px 7px; border-radius: 20px; }
+.def-form { background: #fff; border: 1px solid var(--bd); border-radius: 14px; padding: 14px; }
+.def-form-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.def-form-tit { font-size: 17px; font-weight: 700; color: var(--g); }
+.def-tipos { display: flex; flex-direction: column; gap: 6px; }
+.def-tipo-op { text-align: left; padding: 11px 12px; border: 1px solid var(--bd); border-radius: 10px; background: #fff;
+  font-size: 14px; cursor: pointer; color: #1f2733; }
+.def-tipo-op.on { border-color: var(--g); background: #f8eef0; color: var(--g); font-weight: 700; }
+.def-otro { margin-top: 8px; box-sizing: border-box; }
+.def-semaforo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.def-grav { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 6px; border: 2px solid;
+  border-radius: 12px; background: #fff; cursor: pointer; color: #1f2733; }
+.def-grav b { font-size: 14px; }
+.def-grav small { font-size: 11px; line-height: 1.25; text-align: center; opacity: .85; }
+.def-grav-luz { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
+.def-desc { box-sizing: border-box; resize: vertical; font-family: inherit; }
+.def-err { margin-top: 10px; }
+.def-enviar { margin-top: 14px; }

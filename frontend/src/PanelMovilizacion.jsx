@@ -6,10 +6,112 @@
 //   · Embudo contra la meta de movilización: contactadas (todas), transportadas, votaron.
 //   · Meta de votos (la define el admin en Planeación): voto duro INDICATIVO (no es voto
 //     asegurado), lo que debe aportar la movilización y en cuántas secciones no alcanza.
-import { useState, useEffect } from 'react';
+// Fase 7b: incidencias de la jornada (semáforo de gravedad que elige quien reporta), con la
+// lista de la campaña o de la casilla elegida en el mapa, y «Marcar atendida» para quien edita.
+import { useState, useEffect, useCallback } from 'react';
 import { opcionesCampana } from './campanaActiva.js';
+import { GRAVEDAD_INCIDENCIA } from './registroCapas.js';
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/geoportal';
+const API_DEF = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/defensa';
+const ORIGEN = (import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/api.*$/, '');
+const urlFoto = (u) => (String(u || '').startsWith('/') ? ORIGEN + u : u);
+const horaCorta = (t) => (t ? new Date(t).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : '');
+const etiquetaCasilla = (clave) => { const m = String(clave || '').match(/^\d+-0*(\d+)-(.+)$/); return m ? `${m[1]} ${m[2]}` : clave; };
+
+// Incidencias de la jornada: semáforo de abiertas y lista (la más grave y abierta primero).
+function Incidencias({ seleccion }) {
+  const casilla = seleccion?.capaId === 'defensa_incidencias' ? seleccion.props?.casilla : null;
+  const [d, setD] = useState(null);
+  const [verTodas, setVerTodas] = useState(false);
+  const [atendiendo, setAtendiendo] = useState(null);   // { id, nota }
+  const [error, setError] = useState('');
+
+  const cargar = useCallback(() => {
+    const q = casilla ? `?casilla=${encodeURIComponent(casilla)}` : '';
+    return fetch(`${API_DEF}/incidencias${q}`, opcionesCampana())
+      .then((r) => r.json()).then((x) => { if (x.ok) setD(x); }).catch(() => {});
+  }, [casilla]);
+
+  useEffect(() => {
+    setD(null); setVerTodas(false); cargar();
+    const t = setInterval(cargar, 60000);   // el día de la jornada se actualiza solo cada minuto
+    return () => clearInterval(t);
+  }, [cargar]);
+
+  const atender = async () => {
+    setError('');
+    try {
+      const r = await fetch(`${API_DEF}/incidencias/${atendiendo.id}/atender`, opcionesCampana({
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nota: atendiendo.nota || null }),
+      }));
+      const x = await r.json();
+      if (!x.ok) { setError(x.error || 'No se pudo actualizar'); return; }
+      setAtendiendo(null); cargar();
+    } catch { setError('Sin conexión'); }
+  };
+
+  if (!d) return null;
+  const r = d.resumen || {};
+  const lista = d.incidencias || [];
+  const visibles = verTodas ? lista : lista.slice(0, 6);
+  return (
+    <div className="pm-sub pm-inc">
+      <div className="pm-sub-h">Incidencias de la jornada{casilla ? ` · casilla ${etiquetaCasilla(casilla)}` : ''}</div>
+      {!r.total ? <div className="pm-vacio">{casilla ? 'Sin incidencias en esta casilla.' : 'Sin incidencias reportadas.'}</div> : (
+        <>
+          <div className="pm-inc-sem">
+            {['rojo', 'amarillo', 'verde'].map((g) => (
+              <div className="pm-inc-luz" key={g} title={GRAVEDAD_INCIDENCIA[g].etiqueta}>
+                <i style={{ background: GRAVEDAD_INCIDENCIA[g].color }} /><b>{r[g] ?? 0}</b>
+              </div>
+            ))}
+            <div className="pm-inc-res">abiertas por gravedad<br />{r.atendidas} atendidas · {r.total} en total{!casilla ? ` · ${r.casillas} casillas` : ''}</div>
+          </div>
+          <div className="pm-inc-lista">
+            {visibles.map((i) => (
+              <div className={'pm-inc-item' + (i.estado === 'atendida' ? ' atendida' : '')} key={i.id}>
+                <div className="pm-inc-top">
+                  <i style={{ background: GRAVEDAD_INCIDENCIA[i.estado === 'atendida' ? 'atendida' : i.gravedad]?.color }} />
+                  <b>{i.tipo === 'otra' ? i.otro_texto : i.tipo_nombre}</b>
+                </div>
+                <div className="pm-inc-meta">
+                  Casilla {etiquetaCasilla(i.casilla)} · {horaCorta(i.ocurrida_en)}{i.capturista ? ` · ${i.capturista}` : ''}
+                  {i.estado === 'atendida' && ' · atendida'}
+                </div>
+                {i.descripcion && <div className="pm-inc-desc">{i.descripcion}</div>}
+                {i.nota_atencion && <div className="pm-inc-nota">Atención: {i.nota_atencion}</div>}
+                {i.fotos?.length > 0 && (
+                  <div className="pm-inc-fotos">
+                    {i.fotos.map((f, k) => (
+                      <a key={k} href={urlFoto(f)} target="_blank" rel="noopener noreferrer"><img src={urlFoto(f)} alt={`Foto ${k + 1}`} /></a>
+                    ))}
+                  </div>
+                )}
+                {d.puede_atender && i.estado === 'abierta' && (atendiendo?.id === i.id ? (
+                  <div className="pm-inc-atender">
+                    <input placeholder="Nota (opcional)" aria-label="Nota de atención" maxLength={500}
+                      value={atendiendo.nota} onChange={(e) => setAtendiendo({ ...atendiendo, nota: e.target.value })} />
+                    <button onClick={atender}>Guardar</button>
+                    <button className="pm-inc-x" onClick={() => setAtendiendo(null)}>Cancelar</button>
+                  </div>
+                ) : (
+                  <button className="pm-inc-btn" onClick={() => { setError(''); setAtendiendo({ id: i.id, nota: '' }); }}>Marcar atendida</button>
+                ))}
+              </div>
+            ))}
+          </div>
+          {error && <div className="pm-alerta-mov">{error}</div>}
+          {lista.length > 6 && (
+            <button className="pm-inc-mas" onClick={() => setVerTodas((v) => !v)}>
+              {verTodas ? 'Ver menos' : `Ver todas (${lista.length})`}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
 const nf = (v) => (v == null ? '—' : Number(v).toLocaleString('es-MX'));
 const pf = (v) => (v == null ? '—' : `${Number(v).toLocaleString('es-MX', { maximumFractionDigits: 1 })}%`);
 const SEM = {
@@ -146,6 +248,8 @@ export default function PanelMovilizacion({ ambito, seleccion, abierto, embebido
         </div>
       )}
       {!gen && <div className="pm-vacio">Cargando métricas…</div>}
+
+      <div className="pm-bloque"><Incidencias seleccion={seleccion} /></div>
 
       {detalle && (
         <div className="pm-bloque pm-detalle">
