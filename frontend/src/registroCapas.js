@@ -164,6 +164,14 @@ export const GRAVEDAD_INCIDENCIA = {
   atendida: { etiqueta: 'Atendidas',                       color: '#9a94ab' },
 };
 
+// Actas de casilla (Defensa del voto, 7c): estado del acta de cada casilla del ámbito.
+export const ESTADO_ACTA_CAPA = {
+  verificada:     { etiqueta: 'Acta verificada',        color: '#2e9e5b' },
+  capturada:      { etiqueta: 'Acta por verificar',     color: '#5b8def' },
+  inconsistencia: { etiqueta: 'Acta con inconsistencia', color: '#e0a52a' },
+  sin_acta:       { etiqueta: 'Sin acta',               color: '#bdbbb3' },
+};
+
 export const SEMAFORO_MOV = {
   verde:    { etiqueta: 'Verde (>80% de meta)',   color: '#2e9e5b' },
   amarillo: { etiqueta: 'Amarillo (50–80%)',      color: '#e0a52a' },
@@ -819,6 +827,33 @@ export const CAPAS = [
         ['Más grave abierta', p.gravedad === 'atendida' ? 'Todas atendidas' : (GRAVEDAD_INCIDENCIA[p.gravedad]?.etiqueta || '—')],
         ['Última', p.ultimo_tipo || '—'],
         ['Hora', p.ultima ? new Date(p.ultima).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : '—'],
+        ['Ubicación', p.ubicacion || '—'],
+      ],
+    }),
+  },
+
+  // Actas de casilla: todas las casillas del ámbito por estado de su acta (conteo rápido).
+  {
+    id: 'defensa_actas',
+    nombre: 'Actas de casilla',
+    grupo: 'movilizacion',
+    escala: 'seccion',
+    geom: 'punto',
+    radio: 5,
+    endpoint: '/api/geoportal/defensa-actas',
+    activaPorDefecto: false,
+    claveFiltro: (p) => String(p.seccion),
+    categoria: {
+      campo: 'estado',
+      valores: ['verificada', 'capturada', 'inconsistencia', 'sin_acta'],
+      etiqueta: (v) => (ESTADO_ACTA_CAPA[v] || { etiqueta: v }).etiqueta,
+      color:    (v) => (ESTADO_ACTA_CAPA[v] || { color: '#555' }).color,
+    },
+    tooltip: (p) => ({
+      titulo: `Casilla ${p.seccion ?? ''} ${p.tipo_casilla || ''}`.trim(),
+      filas: [
+        ['Acta', ESTADO_ACTA_CAPA[p.estado]?.etiqueta || '—'],
+        ...(p.total != null ? [['Total de votos', num(p.total)], ['Primer lugar', p.primero || '—']] : []),
         ['Ubicación', p.ubicacion || '—'],
       ],
     }),

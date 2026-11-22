@@ -401,6 +401,47 @@ router.put(`${BASE}/meta-votos`, ...soloAdmin, async (req, res) => {
   } catch (e) { responder(res, e, "meta de votos guardar"); }
 });
 
+// ─────────────────────────────────────────────── boleta del acta (fase 6 · 7c)
+// Contendientes y opciones que trae el acta de casilla. Solo el admin la edita; se puede
+// sugerir de la última elección del mismo cargo. No cambia si ya hay actas capturadas.
+router.get(`${BASE}/boleta`, ...lectura, async (req, res) => {
+  try {
+    const camp = req.contexto.campana_id;
+    const r = await consultaCampana(req,
+      `SELECT ${SCHEMA}.boleta_campana($1) AS b,
+              (SELECT count(*)::int FROM ${SCHEMA}.jornada_acta WHERE campana_id = $1) AS actas`, [camp]);
+    res.json({ ok: true, contendientes: r.rows[0].b, actas: r.rows[0].actas,
+      puede_editar: req.contexto.permisos?.[PERMISO_MODULOS] === true });
+  } catch (e) { responder(res, e, "boleta"); }
+});
+
+router.get(`${BASE}/boleta/sugerida`, ...lectura, async (req, res) => {
+  try {
+    const r = await consultaCampana(req, `SELECT ${SCHEMA}.boleta_sugerida($1) AS b`, [req.contexto.campana_id]);
+    res.json({ ok: true, ...r.rows[0].b });
+  } catch (e) { responder(res, e, "boleta sugerida"); }
+});
+
+router.put(`${BASE}/boleta`, ...soloAdmin, async (req, res) => {
+  const lista = req.body?.contendientes;
+  try {
+    if (!Array.isArray(lista) || !lista.length) throw new ErrorCaptura("La boleta necesita al menos un contendiente");
+    if (lista.length > 40) throw new ErrorCaptura("Demasiados contendientes (máximo 40)");
+    const limpio = lista.map((c, i) => {
+      const nombre = texto(c?.nombre, 80);
+      if (!nombre) throw new ErrorCaptura(`El contendiente ${i + 1} no tiene nombre`);
+      const color = typeof c?.color === "string" && /^#[0-9A-Fa-f]{6}$/.test(c.color) ? c.color : null;
+      const opciones = (Array.isArray(c?.opciones) ? c.opciones : []).map((o) => texto(o, 40)).filter(Boolean);
+      if (!opciones.length) throw new ErrorCaptura(`«${nombre}» no tiene opciones en la boleta`);
+      return { nombre, color, es_propio: c?.es_propio === true, opciones };
+    });
+    if (limpio.filter((c) => c.es_propio).length > 1) throw new ErrorCaptura("Marca solo un contendiente como el propio");
+    const r = await consultaCampana(req, `SELECT ${SCHEMA}.boleta_guardar($1, $2::jsonb) AS b`,
+      [req.contexto.campana_id, JSON.stringify(limpio)]);
+    res.json({ ok: true, contendientes: r.rows[0].b });
+  } catch (e) { responder(res, e, "boleta guardar"); }
+});
+
 router.put(`${BASE}/meta-votos/secciones/:seccion_id`, ...soloAdmin, async (req, res) => {
   const seccion = Number.parseInt(req.params.seccion_id, 10);
   try {

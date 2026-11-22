@@ -5,6 +5,8 @@
 // Bloque 7b: desde cada casilla se reporta una INCIDENCIA (tipo del catálogo u «Otra» con
 // texto, gravedad en semáforo que elige quien reporta, descripción y hasta 3 fotos). Se
 // guarda primero en el teléfono y se envía sola cuando hay señal (cola offline).
+// Bloque 7c: al cierre se captura el ACTA de la casilla: foto obligatoria y los votos tal como
+// vienen en el acta; si la suma no cuadra o pasa la lista nominal, se avisa antes de enviar.
 import { useEffect, useState } from "react";
 import { comprimir } from "./CapturaMovilizacion.jsx";
 import { encolar } from "./colaOffline.js";
@@ -137,6 +139,148 @@ function FormIncidencia({ casilla, tipos, cabecera, onListo, onCancelar }) {
   );
 }
 
+// ───────────── Acta de casilla (7c): foto + números tal como vienen en el acta ─────────────
+const ESTADO_ACTA = { capturada: "por verificar", verificada: "verificada", con_inconsistencia: "con inconsistencia" };
+
+// Campo numérico del acta (fuera del formulario para que no pierda el foco al teclear).
+function Campo({ id, etiqueta, valor, onCambio, fuerte }) {
+  return (
+    <label className={"def-acta-campo" + (fuerte ? " fuerte" : "")}>
+      <span>{etiqueta}</span>
+      <input inputMode="numeric" pattern="[0-9]*" placeholder="0" value={valor} aria-label={etiqueta} id={id}
+        onChange={(e) => onCambio(e.target.value.replace(/\D/g, "").slice(0, 4))} />
+    </label>
+  );
+}
+
+function FormActa({ casilla, boleta, cabecera, onListo, onCancelar }) {
+  const [fotos, setFotos] = useState([]);
+  const [v, setV] = useState({});                 // { opcion_id: "12" }
+  const [nr, setNr] = useState("");
+  const [nulos, setNulos] = useState("");
+  const [total, setTotal] = useState("");
+  const [revisar, setRevisar] = useState(null);   // avisos antes de enviar
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState("");
+
+  const agregarFotos = async (e) => {
+    const files = [...(e.target.files || [])]; e.target.value = "";
+    const nuevas = [];
+    for (const f of files) { const d = await comprimir(f, 1800, 0.8); if (d) nuevas.push(d); }   // más resolución: hay que leer números
+    setFotos((prev) => [...prev, ...nuevas].slice(0, 3));
+  };
+  const num = (x) => (x === "" ? 0 : Number(x));
+  const opciones = boleta.flatMap((c) => c.opciones);
+  const suma = opciones.reduce((a, o) => a + num(v[o.id] ?? ""), 0) + num(nr) + num(nulos);
+  const ln = Number(casilla.lista_nominal) || 0;
+  const falta = !fotos.length ? "la foto del acta" : total === "" ? "el total de votos del acta" : "";
+
+  const avisos = () => {
+    const a = [];
+    if (suma !== num(total)) a.push(`La suma de lo que capturaste (${suma}) no es igual al total del acta (${num(total)}).`);
+    if (ln > 0 && Math.max(suma, num(total)) > ln) a.push(`Hay más votos que personas en la lista nominal de la casilla (${ln}).`);
+    return a;
+  };
+  const intentar = () => {
+    if (falta) return;
+    const a = avisos();
+    if (a.length) { setRevisar(a); return; }
+    enviar();
+  };
+  const enviar = async () => {
+    setEnviando(true); setError("");
+    try {
+      await encolar({
+        endpoint: `${API}/captura/defensa/actas`,
+        cabecera,
+        etiqueta: `Acta · casilla ${etiquetaCasilla(casilla.casilla)}`,
+        payload: {
+          casilla_clave: casilla.casilla,
+          votos: Object.fromEntries(opciones.map((o) => [o.id, num(v[o.id] ?? "")])),
+          no_registrados: num(nr), nulos: num(nulos), total_acta: num(total),
+          fotos, uid_cliente: uid(),
+        },
+      });
+      onListo(casilla.casilla);
+    } catch {
+      setError("No se pudo guardar en el teléfono. Intenta de nuevo.");
+    } finally { setEnviando(false); }
+  };
+
+  if (revisar) {
+    return (
+      <div className="def-form">
+        <div className="def-form-tit">Revisa antes de enviar</div>
+        <ul className="def-avisos">{revisar.map((t, i) => <li key={i}>{t}</li>)}</ul>
+        <p className="cap-sub">Compara cada número con la foto. Si así vienen en el acta, envíala: tu coordinador la revisará.</p>
+        <div className="def-dos">
+          <button className="cap-cambiar" onClick={() => setRevisar(null)}>Corregir</button>
+          <button className="cap-guardar def-enviar" disabled={enviando} onClick={enviar}>{enviando ? "Guardando…" : "Sí, así viene en el acta"}</button>
+        </div>
+        {error && <div className="cap-error def-err">{error}</div>}
+      </div>
+    );
+  }
+
+  const cuadra = total !== "" && suma === num(total);
+
+  return (
+    <div className="def-form">
+      <div className="def-form-cab">
+        <div>
+          <div className="def-form-tit">Acta de la casilla</div>
+          <div className="cap-sub">Sección {casilla.seccion} · {casilla.tipo}{ln ? ` · lista nominal ${ln}` : ""}</div>
+        </div>
+        <button className="cap-cambiar" onClick={onCancelar}>Cancelar</button>
+      </div>
+
+      <p className="cap-lbl">1. Foto del acta (obligatoria, {fotos.length}/3)</p>
+      <div className="cap-fotos">
+        {fotos.map((f, i) => (
+          <div className="cap-foto" key={i}>
+            <img src={f} alt={`Foto del acta ${i + 1}`} />
+            <button onClick={() => setFotos((p) => p.filter((_, j) => j !== i))} aria-label={`Quitar foto ${i + 1}`}>×</button>
+          </div>
+        ))}
+        {fotos.length < 3 && (
+          <label className="cap-foto-add" aria-label="Tomar foto del acta">
+            +
+            <input type="file" accept="image/*" capture="environment" multiple onChange={agregarFotos} hidden />
+          </label>
+        )}
+      </div>
+      <p className="def-ayuda">Que se vea el acta completa y los números se lean bien.</p>
+
+      <p className="cap-lbl">2. Votos, tal como vienen en el acta</p>
+      {boleta.map((c) => (
+        <div key={c.id} className="def-acta-grupo">
+          <div className="def-acta-cont"><i style={{ background: c.color || "#5B6B7A" }} />{c.nombre}</div>
+          <div className="def-acta-grid">
+            {c.opciones.map((o) => (
+              <Campo key={o.id} id={`op-${o.id}`} etiqueta={o.etiqueta} valor={v[o.id] ?? ""}
+                onCambio={(x) => setV((p) => ({ ...p, [o.id]: x }))} />
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="def-acta-grid def-acta-otros">
+        <Campo id="nr" etiqueta="Candidaturas no registradas" valor={nr} onCambio={setNr} />
+        <Campo id="nulos" etiqueta="Votos nulos" valor={nulos} onCambio={setNulos} />
+        <Campo id="total" etiqueta="Total de votos del acta" valor={total} onCambio={setTotal} fuerte />
+      </div>
+      <div className={"def-suma" + (total === "" ? "" : cuadra ? " ok" : " mal")} role="status">
+        Suma de lo capturado: <b>{suma}</b>
+        {total !== "" && (cuadra ? " · cuadra con el total ✓" : ` · no cuadra con el total (${num(total)})`)}
+      </div>
+
+      {error && <div className="cap-error def-err">{error}</div>}
+      <button className="cap-guardar def-enviar" disabled={!!falta || enviando} onClick={intentar}>
+        {falta ? `Falta ${falta}` : "Enviar acta"}
+      </button>
+    </div>
+  );
+}
+
 function MisIncidencias({ lista }) {
   if (!lista?.length) return null;
   return (
@@ -153,7 +297,7 @@ function MisIncidencias({ lista }) {
   );
 }
 
-function TarjetaCasilla({ c, onReportar, incidencias }) {
+function TarjetaCasilla({ c, onReportar, incidencias, acta, onActa }) {
   return (
     <div className="def-casilla">
       <div className="def-casilla-tit">
@@ -169,6 +313,11 @@ function TarjetaCasilla({ c, onReportar, incidencias }) {
       </div>
       {onReportar && (
         <button className="def-reportar" onClick={() => onReportar(c)}>⚠️ Reportar incidencia</button>
+      )}
+      {acta ? (
+        <div className="def-acta-lista">📝 Acta {acta.pendiente ? "guardada, se envía con señal" : `capturada${acta.capturada_en ? ` a las ${hora(acta.capturada_en)}` : ""} · ${ESTADO_ACTA[acta.estado] || acta.estado}`}</div>
+      ) : onActa && (
+        <button className="def-acta-btn" onClick={() => onActa(c)}>📝 Capturar acta</button>
       )}
       <MisIncidencias lista={incidencias} />
     </div>
@@ -186,6 +335,10 @@ export default function CapturaDefensa({ campanaId }) {
   const [mias, setMias] = useState([]);
   const [reportando, setReportando] = useState(null);   // casilla en la que se reporta
   const [enviada, setEnviada] = useState(false);
+  const [boleta, setBoleta] = useState([]);
+  const [actas, setActas] = useState([]);
+  const [pendientes, setPendientes] = useState([]);    // actas guardadas en el teléfono (aún sin confirmar)
+  const [capturando, setCapturando] = useState(null);  // casilla cuya acta se captura
   const cabecera = campanaId != null ? { "x-campana-id": String(campanaId) } : {};
 
   const cargarMias = () =>
@@ -196,7 +349,15 @@ export default function CapturaDefensa({ campanaId }) {
     fetch(`${API}/captura/defensa/incidencias/tipos`, { credentials: "include", headers: cabecera })
       .then((r) => r.json()).then((d) => { if (d.ok) setTipos(d.tipos || []); }).catch(() => {});
     cargarMias();
+    fetch(`${API}/captura/defensa/boleta`, { credentials: "include", headers: cabecera })
+      .then((r) => r.json()).then((d) => { if (d.ok) setBoleta(d.contendientes || []); }).catch(() => {});
+    cargarActas();
   }, [campanaId]);
+
+  function cargarActas() {
+    return fetch(`${API}/captura/defensa/actas`, { credentials: "include", headers: cabecera })
+      .then((r) => r.json()).then((d) => { if (d.ok) setActas(d.actas || []); }).catch(() => {});
+  }
 
   useEffect(() => {
     fetch(`${API}/captura/defensa/contexto`, { credentials: "include", headers: cabecera })
@@ -220,6 +381,15 @@ export default function CapturaDefensa({ campanaId }) {
   if (error) return <div className="cap-envo"><div className="cap-error">{error}</div></div>;
   if (!ctx) return <div className="cap-envo"><div className="cap-cargando">Cargando tus casillas…</div></div>;
 
+  if (capturando) {
+    return (
+      <div className="cap-envo">
+        <FormActa casilla={capturando} boleta={boleta} cabecera={cabecera}
+          onCancelar={() => setCapturando(null)}
+          onListo={(clave) => { setCapturando(null); setPendientes((p) => [...p, clave]); setEnviada("acta"); setTimeout(cargarActas, 2500); }} />
+      </div>
+    );
+  }
   if (reportando) {
     return (
       <div className="cap-envo">
@@ -231,6 +401,8 @@ export default function CapturaDefensa({ campanaId }) {
   }
   const reportar = tipos.length ? (c) => { setEnviada(false); setReportando(c); } : null;
   const deCasilla = (clave) => mias.filter((i) => i.casilla === clave);
+  const actaDe = (clave) => actas.find((a) => a.casilla === clave) || (pendientes.includes(clave) ? { pendiente: true } : null);
+  const capturar = boleta.length ? (c) => { setEnviada(false); setCapturando(c); } : null;
 
   const n = ctx.casillas.length;
   return (
@@ -247,11 +419,12 @@ export default function CapturaDefensa({ campanaId }) {
       )}
 
       {enviada && (
-        <div className="def-enviada" role="status">✓ Incidencia guardada. Se envía sola en cuanto haya señal.</div>
+        <div className="def-enviada" role="status">✓ {enviada === "acta" ? "Acta guardada" : "Incidencia guardada"}. Se envía sola en cuanto haya señal.</div>
       )}
 
       <div className="def-lista">
-        {ctx.casillas.map((c) => <TarjetaCasilla key={c.casilla} c={c} onReportar={reportar} incidencias={deCasilla(c.casilla)} />)}
+        {ctx.casillas.map((c) => <TarjetaCasilla key={c.casilla} c={c} onReportar={reportar} incidencias={deCasilla(c.casilla)}
+          acta={actaDe(c.casilla)} onActa={capturar} />)}
       </div>
 
       {ctx.puede_elegir && (
@@ -263,11 +436,12 @@ export default function CapturaDefensa({ campanaId }) {
             <button className="def-buscar-btn" disabled={!seccion || buscando}>{buscando ? "Buscando…" : "Buscar"}</button>
           </form>
           {errorBusca && <div className="cap-aviso">{errorBusca}</div>}
-          {otras && <div className="def-lista">{otras.map((c) => <TarjetaCasilla key={c.casilla} c={c} onReportar={reportar} incidencias={deCasilla(c.casilla)} />)}</div>}
+          {otras && <div className="def-lista">{otras.map((c) => <TarjetaCasilla key={c.casilla} c={c} onReportar={reportar} incidencias={deCasilla(c.casilla)}
+            acta={actaDe(c.casilla)} onActa={capturar} />)}</div>}
         </div>
       )}
 
-      <p className="def-nota">Al cierre, aquí también vas a capturar el acta de tu casilla.</p>
+      {!boleta.length && <p className="def-nota">La captura del acta se activa cuando el admin configure la boleta de la campaña.</p>}
     </div>
   );
 }

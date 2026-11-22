@@ -14,6 +14,7 @@ import MapaCoropletico, { COLOR_VOTANTE, ETIQUETA_VOTANTE } from "./MapaCoroplet
 import { useLeaflet } from "./useLeaflet.js";
 import { opcionesCampana } from "./campanaActiva.js";
 import "./PlaneacionTerritorio.css";
+import PlaneacionDefensa from "./PlaneacionDefensa.jsx";
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api/territorio/planeacion";
 const TIPOS = ["duro", "blando", "oposicion"];
@@ -78,7 +79,7 @@ export default function PlaneacionTerritorio() {
           <p>Metas de promoción y movilización y plan de rutas de las brigadas{!puede && " · Solo lectura"}</p>
         </div>
         <nav className="pl-tabs" role="tablist">
-          {[["promocion", "Promoción"], ["movilizacion", "Movilización"], ["rutas", "Rutas"]].map(([id, t]) => (
+          {[["promocion", "Promoción"], ["movilizacion", "Movilización"], ["rutas", "Rutas"], ["defensa", "Defensa del voto"]].map(([id, t]) => (
             <button key={id} role="tab" aria-selected={apartado === id} className={"pl-tab" + (apartado === id ? " on" : "")}
               onClick={() => setApartado(id)}>{t}</button>
           ))}
@@ -88,6 +89,7 @@ export default function PlaneacionTerritorio() {
       {apartado === "promocion" && <Promocion datos={datos} puede={puede} recargar={cargar} avisar={avisar} />}
       {apartado === "movilizacion" && <Movilizacion datos={datos} puede={puede} recargar={cargar} avisar={avisar} />}
       {apartado === "rutas" && <Rutas secciones={datos.secciones} puede={puede} avisar={avisar} />}
+      {apartado === "defensa" && <PlaneacionDefensa avisar={avisar} />}
     </div>
   );
 }
