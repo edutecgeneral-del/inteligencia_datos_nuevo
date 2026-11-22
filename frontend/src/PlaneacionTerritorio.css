@@ -157,3 +157,8 @@
 .pl-bol-opciones { grid-column: 1 / -1; }
 .pl-bol-check { font-size: 12.5px; white-space: nowrap; }
 .pl-bol-quitar { border: none; background: #f6e9eb; color: #8b1a3a; border-radius: 8px; height: 30px; cursor: pointer; font-size: 16px; }
+
+/* 7d — simulacro */
+.pl-simulacro { margin-bottom: 12px; }
+.pl-simulacro.activo { border-color: #e0a52a; background: #fffaf0; }
+.pl-sim-chip { margin-left: 8px; font-size: 11px; font-weight: 800; color: #9a4a00; background: #ffe7b8; padding: 2px 8px; border-radius: 20px; letter-spacing: .04em; }

@@ -4,6 +4,9 @@
 // esto se capturan las actas el día de la jornada y se hace el conteo rápido.
 // Solo el admin de la campaña la edita; se puede sugerir con la última elección del mismo cargo.
 // Cuando ya hay actas capturadas, la boleta queda fija.
+// SIMULACRO (7d): el admin lo inicia y lo termina. Mientras está activo, incidencias y actas se
+// guardan como prueba y el tablero muestra solo el simulacro; al terminarlo, solo lo real.
+// Lo del simulacro se borra en Administración → «Datos de prueba».
 import { useCallback, useEffect, useState } from "react";
 import { pedirApi } from "./apiCampana.js";
 
@@ -29,7 +32,7 @@ export default function PlaneacionDefensa({ avisar }) {
   if (error) return <section className="pl-card"><div className="pl-error">No se pudo cargar la boleta: {error}</div></section>;
   if (!datos) return <section className="pl-card"><div className="pl-tn">Cargando la boleta…</div></section>;
 
-  const puede = datos.puede_editar && datos.actas === 0;
+  const puede = datos.puede_editar && datos.actas === 0 && !datos.actas_simulacro;
   const actual = datos.contendientes || [];
 
   const sugerir = async () => {
@@ -51,10 +54,37 @@ export default function PlaneacionDefensa({ avisar }) {
       setEditor(null); await cargar(); avisar?.("Boleta guardada");
     } catch (e) { setErr(e.message); } finally { setOcupado(false); }
   };
+  const simulacro = async (activo) => {
+    const txt = activo
+      ? "¿Iniciar el simulacro? Todo lo que se capture en Defensa del voto será de práctica hasta que lo termines."
+      : "¿Terminar el simulacro? El tablero volverá a mostrar solo lo real. Lo del simulacro se borra en «Datos de prueba».";
+    if (!window.confirm(txt)) return;
+    setOcupado(true); setErr(null);
+    try { await pedirApi("/territorio/planeacion/simulacro", "PUT", { activo }); await cargar(); avisar?.(activo ? "Simulacro iniciado" : "Simulacro terminado"); }
+    catch (e) { setErr(e.message); } finally { setOcupado(false); }
+  };
   const cambia = (i, campo, valor) => setEditor((l) => l.map((c, j) => (j === i ? { ...c, [campo]: valor }
     : campo === "es_propio" && valor ? { ...c, es_propio: false } : c)));
 
   return (
+    <>
+    <section className={"pl-card pl-simulacro" + (datos.simulacro ? " activo" : "")}>
+      <div className="pl-card-cab">
+        <h3>Simulacro de jornada {datos.simulacro && <span className="pl-sim-chip">EN CURSO</span>}</h3>
+        {datos.puede_editar && (
+          <button className={"pl-btn" + (datos.simulacro ? " sec" : "")} disabled={ocupado} onClick={() => simulacro(!datos.simulacro)}>
+            {datos.simulacro ? "Terminar simulacro" : "Iniciar simulacro"}
+          </button>
+        )}
+      </div>
+      <p className="pl-tn pl-explica">
+        {datos.simulacro
+          ? "Todo lo que se reporte en Defensa del voto (incidencias y actas) es de práctica, y el mapa muestra solo el simulacro. Los representantes ven el aviso en la app."
+          : "Para ensayar la jornada: mientras dure el simulacro, incidencias y actas se guardan como prueba y no se mezclan con la jornada real."}
+        {(datos.actas_simulacro > 0 || datos.incidencias_simulacro > 0) &&
+          ` Del simulacro hay ${datos.actas_simulacro} actas y ${datos.incidencias_simulacro} incidencias; se borran en Administración → «Datos de prueba» (lo hace el superusuario).`}
+      </p>
+    </section>
     <section className="pl-card pl-boleta">
       <div className="pl-card-cab">
         <h3>Boleta del acta</h3>
@@ -67,6 +97,9 @@ export default function PlaneacionDefensa({ avisar }) {
       </p>
       {datos.actas > 0 && (
         <div className="pl-nota-ind">Ya hay {datos.actas} actas capturadas: la boleta ya no se puede cambiar.</div>
+      )}
+      {!datos.actas && datos.actas_simulacro > 0 && datos.puede_editar && (
+        <div className="pl-nota-ind">Hay actas del simulacro: para cambiar la boleta, bórralas primero en «Datos de prueba».</div>
       )}
 
       {!editor && (
@@ -125,5 +158,6 @@ export default function PlaneacionDefensa({ avisar }) {
       )}
       {err && <div className="pl-error">{err}</div>}
     </section>
+    </>
   );
 }

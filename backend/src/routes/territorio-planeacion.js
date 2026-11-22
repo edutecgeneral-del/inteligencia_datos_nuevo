@@ -408,9 +408,13 @@ router.get(`${BASE}/boleta`, ...lectura, async (req, res) => {
   try {
     const camp = req.contexto.campana_id;
     const r = await consultaCampana(req,
-      `SELECT ${SCHEMA}.boleta_campana($1) AS b,
-              (SELECT count(*)::int FROM ${SCHEMA}.jornada_acta WHERE campana_id = $1) AS actas`, [camp]);
-    res.json({ ok: true, contendientes: r.rows[0].b, actas: r.rows[0].actas,
+      `SELECT ${SCHEMA}.boleta_campana($1) AS b, ${SCHEMA}.defensa_simulacro($1) AS simulacro,
+              (SELECT count(*)::int FROM ${SCHEMA}.jornada_acta WHERE campana_id = $1 AND NOT es_prueba) AS actas,
+              (SELECT count(*)::int FROM ${SCHEMA}.jornada_acta WHERE campana_id = $1 AND es_prueba) AS actas_simulacro,
+              (SELECT count(*)::int FROM ${SCHEMA}.jornada_incidencia WHERE campana_id = $1 AND es_prueba) AS incidencias_simulacro`, [camp]);
+    const x = r.rows[0];
+    res.json({ ok: true, contendientes: x.b, actas: x.actas, simulacro: x.simulacro,
+      actas_simulacro: x.actas_simulacro, incidencias_simulacro: x.incidencias_simulacro,
       puede_editar: req.contexto.permisos?.[PERMISO_MODULOS] === true });
   } catch (e) { responder(res, e, "boleta"); }
 });
@@ -420,6 +424,17 @@ router.get(`${BASE}/boleta/sugerida`, ...lectura, async (req, res) => {
     const r = await consultaCampana(req, `SELECT ${SCHEMA}.boleta_sugerida($1) AS b`, [req.contexto.campana_id]);
     res.json({ ok: true, ...r.rows[0].b });
   } catch (e) { responder(res, e, "boleta sugerida"); }
+});
+
+// Simulacro de jornada (7d): mientras está activo, incidencias y actas se guardan como prueba
+// y el tablero muestra solo el simulacro. Se borran con la limpieza de «Datos de prueba».
+router.put(`${BASE}/simulacro`, ...soloAdmin, async (req, res) => {
+  try {
+    if (typeof req.body?.activo !== "boolean") throw new ErrorCaptura("Indica si el simulacro está activo");
+    await consultaCampana(req, `UPDATE ${SCHEMA}.campana SET defensa_simulacro = $2 WHERE id = $1`,
+      [req.contexto.campana_id, req.body.activo]);
+    res.json({ ok: true, simulacro: req.body.activo });
+  } catch (e) { responder(res, e, "simulacro"); }
 });
 
 router.put(`${BASE}/boleta`, ...soloAdmin, async (req, res) => {

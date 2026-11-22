@@ -65,8 +65,10 @@ router.get("/captura/defensa/contexto",
           ORDER BY c.seccion, c.casilla_clave`,
         [ctx.ambito_id, ctx.membresia_id ?? null]);
       const n = r.rows.length;
+      const sim = await pool.query(`SELECT ${SCHEMA}.defensa_simulacro($1) AS s`, [ctx.campana_id]);
       res.json({
         ok: true,
+        simulacro: sim.rows[0]?.s === true,     // 7d: lo que se capture ahora es del simulacro
         tipo: n === 0 ? null : n === 1 ? "casilla" : "general",
         // Coordinadores y administradores pueden apoyar en cualquier casilla del ámbito.
         puede_elegir: ctx.permisos?.editar === true,
@@ -131,7 +133,7 @@ router.get("/captura/defensa/incidencias",
         `SELECT j.id, j.casilla_clave AS casilla, j.tipo, t.nombre AS tipo_nombre, j.otro_texto, j.gravedad,
                 j.estado, j.ocurrida_en, cardinality(j.fotos) AS n_fotos
            FROM ${SCHEMA}.jornada_incidencia j JOIN ${SCHEMA}.jornada_incidencia_tipo t ON t.clave = j.tipo
-          WHERE j.campana_id = $1 AND j.usuario_id = $2
+          WHERE j.campana_id = $1 AND j.usuario_id = $2 AND j.es_prueba = ${SCHEMA}.defensa_simulacro($1)
           ORDER BY j.ocurrida_en DESC LIMIT 100`,
         [req.contexto.campana_id, req.usuario.id]);
       res.json({ ok: true, incidencias: r.rows });
@@ -308,7 +310,7 @@ router.get("/captura/defensa/actas",
       const r = await pool.query(
         `SELECT a.casilla_clave AS casilla, a.estado, a.capturada_en, a.total_acta, a.inconsistencias
            FROM ${SCHEMA}.jornada_acta a
-          WHERE a.campana_id = $1
+          WHERE a.campana_id = $1 AND a.es_prueba = ${SCHEMA}.defensa_simulacro($1)
             AND (a.usuario_id = $2 OR a.casilla_clave IN (SELECT x.casilla_clave FROM ${SCHEMA}.membresia_casilla x WHERE x.membresia_id = $3))`,
         [req.contexto.campana_id, req.usuario.id, req.contexto.membresia_id ?? null]);
       res.json({ ok: true, actas: r.rows });
@@ -353,7 +355,8 @@ router.post("/captura/defensa/actas",
         const ya = (await pool.query(
           `SELECT a.id, a.uid_cliente, a.capturada_en, u.nombre FROM ${SCHEMA}.jornada_acta a
              LEFT JOIN ${SCHEMA}.usuarios u ON u.id = a.usuario_id
-            WHERE a.campana_id = $1 AND (a.casilla_clave = $2 OR ($3::text IS NOT NULL AND a.uid_cliente = $3))
+            WHERE a.campana_id = $1 AND a.es_prueba = ${SCHEMA}.defensa_simulacro($1)
+              AND (a.casilla_clave = $2 OR ($3::text IS NOT NULL AND a.uid_cliente = $3))
             ORDER BY (a.uid_cliente = $3) DESC NULLS LAST LIMIT 1`, [ctx.campana_id, casilla, uid])).rows[0];
         if (ya && uid && ya.uid_cliente === uid) return res.json({ ok: true, id: ya.id, duplicada: true });
         const hora = ya?.capturada_en ? new Date(ya.capturada_en).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" }) : "";

@@ -134,7 +134,7 @@ function ConteoRapido({ seleccion }) {
   const porRevisar = (d.actas || []).filter((a) => a.estado === 'capturada');
   return (
     <div className="pm-sub pm-conteo">
-      <div className="pm-sub-h">Conteo rápido <span className="pm-indicativo">preliminar</span></div>
+      <div className="pm-sub-h">Conteo rápido <span className="pm-indicativo">preliminar</span>{d.simulacro && <span className="pm-sim">simulacro</span>}</div>
       {!r.boleta ? <div className="pm-vacio">Sin boleta. El admin la configura en Planeación → Defensa del voto.</div> : (
         <>
           <div className="pm-barra">
@@ -217,7 +217,7 @@ function Incidencias({ seleccion }) {
   const visibles = verTodas ? lista : lista.slice(0, 6);
   return (
     <div className="pm-sub pm-inc">
-      <div className="pm-sub-h">Incidencias de la jornada{casilla ? ` · casilla ${etiquetaCasilla(casilla)}` : ''}</div>
+      <div className="pm-sub-h">Incidencias de la jornada{casilla ? ` · casilla ${etiquetaCasilla(casilla)}` : ''}{d.simulacro && <span className="pm-sim">simulacro</span>}</div>
       {!r.total ? <div className="pm-vacio">{casilla ? 'Sin incidencias en esta casilla.' : 'Sin incidencias reportadas.'}</div> : (
         <>
           <div className="pm-inc-sem">

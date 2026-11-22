@@ -407,6 +407,9 @@ export default function CapturaDefensa({ campanaId }) {
   const n = ctx.casillas.length;
   return (
     <div className="cap-envo">
+      {ctx.simulacro && (
+        <div className="def-simulacro" role="status">SIMULACRO · lo que captures aquí es de práctica</div>
+      )}
       <h2 className="cap-h">
         {ctx.tipo === "casilla" ? "Representante de casilla" : ctx.tipo === "general" ? "Representante general" : "Defensa del voto"}
       </h2>
