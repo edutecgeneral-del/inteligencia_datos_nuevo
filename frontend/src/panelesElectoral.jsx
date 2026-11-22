@@ -1,6 +1,8 @@
 // panelesElectoral.jsx
 // Los 5 subpaneles del Análisis Electoral, con datos reales y polígonos reales.
 // Cada panel replica su versión del mockup aprobado. Rótulos desde config.
+// Sin años fijos: los años salen de config.anios (las elecciones analizadas del cargo de la
+// campaña) y config.anios_participacion; las llaves por año son pct_AAAA, margen_AAAA, part_*_AAAA.
 
 import { useState, useMemo } from 'react';
 import {
@@ -31,13 +33,13 @@ const gradientCss = stops => `linear-gradient(90deg,${stops.map((c,i)=>`rgb(${c.
 const num = v => (v === null || v === undefined ? null : Number(v));
 
 /* ================= PANEL 01 · LEALTAD ================= */
-export function PanelLealtad({ geo, secList, cfg, bloque, termino, nombreEleccion }) {
+export function PanelLealtad({ geo, secList, cfg, bloque, termino, nombreEleccion, anios }) {
   const tema = useTema();
-  const [anio, setAnio] = useState('2024');
+  const [anio, setAnio] = useState(anios[anios.length - 1]);
   const [secHi, setSecHi] = useState(null);
   const [gsOn, setGsOn] = useState(false);
   const [gsMin, setGsMin] = useState(15);
-  const campoPct = { '2018': 'pct_2018', '2021': 'pct_2021', '2024': 'pct_2024' }[anio];
+  const campoPct = `pct_${anio}`;
 
   const styleFn = (p) => {
     const v = num(p[campoPct]);
@@ -50,15 +52,13 @@ export function PanelLealtad({ geo, secList, cfg, bloque, termino, nombreEleccio
       fillOpacity: pass ? 0.85 : 0.12,
     };
   };
-  const tooltipFn = (p) => `<div class="s">SECCIÓN ${p.seccion}</div>
-    <div class="r"><span>2018</span><b>${fmtPct(p.pct_2018)}</b></div>
-    <div class="r"><span>2021</span><b>${fmtPct(p.pct_2021)}</b></div>
-    <div class="r"><span>2024</span><b>${fmtPct(p.pct_2024)}</b></div>`;
+  const tooltipFn = (p) => `<div class="s">SECCIÓN ${p.seccion}</div>` +
+    anios.map((y) => `<div class="r"><span>${y}</span><b>${fmtPct(p['pct_' + y])}</b></div>`).join('');
 
   const { elRef } = useSeccionesMap({ geo, tema, styleFn, tooltipFn, deps: [anio, secHi, gsOn, gsMin, tema] });
 
   // resumen municipal por año (promedio de pct)
-  const prom = useMemo(() => promedioPct(secList), [secList]);
+  const prom = useMemo(() => promedioPct(secList, anios), [secList, anios]);
   const actual = prom[anio];
 
   return (
@@ -71,14 +71,14 @@ export function PanelLealtad({ geo, secList, cfg, bloque, termino, nombreEleccio
             <MapCtl title="Leyenda">
               <h4>Año de elección</h4>
               <div className="yr">
-                {['2018','2021','2024'].map(y => (
+                {anios.map(y => (
                   <button key={y} className={anio===y?'on':''} onClick={()=>setAnio(y)}>{y}</button>
                 ))}
               </div>
               <h4 style={{marginTop:14}}>Voto del partido enfocado</h4>
               <div className="lg-grad" style={{ background: gradientCss(RL) }} />
               <div className="lg-lbl"><span>15%</span><span>50%</span><span>85%</span></div>
-              <div className="note">Cada polígono es una sección. Pasa el cursor para ver los tres años.</div>
+              <div className="note">Cada polígono es una sección. Pasa el cursor para ver todos los años.</div>
             </MapCtl>
             <MapCtl title="Buscar sección">
               <BuscadorSeccion secciones={secList}
@@ -93,13 +93,13 @@ export function PanelLealtad({ geo, secList, cfg, bloque, termino, nombreEleccio
           </div>
         </div>
         <div className="side">
-          <div className="stat"><h3>Voto del partido enfocado · todo el municipio</h3>
+          <div className="stat"><h3>Voto del partido enfocado · {elArt(termino)}</h3>
             <div className="big">{actual != null ? actual.toFixed(1) : '—'}<small>%</small></div>
             <div className="big-lbl">de los votos válidos en {anio}</div>
-            <TrendLealtad prom={prom} anio={anio} />
+            <TrendLealtad prom={prom} anio={anio} anios={anios} />
           </div>
           <div className="stat"><h3>Cómo evolucionó, elección por elección</h3>
-            <EvoLealtad prom={prom} />
+            <EvoLealtad prom={prom} anios={anios} />
           </div>
         </div>
       </div>
@@ -107,17 +107,19 @@ export function PanelLealtad({ geo, secList, cfg, bloque, termino, nombreEleccio
   );
 }
 
-function TrendLealtad({ prom, anio }) {
-  if (anio === '2018' || prom['2018'] == null) return null;
-  const prev = anio === '2024' ? prom['2021'] : prom['2018'];
+function TrendLealtad({ prom, anio, anios }) {
+  const i = anios.indexOf(anio);
+  if (i <= 0) return null;
+  const anterior = anios[i - 1];
+  const prev = prom[anterior];
   const cur = prom[anio];
   if (prev == null || cur == null) return null;
   const d = +(cur - prev).toFixed(1);
   const up = d >= 0;
-  return <div className={'trend ' + (up ? 'up' : 'down')}>{up ? '▲ subió ' : '▼ bajó '}{Math.abs(d)} pts desde {anio === '2024' ? '2021' : '2018'}</div>;
+  return <div className={'trend ' + (up ? 'up' : 'down')}>{up ? '▲ subió ' : '▼ bajó '}{Math.abs(d)} pts desde {anterior}</div>;
 }
-function EvoLealtad({ prom }) {
-  const years = ['2018','2021','2024'];
+function EvoLealtad({ prom, anios }) {
+  const years = anios;
   const vals = years.map(y => prom[y]).filter(v => v != null);
   const maxV = Math.max(...vals), minV = Math.min(...vals);
   const color = v => v === maxV ? pc('--sem-alto') : v === minV ? pc('--sem-bajo') : pc('--sem-med');
@@ -145,15 +147,18 @@ function EvoLealtad({ prom }) {
 }
 
 /* ================= PANEL 02 · VOLATILIDAD ================= */
-export function PanelVolatilidad({ geo, secList, bloque }) {
+export function PanelVolatilidad({ geo, secList, bloque, termino, anioU, anioA }) {
+  // Margen de la última elección y de la anterior (llaves genéricas; si no, las del año).
+  const mU = (s) => s.margen_ultimo !== undefined ? s.margen_ultimo : s['margen_' + anioU];
+  const mA = (s) => s.margen_anterior !== undefined ? s.margen_anterior : s['margen_' + anioA];
   const tema = useTema();
   const [filtro, setFiltro] = useState('todas'); // todas|crecio|perdio|mantuvo
   const [volSec, setVolSec] = useState(null);
 
   const puntos = useMemo(() => secList
-    .filter(s => s.margen_2021 != null && s.margen_2024 != null)
-    .map(s => ({ x: num(s.margen_2021), y: num(s.margen_2024), vol: num(s.volatilidad), sec: Number(s.seccion), dir: dirVol(num(s.volatilidad)) })),
-    [secList]);
+    .filter(s => mA(s) != null && mU(s) != null)
+    .map(s => ({ x: num(mA(s)), y: num(mU(s)), vol: num(s.volatilidad), sec: Number(s.seccion), dir: dirVol(num(s.volatilidad)) })),
+    [secList, anioU, anioA]);
   const dataScatter = puntos.filter(d => (filtro==='todas'||d.dir===filtro) && (!volSec||d.sec===volSec));
 
   const movPromedio = useMemo(() => {
@@ -174,8 +179,8 @@ export function PanelVolatilidad({ geo, secList, bloque }) {
     return (
       <div style={{ background:'#fff', border:'1px solid '+pc('--border-strong'), borderRadius:8, padding:'10px 12px', fontSize:12, color:'#2a2a33' }}>
         <div style={{ fontFamily:'JetBrains Mono', fontWeight:600, color:'#9d1c2e', marginBottom:6 }}>SECCIÓN {d.sec}</div>
-        <div>Margen 2021: {d.x>0?'+':''}{d.x}</div>
-        <div>Margen 2024: {d.y>0?'+':''}{d.y}</div>
+        <div>Margen {anioA}: {d.x>0?'+':''}{d.x}</div>
+        <div>Margen {anioU}: {d.y>0?'+':''}{d.y}</div>
         <div style={{ marginTop:4, fontWeight:600 }}>{d.dir==='crecio'?'▲ creció '+d.vol:d.dir==='perdio'?'▼ perdió '+Math.abs(d.vol):'se mantuvo'}</div>
       </div>
     );
@@ -184,16 +189,16 @@ export function PanelVolatilidad({ geo, secList, bloque }) {
   return (
     <div className="panel on">
       <div className="phead"><h2>Volatilidad electoral</h2>
-        <p>Cada punto es una sección. El eje horizontal muestra qué tan holgado fue el triunfo (o la derrota) del <b>partido enfocado</b> en <b>2021</b>, el vertical en <b>2024</b>. El color indica si <b>{bloque}</b> <b style={{color:'var(--sem-alto)'}}>creció</b>, <b style={{color:'var(--sem-bajo)'}}>perdió</b> terreno o <b style={{color:'var(--estable)'}}>se mantuvo</b>.</p></div>
+        <p>Cada punto es una sección. El eje horizontal muestra qué tan holgado fue el triunfo (o la derrota) del <b>partido enfocado</b> en <b>{anioA ?? '—'}</b>, el vertical en <b>{anioU ?? '—'}</b>. El color indica si <b>{bloque}</b> <b style={{color:'var(--sem-alto)'}}>creció</b>, <b style={{color:'var(--sem-bajo)'}}>perdió</b> terreno o <b style={{color:'var(--estable)'}}>se mantuvo</b>.</p></div>
       <div className="grid">
         <div className="card"><div className="chartbox"><div style={{height:540}}>
           <ResponsiveContainer width="100%" height={540}>
             <ScatterChart margin={{ top:20, right:24, bottom:44, left:14 }}>
               <CartesianGrid stroke={pc('--border')} />
               <XAxis type="number" dataKey="x" domain={[-70,90]} tick={{ fill:pc('--ink-3'), fontSize:11 }}
-                     label={{ value:'Margen de victoria 2021 (puntos)', position:'bottom', fill:pc('--ink-3'), fontSize:12 }} />
+                     label={{ value:`Margen de victoria ${anioA ?? ''} (puntos)`, position:'bottom', fill:pc('--ink-3'), fontSize:12 }} />
               <YAxis type="number" dataKey="y" domain={[-70,90]} tick={{ fill:pc('--ink-3'), fontSize:11 }}
-                     label={{ value:'Margen 2024', angle:-90, position:'left', fill:pc('--ink-3'), fontSize:12 }} />
+                     label={{ value:`Margen ${anioU ?? ''}`, angle:-90, position:'left', fill:pc('--ink-3'), fontSize:12 }} />
               <ReferenceLine segment={[{x:-70,y:-70},{x:90,y:90}]} stroke={pc('--ink-3')} strokeDasharray="6 4" />
               <RTooltip cursor={{ strokeDasharray:'3 3' }} content={<Tip />} />
               <Scatter data={dataScatter}>
@@ -203,9 +208,9 @@ export function PanelVolatilidad({ geo, secList, bloque }) {
           </ResponsiveContainer>
         </div></div></div>
         <div className="side">
-          <div className="stat"><h3>Movimiento promedio 2021 → 2024</h3>
+          <div className="stat"><h3>Movimiento promedio {anioA ?? '—'} → {anioU ?? '—'}</h3>
             <div className="big">{movPromedio!=null?(movPromedio>0?'+':'')+movPromedio:'—'}<small> pts</small></div>
-            <div className="big-lbl">a favor del partido enfocado, en todo el municipio</div></div>
+            <div className="big-lbl">a favor del partido enfocado, en {elArt(termino)}</div></div>
           <div className="stat"><h3>Cómo leer el gráfico</h3>
             <div className="chips">
               <div className="chip"><span className="sw" style={{background:'var(--sem-alto)'}} /><span className="lb">El partido creció</span></div>
@@ -227,7 +232,7 @@ export function PanelVolatilidad({ geo, secList, bloque }) {
                 onPick={setVolSec} />
             </div>
             <div style={{maxHeight:300,overflow:'auto'}}>
-              <table className="tbl"><thead><tr><th>Sección</th><th>2021</th><th>2024</th><th>Cambio</th></tr></thead>
+              <table className="tbl"><thead><tr><th>Sección</th><th>{anioA}</th><th>{anioU}</th><th>Cambio</th></tr></thead>
                 <tbody>
                   {filtradas.map(s => {
                     const d = dirVol(num(s.volatilidad));
@@ -236,8 +241,8 @@ export function PanelVolatilidad({ geo, secList, bloque }) {
                     return (
                       <tr key={s.seccion} className={show?'':'hid'}>
                         <td>{arrow} {s.seccion}</td>
-                        <td>{fmtMargen(s.margen_2021)}</td>
-                        <td>{fmtMargen(s.margen_2024)}</td>
+                        <td>{fmtMargen(mA(s))}</td>
+                        <td>{fmtMargen(mU(s))}</td>
                         <td style={{fontWeight:700,color:dirColor(d)}}>{num(s.volatilidad)>0?'+':''}{num(s.volatilidad)}</td>
                       </tr>
                     );
@@ -253,7 +258,7 @@ export function PanelVolatilidad({ geo, secList, bloque }) {
 }
 
 /* ================= PANEL 03 · VOTO DURO ================= */
-export function PanelVotoDuro({ geo, secList, resumen, bloque, umbralDuro, umbralOpo }) {
+export function PanelVotoDuro({ geo, secList, resumen, bloque, umbralDuro, umbralOpo, anios }) {
   const tema = useTema();
   const [fClas, setFClas] = useState(null); // null|duro|blando|oposicion
   const [secHi, setSecHi] = useState(null);
@@ -272,7 +277,7 @@ export function PanelVotoDuro({ geo, secList, resumen, bloque, umbralDuro, umbra
   };
   const tooltipFn = (p) => `<div class="s">SECCIÓN ${p.seccion}</div>
     <div class="r"><span>Categoría</span><b>${CN[p.clasificacion]||'—'}</b></div>
-    <div class="r"><span>18·21·24</span><b>${fmtPct(p.pct_2018)} · ${fmtPct(p.pct_2021)} · ${fmtPct(p.pct_2024)}</b></div>`;
+    <div class="r"><span>${anios.map((y) => String(y).slice(2)).join('·')}</span><b>${anios.map((y) => fmtPct(p['pct_' + y])).join(' · ')}</b></div>`;
 
   const { elRef } = useSeccionesMap({ geo, tema, styleFn, tooltipFn, deps: [fClas, secHi, tema] });
 
@@ -283,7 +288,7 @@ export function PanelVotoDuro({ geo, secList, resumen, bloque, umbralDuro, umbra
   return (
     <div className="panel on">
       <div className="phead"><h2>Voto duro, blando y oposición</h2>
-        <p>Clasifica cada sección según cómo le fue a <b>{bloque}</b> en las tres elecciones: <b style={{color:'var(--sem-alto)'}}>duro</b> — el partido se mantuvo arriba (más de {umbralDuro}%) en las tres; <b style={{color:'var(--sem-med)'}}>blando</b> — su apoyo osciló, es voto disputado; <b style={{color:'var(--sem-bajo)'}}>oposición</b> — el partido nunca superó el {umbralOpo}%, son bastiones de otras fuerzas.</p></div>
+        <p>Clasifica cada sección según cómo le fue a <b>{bloque}</b> en las {anios.length} elecciones analizadas ({anios.join(', ')}): <b style={{color:'var(--sem-alto)'}}>duro</b> — el partido se mantuvo arriba (más de {umbralDuro}%) en todas; <b style={{color:'var(--sem-med)'}}>blando</b> — su apoyo osciló, es voto disputado; <b style={{color:'var(--sem-bajo)'}}>oposición</b> — el partido nunca superó el {umbralOpo}%, son bastiones de otras fuerzas.</p></div>
       <div className="grid">
         <div className="card map"><div ref={elRef} className="mapbox" />
           <div className="mapstack">
@@ -331,7 +336,7 @@ export function PanelVotoDuro({ geo, secList, resumen, bloque, umbralDuro, umbra
               <table className="tbl"><thead><tr><th>Sección</th><th>Categoría</th><th>Prom.</th></tr></thead>
                 <tbody>
                   {filtradas.map(s => {
-                    const prom = promDe(s);
+                    const prom = promDe(s, anios);
                     const show = (!fClas||s.clasificacion===fClas) && (!secHi||Number(s.seccion)===secHi);
                     return (
                       <tr key={s.seccion} className={show?'':'hid'}>
@@ -352,7 +357,8 @@ export function PanelVotoDuro({ geo, secList, resumen, bloque, umbralDuro, umbra
 }
 
 /* ================= PANEL 04 · PARTICIPACIÓN COMPARADA ================= */
-export function PanelParticipacion({ geo, secList, resumen, termino, nombreEleccion, ambitoEleccion }) {
+export function PanelParticipacion({ geo, secList, resumen, termino, nombreEleccion, ambitoEleccion, aniosPart, anioU }) {
+  const cargo = cap(nombreEleccion);
   const tema = useTema();
   const [sub, setSub] = useState('lines'); // lines|mapa
   const [secHi, setSecHi] = useState(null);
@@ -360,8 +366,10 @@ export function PanelParticipacion({ geo, secList, resumen, termino, nombreElecc
   const [gsMin, setGsMin] = useState(-15);
 
   // líneas: promedios municipales por año y tipo (desde secList)
-  const lineData = useMemo(() => construyeLineas(secList), [secList]);
-  const part2024 = useMemo(() => promParticipacion2024(secList), [secList]);
+  const lineData = useMemo(() => construyeLineas(secList, aniosPart, cargo), [secList, aniosPart, cargo]);
+  const partU = useMemo(() => promParticipacion(secList, anioU), [secList, anioU]);
+  // Años sin presidencia (elecciones intermedias): se explica en la nota.
+  const intermedias = aniosPart.filter((y) => !secList.some((s) => s['part_pres_' + y] != null));
 
   const styleFn = (p) => {
     const b = num(p.brecha_local_federal);
@@ -375,7 +383,7 @@ export function PanelParticipacion({ geo, secList, resumen, termino, nombreElecc
     };
   };
   const tooltipFn = (p) => `<div class="s">SECCIÓN ${p.seccion}</div>
-    <div class="r"><span>Local (${termino})</span><b>${fmtPct(p.part_local_2024)}</b></div>
+    <div class="r"><span>${cargo} ${anioU ?? ''}</span><b>${fmtPct(p.part_princ_ultimo ?? p['part_local_' + anioU])}</b></div>
     <div class="r"><span>Brecha vs federal</span><b>${fmtBrecha(p.brecha_local_federal)}</b></div>`;
   const { elRef } = useSeccionesMap({ geo, tema, styleFn, tooltipFn, deps: [secHi, gsOn, gsMin, tema], });
 
@@ -396,25 +404,27 @@ export function PanelParticipacion({ geo, secList, resumen, termino, nombreElecc
                 <LineChart data={lineData} margin={{ top:20, right:30, bottom:20, left:0 }}>
                   <CartesianGrid stroke={pc('--border')} />
                   <XAxis dataKey="name" tick={{ fill:pc('--ink-3'), fontSize:12 }} />
-                  <YAxis domain={[40,80]} tick={{ fill:pc('--ink-3'), fontSize:11 }} label={{ value:'% participación', angle:-90, position:'insideLeft', fill:pc('--ink-3'), fontSize:12 }} />
+                  <YAxis domain={[(d) => Math.max(0, Math.floor(d - 5)), (d) => Math.min(100, Math.ceil(d + 5))]} tick={{ fill:pc('--ink-3'), fontSize:11 }} label={{ value:'% participación', angle:-90, position:'insideLeft', fill:pc('--ink-3'), fontSize:12 }} />
                   <RTooltip contentStyle={{ background:'#fff', border:'1px solid '+pc('--border-strong'), borderRadius:8, color:'#2a2a33', fontSize:12 }} />
                   <Legend wrapperStyle={{ fontSize:12, color:pc('--ink-3') }} />
-                  <Line type="monotone" dataKey="Alcaldía" stroke={pc('--guinda')} strokeWidth={3} dot={{ r:5 }} connectNulls />
+                  <Line type="monotone" dataKey={cargo} stroke={pc('--guinda')} strokeWidth={3} dot={{ r:5 }} connectNulls />
                   <Line type="monotone" dataKey="Presidencia" stroke={pc('--oposicion')} strokeWidth={2} dot={{ r:4 }} connectNulls />
                   <Line type="monotone" dataKey="Senaduría" stroke={pc('--estable')} strokeWidth={2} dot={{ r:4 }} connectNulls />
                   <Line type="monotone" dataKey="Diputación" stroke={pc('--blando')} strokeWidth={2} dot={{ r:4 }} connectNulls />
                 </LineChart>
               </ResponsiveContainer>
             </div></div></div>
-            <div className="side"><div className="stat"><h3>Participación 2024 · municipio</h3>
+            <div className="side"><div className="stat"><h3>Participación {anioU ?? ''} · {termino}</h3>
               <div className="chips">
-                <div className="chip"><span className="sw" style={{background:'var(--guinda)'}} /><span className="lb">Alcaldía (local)</span><span className="vl">{fmtPct(part2024.local)}</span></div>
-                <div className="chip"><span className="sw" style={{background:'var(--oposicion)'}} /><span className="lb">Presidencia</span><span className="vl">{fmtPct(part2024.pres)}</span></div>
-                <div className="chip"><span className="sw" style={{background:'var(--estable)'}} /><span className="lb">Senaduría</span><span className="vl">{fmtPct(part2024.sen)}</span></div>
-                <div className="chip"><span className="sw" style={{background:'var(--blando)'}} /><span className="lb">Diputación fed.</span><span className="vl">{fmtPct(part2024.dip)}</span></div>
+                <div className="chip"><span className="sw" style={{background:'var(--guinda)'}} /><span className="lb">{cargo}</span><span className="vl">{fmtPct(partU.princ)}</span></div>
+                {partU.pres != null && <div className="chip"><span className="sw" style={{background:'var(--oposicion)'}} /><span className="lb">Presidencia</span><span className="vl">{fmtPct(partU.pres)}</span></div>}
+                {partU.sen != null && <div className="chip"><span className="sw" style={{background:'var(--estable)'}} /><span className="lb">Senaduría</span><span className="vl">{fmtPct(partU.sen)}</span></div>}
+                {partU.dip != null && <div className="chip"><span className="sw" style={{background:'var(--blando)'}} /><span className="lb">Diputación fed.</span><span className="vl">{fmtPct(partU.dip)}</span></div>}
               </div>
-              <ActivableNota local={part2024.local} pres={part2024.pres} termino={termino} />
-              <p style={{fontSize:11,color:'var(--ink-mute)',lineHeight:1.5,marginTop:10,paddingTop:10,borderTop:'1px solid var(--border-soft)'}}>En 2021 solo hubo elección de diputación federal (fue intermedia); por eso presidencia y senaduría no aparecen ese año.</p>
+              <ActivableNota local={partU.princ} pres={partU.pres} termino={termino} />
+              {intermedias.length > 0 && (
+                <p style={{fontSize:11,color:'var(--ink-mute)',lineHeight:1.5,marginTop:10,paddingTop:10,borderTop:'1px solid var(--border-soft)'}}>En {intermedias.join(', ')} no hubo elección presidencial (intermedia); por eso presidencia y senaduría no aparecen esos años.</p>
+              )}
             </div></div>
           </div>
         </div>
@@ -459,14 +469,14 @@ function ActivableNota({ local, pres, termino }) {
 }
 
 /* ================= PANEL 05 · BRECHA ================= */
-export function PanelBrecha({ geo, secList, resumen, termino }) {
+export function PanelBrecha({ geo, secList, resumen, termino, anioU }) {
   const tema = useTema();
   const [modo, setModo] = useState('todas'); // todas|menor|mayor
   const [secHi, setSecHi] = useState(null);
   const [gsOn, setGsOn] = useState(false);
   const [gsMin, setGsMin] = useState(-15);
 
-  const prom = resumen.prom_participacion_local_2024;
+  const prom = resumen.prom_participacion_ultima ?? resumen['prom_participacion_local_' + anioU];
 
   const styleFn = (p) => {
     const b = num(p.brecha_vs_promedio);
@@ -480,7 +490,7 @@ export function PanelBrecha({ geo, secList, resumen, termino }) {
       fillOpacity: pass ? 0.85 : 0.12,
     };
   };
-  const partDe = (p) => p.part_princ_2024 != null ? p.part_princ_2024 : p.part_local_2024;
+  const partDe = (p) => p.part_princ_ultimo ?? p['part_princ_' + anioU] ?? p['part_local_' + anioU];
   const tooltipFn = (p) => `<div class="s">SECCIÓN ${p.seccion}</div>
     <div class="r"><span>Participación</span><b>${fmtPct(partDe(p))}</b></div>
     <div class="r"><span>Brecha</span><b>${fmtBrecha(p.brecha_vs_promedio)}</b></div>`;
@@ -544,7 +554,7 @@ export function PanelBrecha({ geo, secList, resumen, termino }) {
                     return (
                       <tr key={s.seccion} className={show?'':'hid'}>
                         <td>{al && <span className="dot" style={{background:'var(--sem-bajo)'}} />}{s.seccion}</td>
-                        <td>{fmtPct(s.part_princ_2024 != null ? s.part_princ_2024 : s.part_local_2024)}</td>
+                        <td>{fmtPct(partDe(s))}</td>
                         <td style={{color:b<0?'var(--sem-bajo)':'var(--sem-alto)',fontWeight:600}}>{b>0?'+':''}{b}</td>
                       </tr>
                     );
@@ -568,40 +578,30 @@ function elArt(t) {
 function fmtPct(v) { return v == null ? '—' : Number(v).toFixed(1) + '%'; }
 function fmtMargen(v) { return v == null ? '—' : (Number(v) > 0 ? '+' : '') + Number(v); }
 function fmtBrecha(v) { return v == null ? '—' : (Number(v) > 0 ? '+' : '') + Number(v) + ' pts'; }
-function promDe(s) {
-  const vs = [s.pct_2018, s.pct_2021, s.pct_2024].filter(v => v != null).map(Number);
+function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; }
+function promDe(s, anios) {
+  const vs = anios.map((y) => s['pct_' + y]).filter(v => v != null).map(Number);
   return vs.length ? Math.round(vs.reduce((a,b)=>a+b,0)/vs.length) : null;
 }
-function promedioPct(secList) {
-  const acc = { '2018': [], '2021': [], '2024': [] };
-  for (const s of secList) {
-    if (s.pct_2018 != null) acc['2018'].push(Number(s.pct_2018));
-    if (s.pct_2021 != null) acc['2021'].push(Number(s.pct_2021));
-    if (s.pct_2024 != null) acc['2024'].push(Number(s.pct_2024));
-  }
+function promedioPct(secList, anios) {
   const avg = a => a.length ? +(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1) : null;
-  return { '2018': avg(acc['2018']), '2021': avg(acc['2021']), '2024': avg(acc['2024']) };
+  const res = {};
+  for (const y of anios) res[y] = avg(secList.map((s) => s['pct_' + y]).filter((v) => v != null).map(Number));
+  return res;
 }
-function promParticipacion2024(secList) {
-  const g = { local: [], pres: [], sen: [], dip: [] };
-  for (const s of secList) {
-    if (s.part_local_2024 != null) g.local.push(Number(s.part_local_2024));
-    if (s.part_pres_2024 != null) g.pres.push(Number(s.part_pres_2024));
-    if (s.part_sen_2024 != null) g.sen.push(Number(s.part_sen_2024));
-    if (s.part_dip_2024 != null) g.dip.push(Number(s.part_dip_2024));
-  }
-  const avg = a => a.length ? +(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1) : null;
-  return { local: avg(g.local), pres: avg(g.pres), sen: avg(g.sen), dip: avg(g.dip) };
-}
-// promedios municipales por año para el gráfico de líneas (nulls donde no hubo elección)
-function construyeLineas(secList) {
-  const avg = (key) => {
-    const a = secList.map(s => s[key]).filter(v => v != null).map(Number);
+// Participación promedio de la última elección: el cargo de la campaña y las federales del mismo año.
+function promParticipacion(secList, anio) {
+  const avg = (k) => {
+    const a = secList.map((s) => s[k]).filter((v) => v != null).map(Number);
     return a.length ? +(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1) : null;
   };
-  return [
-    { name: '2018', 'Alcaldía': avg('part_local_2018'), 'Presidencia': avg('part_pres_2018'), 'Senaduría': avg('part_sen_2018'), 'Diputación': avg('part_dip_2018') },
-    { name: '2021', 'Alcaldía': avg('part_local_2021'), 'Diputación': avg('part_dip_2021') },
-    { name: '2024', 'Alcaldía': avg('part_local_2024'), 'Presidencia': avg('part_pres_2024'), 'Senaduría': avg('part_sen_2024'), 'Diputación': avg('part_dip_2024') },
-  ];
+  const princ = avg('part_princ_' + anio);
+  return { princ: princ != null ? princ : avg('part_local_' + anio), pres: avg('part_pres_' + anio), sen: avg('part_sen_' + anio), dip: avg('part_dip_' + anio) };
+}
+// promedios por año para el gráfico de líneas (null donde no hubo esa elección)
+function construyeLineas(secList, anios, cargo) {
+  return anios.map((y) => {
+    const p = promParticipacion(secList, y);
+    return { name: String(y), [cargo]: p.princ, 'Presidencia': p.pres, 'Senaduría': p.sen, 'Diputación': p.dip };
+  });
 }

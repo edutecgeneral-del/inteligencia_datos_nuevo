@@ -122,6 +122,13 @@ function PanelListo({ data, geo, secList, tab, setTab }) {
   const nombreEleccion = cfg.nombre_eleccion || 'elección';   // p.ej. "diputación federal"
   const umbralDuro = Number(cfg.umbral_duro);
   const umbralOpo = Number(cfg.umbral_oposicion);
+  // Años: los que manda el backend (sin años fijos); si faltan, se deducen de las llaves pct_AAAA.
+  const anios = (cfg.anios && cfg.anios.length ? cfg.anios
+    : [...new Set(secList.flatMap((s) => Object.keys(s)).filter((k) => /^pct_\d{4}$/.test(k)).map((k) => Number(k.slice(4))))].sort())
+    .map(String);
+  const aniosPart = (cfg.anios_participacion && cfg.anios_participacion.length ? cfg.anios_participacion : anios).map(String);
+  const anioU = cfg.anio_ultimo != null ? String(cfg.anio_ultimo) : anios[anios.length - 1];
+  const anioA = cfg.anio_anterior != null ? String(cfg.anio_anterior) : (anios.length > 1 ? anios[anios.length - 2] : null);
 
   const TABS = [
     { id: 'lealtad', n: '01', t: 'Lealtad partidista', d: 'Fuerza del partido por sección' },
@@ -136,7 +143,8 @@ function PanelListo({ data, geo, secList, tab, setTab }) {
       <div className="pe-eyebrow">DIAGNÓSTICO · COMPONENTE 2.1</div>
       <h1 className="pe-title">Análisis Electoral <em>· {ambitoNombre(cfg, termino)}</em></h1>
       <div className="pe-ctx">
-        <div className="item"><span className="k">Elecciones analizadas</span><span className="v">2018 · 2021 · <b>2024</b></span></div>
+        <div className="item"><span className="k">Elecciones analizadas</span><span className="v">
+          {anios.length ? anios.map((y, i) => <span key={y}>{i > 0 && ' · '}{i === anios.length - 1 ? <b>{y}</b> : y}</span>) : 'sin resultados'}</span></div>
         <div className="item"><span className="k">Secciones en {elTermino(termino)}</span><span className="v">{resumen.total_secciones}</span></div>
         <div className="item"><span className="k">Partido enfocado</span><span className="v"><b>{cfg.partido_ancla}</b>{bloqueSufijo(bloque, cfg.partido_ancla)}</span></div>
         <div className="item"><span className="k">Cargo analizado</span><span className="v" style={{textTransform:'capitalize'}}>{nombreEleccion}</span></div>
@@ -150,25 +158,21 @@ function PanelListo({ data, geo, secList, tab, setTab }) {
         ))}
       </div>
 
-      {tab === 'lealtad' && <PanelLealtad geo={geo} secList={secList} cfg={cfg} bloque={bloque} termino={termino} nombreEleccion={nombreEleccion} />}
-      {tab === 'volat'   && <PanelVolatilidad geo={geo} secList={secList} bloque={bloque} />}
-      {tab === 'indice'  && <PanelVotoDuro geo={geo} secList={secList} resumen={resumen} bloque={bloque} umbralDuro={umbralDuro} umbralOpo={umbralOpo} />}
-      {tab === 'part'    && <PanelParticipacion geo={geo} secList={secList} resumen={resumen} termino={termino} nombreEleccion={nombreEleccion} ambitoEleccion={cfg.ambito_eleccion} />}
-      {tab === 'brecha'  && <PanelBrecha geo={geo} secList={secList} resumen={resumen} termino={termino} />}
+      {tab === 'lealtad' && <PanelLealtad geo={geo} secList={secList} cfg={cfg} bloque={bloque} termino={termino} nombreEleccion={nombreEleccion} anios={anios} />}
+      {tab === 'volat'   && <PanelVolatilidad geo={geo} secList={secList} bloque={bloque} termino={termino} anioU={anioU} anioA={anioA} />}
+      {tab === 'indice'  && <PanelVotoDuro geo={geo} secList={secList} resumen={resumen} bloque={bloque} umbralDuro={umbralDuro} umbralOpo={umbralOpo} anios={anios} />}
+      {tab === 'part'    && <PanelParticipacion geo={geo} secList={secList} resumen={resumen} termino={termino} nombreEleccion={nombreEleccion} ambitoEleccion={cfg.ambito_eleccion} aniosPart={aniosPart} anioU={anioU} />}
+      {tab === 'brecha'  && <PanelBrecha geo={geo} secList={secList} resumen={resumen} termino={termino} anioU={anioU} />}
 
-      <div className="pe-foot">TABLERO ELECTORAL · MONITOREO ESTRATÉGICO · DATOS: IECM (LOCAL) + INE (FEDERAL)</div>
+      <div className="pe-foot">TABLERO ELECTORAL · MONITOREO ESTRATÉGICO · DATOS: INSTITUTO ELECTORAL LOCAL + INE (FEDERAL)</div>
     </div>
   );
 }
 
-/* nombre a mostrar del ámbito territorial analizado.
-   Si el backend expone un nombre propio (territorio_nombre) se usa; si no, un genérico
-   por nivel. GAM aparece por defecto solo cuando el ámbito es el municipio de la config. */
+/* nombre a mostrar del ámbito territorial analizado: el nombre del ámbito que manda el backend
+   (territorio_nombre); si no viene, un genérico por nivel. Nada fijo de ningún ámbito. */
 function ambitoNombre(cfg, termino) {
   if (cfg.territorio_nombre) return cfg.territorio_nombre;
-  // caso GAM por defecto (nivel municipio, entidad 9 / municipio 5)
-  if (cfg.nivel_analisis === 'municipio' && cfg.entidad_cve === 9 && cfg.municipio_cve === 5)
-    return 'Gustavo A. Madero';
   // genérico: "distrito federal 7", "entidad 9", etc.
   const clave = cfg.nivel_analisis === 'distrito_federal' ? cfg.distrito_f_cve
     : cfg.nivel_analisis === 'distrito_local' ? cfg.distrito_l_cve
