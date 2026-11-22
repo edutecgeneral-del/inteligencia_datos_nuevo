@@ -6,6 +6,7 @@ import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 import { asignarContrasena, rolUsaTablero } from "../lib/credenciales.js";
+import { resolverCasillas } from "../lib/casillas.js";
 
 const router = Router();
 
@@ -49,14 +50,14 @@ router.get("/directorio",
   }
 );
 
-// — Editar: nombre, rol, superior, secciones —
+// — Editar: nombre, rol, superior, secciones y casillas que representa —
 router.post("/directorio/editar",
   requiereAuth, requierePermiso("dar_alta"),
   async (req, res) => {
     const cc = await resolverCampana(req.contexto);
     if (!cc) return res.status(400).json({ ok: false, error: "No hay campaña activa" });
     const miRol = req.contexto?.rol_sistema;
-    const { membresia_id, nombre, rol_nuevo, superior_id, secciones } = req.body || {};
+    const { membresia_id, nombre, rol_nuevo, superior_id, secciones, casillas } = req.body || {};
     if (!membresia_id) return res.status(400).json({ ok: false, error: "Falta la persona" });
 
     const cliente = await pool.connect();
@@ -107,8 +108,26 @@ router.post("/directorio/editar",
         }
       }
 
+      // Casillas que representa (reemplazo completo). Solo capturistas: una casilla =
+      // representante de casilla, varias = general. Si deja de ser capturista, se le quitan.
+      const rolFinal = rol_nuevo || m.rol_sistema;
+      let representa = undefined;
+      if (casillas !== undefined || (rolFinal !== "capturista" && m.rol_sistema === "capturista")) {
+        let claves = [];
+        if (rolFinal === "capturista" && casillas != null && String(casillas).trim()) {
+          const rc = await resolverCasillas(cliente, cc.ambito_id, casillas);
+          if (rc.errores.length) {
+            await cliente.query("ROLLBACK");
+            return res.status(422).json({ ok: false, error: `Casillas: ${rc.errores.join("; ")}` });
+          }
+          claves = rc.claves;
+        }
+        representa = (await cliente.query(`SELECT ${SCHEMA}.representante_asignar($1, $2::text[]) AS r`,
+          [membresia_id, claves])).rows[0]?.r;
+      }
+
       await cliente.query("COMMIT");
-      res.json({ ok: true });
+      res.json({ ok: true, ...(representa ? { representa } : {}) });
     } catch (e) {
       await cliente.query("ROLLBACK");
       console.error("✗ editar:", e.message);

@@ -14,6 +14,7 @@ import AccesoCodigo from "./AccesoCodigo.jsx";
 import CapturaBrigadeo from "./CapturaBrigadeo.jsx";
 import CapturaMovilizacion from "./CapturaMovilizacion.jsx";
 import CapturaActividades from "./CapturaActividades.jsx";
+import CapturaDefensa from "./CapturaDefensa.jsx";
 import { iniciarSincronizacion } from "./colaOffline.js";
 import "./AppCaptura.css";
 
@@ -24,6 +25,7 @@ const PANTALLA_MODULO = {
   brigadeo: CapturaBrigadeo,
   movilizacion: CapturaMovilizacion,
   actividades: CapturaActividades,
+  defensa: CapturaDefensa,
   // actividades, rutas, incidencias: se agregan conforme se construyan.
 };
 
@@ -34,6 +36,7 @@ const NOMBRE_MODULO = {
   movilizacion: "Movilización",
   rutas: "Rutas",
   incidencias: "Incidencias",
+  defensa: "Defensa del voto",
 };
 
 // Metadatos para el selector: ícono (emoji) y descripción corta por módulo.
@@ -44,6 +47,7 @@ const META_MODULO = {
   rutas:        { icono: "🗺️", desc: "Planeación de recorridos" },
   metas:        { icono: "🎯", desc: "Objetivos de campaña" },
   incidencias:  { icono: "⚠️", desc: "Reporte de incidencias" },
+  defensa:      { icono: "🛡️", desc: "Tu casilla el día de la jornada" },
 };
 
 // Dos puertas, una sola app de captura:

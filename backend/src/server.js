@@ -46,6 +46,7 @@ import campanaConfigRouter from "./routes/campana-config.js";
 import territorioPlaneacionRouter from "./routes/territorio-planeacion.js";
 import catalogosRouter from "./routes/campana-catalogos.js";
 import archivosRouter from "./routes/archivos.js";
+import defensaRouter from "./routes/defensa.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -93,6 +94,7 @@ app.use("/api", campanaConfigRouter);   // fase 5: candidatos, temas, eventos y 
 app.use("/api", territorioPlaneacionRouter);   // fase 5: metas de promoción y movilización, rutas de brigadas
 app.use("/api", catalogosRouter);   // fase 5: listas editables por campaña (tipos de evento, áreas, rubros)
 app.use("/api", archivosRouter);    // fase 5: archivos privados de la campaña (acuses, evidencias, comprobantes)
+app.use("/api", defensaRouter);     // fase 6: defensa del voto (representantes, incidencias, actas)
 
 if (UPLOAD_URL_BASE.startsWith("/")) {
   app.use(UPLOAD_URL_BASE, express.static(UPLOAD_DIR));

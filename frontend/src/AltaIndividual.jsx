@@ -2,6 +2,8 @@
 // Modelo de jerarquía: eliges el ROL (de los que tu nivel puede crear, vía
 // /roles-asignables). Las SECCIONES solo aplican al capturista (coordinador/admin
 // son del ámbito completo). La pertenencia se ancla sola al creador en el backend.
+// CASILLAS (opcional, solo capturista): las que representa el día de la jornada.
+// Una casilla = representante de casilla; varias = representante general.
 import { useEffect, useState } from "react";
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api";
@@ -15,7 +17,7 @@ const NOMBRE_ROL = {
 };
 
 export default function AltaIndividual({ campanaId, onAlta }) {
-  const vacio = { nombre: "", apellido_pat: "", apellido_mat: "", telefono: "", correo: "", rol: "", secciones: "" };
+  const vacio = { nombre: "", apellido_pat: "", apellido_mat: "", telefono: "", correo: "", rol: "", secciones: "", casillas: "" };
   const [f, setF] = useState(vacio);
   const [roles, setRoles] = useState([]);       // roles que puedo crear
   const [cargandoRoles, setCargandoRoles] = useState(true);
@@ -53,6 +55,7 @@ export default function AltaIndividual({ campanaId, onAlta }) {
         nombre: f.nombre, apellido_pat: f.apellido_pat, apellido_mat: f.apellido_mat,
         telefono: f.telefono, correo: f.correo, rol: f.rol,
         secciones: esCapturista ? f.secciones : "",
+        casillas: esCapturista ? f.casillas : "",
       };
       const r = await fetch(`${API}/alta-individual`, {
         method: "POST", credentials: "include",
@@ -111,6 +114,13 @@ export default function AltaIndividual({ campanaId, onAlta }) {
           <label className="ind-lbl">Secciones (opcional)</label>
           <input className="ind-input full" placeholder="Ej. 349-352 o 349,360-365 · vacío = todo el ámbito"
             value={f.secciones} onChange={(e) => set("secciones", e.target.value)} />
+          <label className="ind-lbl" htmlFor="ind-casillas">Casillas que representa (opcional)</label>
+          <input id="ind-casillas" className="ind-input full" placeholder="Ej. 398-B · 398-B, 399-C1 · 398 (toda la sección)"
+            value={f.casillas} onChange={(e) => set("casillas", e.target.value)} />
+          <div className="ind-nota">
+            Solo para el día de la jornada. <b>Una casilla</b> = representante de casilla;
+            <b> varias</b> = representante general. Vacío = no es representante.
+          </div>
         </>
       )}
       {!esCapturista && f.rol && (

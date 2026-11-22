@@ -84,10 +84,12 @@ export default function CargaMasivaCSV({ campanaId, onAltas }) {
     // Columnas del modelo: Rol en vez de Perfil. BOM (\uFEFF) para que Excel
     // reconozca UTF-8 y muestre bien los acentos.
     const cols = "\uFEFF" +
-      "Nombre,Apellido paterno,Apellido materno,Teléfono,Correo,Rol,Secciones,Coordinador\n" +
-      "María,García,Ruiz,5511111111,,capturista,\"349-352\",\n" +
-      "Juan,Hernández,López,5522222222,juan@ejemplo.mx,capturista,\"349,360-365\",\n" +
-      "Ana,Martínez,,5533333333,,coordinador,,\n";
+      "Nombre,Apellido paterno,Apellido materno,Teléfono,Correo,Rol,Secciones,Coordinador,Casillas\n" +
+      "María,García,Ruiz,5511111111,,capturista,\"349-352\",,\n" +
+      "Juan,Hernández,López,5522222222,juan@ejemplo.mx,capturista,\"349,360-365\",,\n" +
+      "Luisa,Pérez,Soto,5544444444,,capturista,,,349-B\n" +
+      "Pedro,Ramírez,,5555555555,,capturista,,,\"349-B; 349-C1; 350\"\n" +
+      "Ana,Martínez,,5533333333,,coordinador,,,\n";
     const blob = new Blob([cols], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -100,6 +102,9 @@ export default function CargaMasivaCSV({ campanaId, onAltas }) {
       <div className="csv-intro">
         <p>Sube un archivo CSV con tus capturistas. El sistema valida todo antes de dar de alta:
           si hay errores, te los muestra para corregir y no registra nada hasta que el archivo esté limpio.</p>
+        <p className="csv-intro-nota">Columna <b>Casillas</b> (opcional, solo capturistas): las que representa el día
+          de la jornada. Una casilla (ej. <code>349-B</code>) = representante de casilla; varias
+          (ej. <code>349-B; 349-C1</code>) o una sección completa (<code>350</code>) = representante general.</p>
         <button className="csv-plantilla" onClick={plantilla}>↓ Descargar plantilla</button>
       </div>
 
@@ -126,6 +131,11 @@ export default function CargaMasivaCSV({ campanaId, onAltas }) {
           {validacion.resumen?.length > 0 && (
             <span className="csv-validado-det">
               {" "}({validacion.resumen.map((r) => `${r.n} ${r.rol}`).join(", ")})
+            </span>
+          )}
+          {(validacion.representantes?.casilla > 0 || validacion.representantes?.general > 0) && (
+            <span className="csv-validado-det">
+              {" "}· representantes: {validacion.representantes.casilla} de casilla, {validacion.representantes.general} generales
             </span>
           )}
           . Ahora puedes dar de alta.

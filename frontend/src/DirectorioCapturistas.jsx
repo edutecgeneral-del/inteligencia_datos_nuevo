@@ -19,6 +19,20 @@ function fechaCorta(iso) {
 
 const TAMANOS = [20, 40, 60, "Todos"];
 
+// "09-0398-C1" → "398 C1"
+export const etiquetaCasilla = (clave) => {
+  const m = String(clave || "").match(/^\d+-0*(\d+)-(.+)$/);
+  return m ? `${m[1]} ${m[2]}` : String(clave || "");
+};
+
+// Qué representa una persona el día de la jornada (según sus casillas).
+function representa(p) {
+  const c = p.casillas_lista || [];
+  if (!c.length) return null;
+  return c.length === 1 ? { tipo: "casilla", texto: `Casilla ${etiquetaCasilla(c[0])}` }
+    : { tipo: "general", texto: `General · ${c.length} casillas` };
+}
+
 export default function DirectorioCapturistas({ campanaId, version }) {
   const [personas, setPersonas] = useState([]);
   const [resumen, setResumen] = useState({});
@@ -179,6 +193,8 @@ export default function DirectorioCapturistas({ campanaId, version }) {
       rol: p.rol,
       superior_id: "",  // se resuelve por nombre abajo; vacío = no cambiar
       secciones: Array.isArray(p.secciones_lista) ? p.secciones_lista.join(", ") : "",
+      casillas: Array.isArray(p.casillas_lista) ? p.casillas_lista.map(etiquetaCasilla).map((x) => x.replace(" ", "-")).join(", ") : "",
+      casillas_original: Array.isArray(p.casillas_lista) ? p.casillas_lista.map(etiquetaCasilla).map((x) => x.replace(" ", "-")).join(", ") : "",
       rol_original: p.rol,
     });
   };
@@ -204,6 +220,9 @@ export default function DirectorioCapturistas({ campanaId, version }) {
         rol_nuevo: editar.rol !== editar.rol_original ? editar.rol : undefined,
         superior_id: editar.superior_id !== "" ? (editar.superior_id ? Number(editar.superior_id) : null) : undefined,
         secciones,
+        // Casillas: solo se mandan si cambiaron (el backend las valida contra el ámbito).
+        casillas: editar.rol === "capturista" && editar.casillas.trim() !== editar.casillas_original.trim()
+          ? editar.casillas : undefined,
       };
       const r = await fetch(`${API}/directorio/editar`, {
         method: "POST", credentials: "include",
@@ -277,7 +296,11 @@ export default function DirectorioCapturistas({ campanaId, version }) {
             {visibles.map((p) => (
               <tr key={p.membresia_id} className={(p.activo ? "" : "tdir-inactivo") + (sel.has(p.membresia_id) ? " tdir-sel" : "")}>
                 <td className="tdir-check"><input type="checkbox" checked={sel.has(p.membresia_id)} onChange={() => toggle(p.membresia_id)} /></td>
-                <td className="tdir-nombre">{p.nombre}{!p.activo && <span className="tdir-tag">inactivo</span>}</td>
+                <td className="tdir-nombre">{p.nombre}{!p.activo && <span className="tdir-tag">inactivo</span>}
+                  {representa(p) && (
+                    <span className={"tdir-rep r-" + representa(p).tipo}
+                      title={(p.casillas_lista || []).map(etiquetaCasilla).join(", ")}>{representa(p).texto}</span>
+                  )}</td>
                 <td><span className={"tdir-rol r-" + p.rol}>{NOMBRE_ROL[p.rol] || p.rol}</span></td>
                 <td>{fechaCorta(p.fecha_alta)}</td>
                 <td>{p.dado_de_alta_por || "—"}</td>
@@ -378,6 +401,11 @@ export default function DirectorioCapturistas({ campanaId, version }) {
                 <input className="tdir-ed-input" placeholder="Ej. 349-352 o 349,360-365"
                   value={editar.secciones}
                   onChange={(e) => setEditar({ ...editar, secciones: e.target.value })} />
+                <label className="tdir-ed-lbl" htmlFor="tdir-ed-casillas">Casillas que representa (vacío = ninguna)</label>
+                <input id="tdir-ed-casillas" className="tdir-ed-input" placeholder="Ej. 398-B · 398-B, 399-C1 · 398"
+                  value={editar.casillas}
+                  onChange={(e) => setEditar({ ...editar, casillas: e.target.value })} />
+                <div className="tdir-ed-nota">Una casilla = representante de casilla; varias = representante general.</div>
               </>
             )}
 

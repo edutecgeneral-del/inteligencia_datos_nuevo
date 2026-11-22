@@ -62,14 +62,10 @@ async function contextoCapturista(usuarioId) {
   // Módulos de captura que este ROL puede ver. Los de "campo" son para todos
   // (rol_minimo capturista); los de "gestion" (rutas, metas) solo si el orden del
   // rol del usuario alcanza el rol_minimo del módulo. Todo configurable en el catálogo.
+  // Los que piden casilla (Defensa del voto) solo aparecen si tiene casillas asignadas.
   const cat = await pool.query(
-    `SELECT mc.clave, mc.nombre, mc.orden, mc.tipo
-       FROM ${SCHEMA}.modulo_captura mc
-       JOIN ${SCHEMA}.rol_sistema rmin ON rmin.clave = mc.rol_minimo
-       JOIN ${SCHEMA}.rol_sistema ru   ON ru.clave = $1
-      WHERE ru.orden >= rmin.orden
-      ORDER BY mc.orden`,
-    [row.rol_sistema]
+    `SELECT clave, nombre, orden, tipo FROM ${SCHEMA}.modulos_captura_de($1, $2)`,
+    [row.rol_sistema, row.membresia_id]
   );
 
   return {
@@ -99,13 +95,8 @@ async function contextoCapturistaEnCampana(usuarioId, campanaId) {
   const ctx = p?.ctx;
   if (!ctx?.tiene_acceso || !ctx.permisos?.capturar) return null;
   const cat = await pool.query(
-    `SELECT mc.clave, mc.nombre, mc.orden, mc.tipo
-       FROM ${SCHEMA}.modulo_captura mc
-       JOIN ${SCHEMA}.rol_sistema rmin ON rmin.clave = mc.rol_minimo
-       JOIN ${SCHEMA}.rol_sistema ru   ON ru.clave = $1
-      WHERE ru.orden >= rmin.orden
-      ORDER BY mc.orden`,
-    [ctx.rol_sistema]);
+    `SELECT clave, nombre, orden, tipo FROM ${SCHEMA}.modulos_captura_de($1, $2)`,
+    [ctx.rol_sistema, ctx.membresia_id ?? null]);
   return {
     nombre: p.nombre,
     membresia_id: ctx.membresia_id ?? null,

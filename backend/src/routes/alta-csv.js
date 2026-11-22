@@ -7,14 +7,17 @@
 //        → si todo OK, dar de alta todas (en una transacción) y devolver CSV con códigos.
 //
 // Columnas esperadas (encabezado, insensible a may/min y acentos):
-//   Nombre | Apellido paterno | Apellido materno | Teléfono | Correo | Perfil | Secciones | Coordinador
-//   - Correo y Coordinador son opcionales.
+//   Nombre | Apellido paterno | Apellido materno | Teléfono | Correo | Rol | Secciones | Coordinador | Casillas
+//   - Correo, Coordinador y Casillas son opcionales.
 //   - Secciones: lista/rangos ("349-368", "349,360-365") o vacío = todo el ámbito.
+//   - Casillas (solo capturistas): las que representa el día de la jornada. Una casilla =
+//     representante de casilla; varias = representante general ("398-B", "398-B; 399-C1", "398").
 import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 
 import { asignarContrasena, rolUsaTablero } from "../lib/credenciales.js";
+import { cargarIndiceCasillas, resolverConIndice, resolverCasillas, alcanceRepresentante } from "../lib/casillas.js";
 
 const router = Router();
 
@@ -44,6 +47,8 @@ const COLUMNAS = {
   "perfil": "perfil",           // compat: si viene "perfil", se ignora (el rol manda)
   "secciones": "secciones",
   "coordinador": "coordinador",
+  "casillas": "casillas",
+  "casilla": "casillas",
 };
 
 // Parseo de CSV simple y robusto (respeta comillas dobles y comas dentro de comillas).
@@ -135,6 +140,11 @@ router.post("/alta-csv",
         )).rows.map((r) => [String(r.nombre).toUpperCase().trim(), r.id])
       );
 
+      // Casillas del ámbito (solo si alguna fila trae la columna con datos).
+      const iCasillas = encabezados.indexOf("casillas");
+      const indiceCasillas = iCasillas >= 0 && filas.slice(1).some((f) => String(f[iCasillas] ?? "").trim())
+        ? await cargarIndiceCasillas(pool, ctx.ambito_id) : null;
+
       // 4) Validar TODAS las filas (modo estricto)
       const errores = [];
       const listos = [];
@@ -174,7 +184,18 @@ router.post("/alta-csv",
           else reportaA = coordsPorNombre.get(clave);
         }
 
-        listos.push({ nfila, dato, rol, seccionIds, reportaA });
+        // Casillas que representa (opcional, solo capturista).
+        let casillas = null;
+        if (dato.casillas) {
+          if (rol && rol !== "capturista") errores.push(`Fila ${nfila}: las casillas solo se asignan a capturistas (representantes)`);
+          else if (indiceCasillas) {
+            const rc = resolverConIndice(indiceCasillas, dato.casillas);
+            if (rc.errores.length) rc.errores.forEach((e) => errores.push(`Fila ${nfila}: casilla ${e}`));
+            else casillas = rc.claves;
+          }
+        }
+
+        listos.push({ nfila, dato, rol, seccionIds, reportaA, casillas });
       }
 
       // 5) Modo ESTRICTO
@@ -190,6 +211,10 @@ router.post("/alta-csv",
           ok: true, validado: true,
           total: listos.length,
           resumen: Object.entries(porRol).map(([rol, n]) => ({ rol, n })),
+          representantes: {
+            casilla: listos.filter((it) => it.casillas?.length === 1).length,
+            general: listos.filter((it) => it.casillas?.length > 1).length,
+          },
         });
       }
 
@@ -213,12 +238,16 @@ router.post("/alta-csv",
             await cliente.query("ROLLBACK");
             return res.status(422).json({ ok: false, errores: [`Fila ${item.nfila}: ${salida.error}`] });
           }
+          if (item.casillas?.length) {
+            await cliente.query(`SELECT ${SCHEMA}.representante_asignar($1, $2::text[])`,
+              [salida.membresia_id, item.casillas]);
+          }
           resultados.push({
             nombre: salida.nombre,
             telefono: d.telefono || "",
             rol: item.rol,
             codigo: salida.codigo,
-            alcance: salida.alcance,
+            alcance: alcanceRepresentante(item.casillas) || salida.alcance,
           });
         }
         await cliente.query("COMMIT");
@@ -316,6 +345,15 @@ router.post("/alta-individual",
         seccionIds = exp.secciones.map((s) => mapa.get(s));
       }
 
+      // Casillas que representa (opcional, solo capturista).
+      let casillas = null;
+      if (b.casillas && String(b.casillas).trim()) {
+        if (b.rol !== "capturista") return res.status(422).json({ ok: false, error: "Las casillas solo se asignan a capturistas (representantes)" });
+        const rc = await resolverCasillas(pool, ctx.ambito_id, b.casillas);
+        if (rc.errores.length) return res.status(422).json({ ok: false, error: `Casillas: ${rc.errores.join("; ")}` });
+        casillas = rc.claves;
+      }
+
       // Perfil por defecto (ya no se elige; el rol manda). Uno neutro por rol.
       const perfilDefecto = b.rol === "capturista" ? "brigadista"
         : b.rol === "coordinador" ? "coord_territorial" : "coord_territorial";
@@ -331,6 +369,11 @@ router.post("/alta-individual",
       );
       const salida = r.rows[0].r;
       if (!salida.ok) return res.status(422).json(salida); // p.ej. "un coordinador no puede crear admin"
+      if (casillas?.length) {
+        await pool.query(`SELECT ${SCHEMA}.representante_asignar($1, $2::text[])`, [salida.membresia_id, casillas]);
+        salida.alcance = alcanceRepresentante(casillas);
+        salida.casillas = casillas;
+      }
       // Fase 1: si el rol entra al tablero (coordinador, admin de cliente), se le genera
       // usuario y contraseña. Se devuelven UNA sola vez para entregarlos a la persona.
       let acceso_tablero = null;

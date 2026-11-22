@@ -1,0 +1,15 @@
+/* CapturaDefensa.css — app de campo, Defensa del voto. Reusa la base de CapturaMovilizacion.css. */
+.def-lista { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.def-casilla { background: #fff; border: 1px solid var(--bd); border-radius: 12px; padding: 14px; }
+.def-casilla-tit { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.def-sec { font-size: 16px; font-weight: 700; color: var(--g); }
+.def-tipo { font-size: 13px; font-weight: 600; background: #f4eef0; color: var(--g); padding: 2px 9px; border-radius: 20px; }
+.def-ubic { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+.def-dom, .def-ref { font-size: 13px; color: var(--tn); line-height: 1.35; }
+.def-pie { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 13px; }
+.def-llegar { color: #fff; background: var(--g); border-radius: 8px; padding: 7px 12px; text-decoration: none; font-weight: 600; }
+.def-buscar { margin-top: 18px; }
+.def-buscar-form { display: flex; gap: 8px; }
+.def-buscar-btn { background: var(--g); color: #fff; border: none; border-radius: 10px; padding: 0 16px; font-weight: 600; cursor: pointer; }
+.def-buscar-btn:disabled { opacity: .5; }
+.def-nota { font-size: 12px; color: var(--tn); text-align: center; margin-top: 18px; }

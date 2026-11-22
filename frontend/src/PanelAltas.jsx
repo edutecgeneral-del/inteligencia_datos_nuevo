@@ -1,5 +1,6 @@
 // PanelAltas.jsx — módulo de administración de capturistas (dentro de la plataforma).
-// Tres pestañas: Directorio (lista con búsqueda + filtros), Carga masiva (CSV), Alta individual.
+// Pestañas: Directorio (lista con búsqueda + filtros), Carga masiva (CSV), Alta individual y
+// Representantes (cobertura de casillas para la defensa del voto).
 // Solo para roles con permiso 'dar_alta' (coordinador/admin).
 //
 // Dos cosas se resuelven al montar, ambas contra la sesión (fuente de verdad = backend):
@@ -9,6 +10,7 @@ import { useEffect, useState } from "react";
 import DirectorioCapturistas from "./DirectorioCapturistas.jsx";
 import CargaMasivaCSV from "./CargaMasivaCSV.jsx";
 import AltaIndividual from "./AltaIndividual.jsx";
+import RepresentantesCobertura from "./RepresentantesCobertura.jsx";
 import "./PanelAltas.css";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
@@ -17,6 +19,7 @@ const PESTANAS = [
   { clave: "directorio", nombre: "Directorio" },
   { clave: "csv",        nombre: "Carga masiva (CSV)" },
   { clave: "individual", nombre: "Alta individual" },
+  { clave: "representantes", nombre: "Representantes de casilla" },
 ];
 
 export default function PanelAltas({ campanaId: campanaProp, contexto }) {
@@ -94,6 +97,7 @@ export default function PanelAltas({ campanaId: campanaProp, contexto }) {
         {pestana === "directorio" && <DirectorioCapturistas campanaId={campanaId} version={version} />}
         {pestana === "csv" && <CargaMasivaCSV campanaId={campanaId} onAltas={refrescar} />}
         {pestana === "individual" && <AltaIndividual campanaId={campanaId} onAlta={refrescar} />}
+        {pestana === "representantes" && <RepresentantesCobertura campanaId={campanaId} version={version} />}
       </div>
     </div>
   );

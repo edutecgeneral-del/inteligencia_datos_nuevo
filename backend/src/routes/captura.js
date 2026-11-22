@@ -6,19 +6,10 @@ import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 import { guardarFotoBase64 } from "../lib/fotos.js";
+import { exigeModulo } from "../lib/modulos.js";
 
 const router = Router();
 const ESTATUS_VALIDOS = ["contactado", "transportado", "confirmado"];
-
-// Verifica que el módulo esté habilitado en la membresía activa.
-function exigeModulo(mod) {
-  return (req, res, next) => {
-    if (!req.contexto?.modulos?.includes(mod)) {
-      return res.status(403).json({ ok: false, error: `Módulo '${mod}' no habilitado` });
-    }
-    next();
-  };
-}
 
 /* Contexto de la JORNADA: secciones asignadas al capturista en la campaña activa.
    El front las usa para que el capturista elija su sección/casilla sin teclear nada libre. */
