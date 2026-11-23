@@ -157,3 +157,14 @@
 .adm-limp-hecho { background: #eaf7ef; color: #1d5e37; border-radius: 10px; padding: 10px 14px; font-size: 13px; }
 .adm-limp-resumen { margin-right: auto; font-size: 13px; color: var(--tn); align-self: center; }
 .adm-modal-cuerpo:has(.adm-limp) { max-height: 78vh; overflow: auto; }
+
+/* Superusuarios */
+.adm-lista-sep { height: 1px; background: #e3e1da; margin: 10px 6px; }
+.adm-cli-super .adm-cli-nombre { font-weight: 700; }
+.adm-super-aviso { display: block; margin: -4px 0 14px; max-width: 760px; }
+.adm-tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-bottom: 18px; }
+.adm-tabla th, .adm-tabla td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #ece9e2; vertical-align: middle; }
+.adm-tabla th { font-size: 12px; color: #6f6b62; font-weight: 600; }
+.adm-tabla tr.inactivo td { opacity: .6; }
+.adm-tabla-acc { white-space: nowrap; display: flex; gap: 6px; justify-content: flex-end; }
+.adm-subtit { font-size: 15px; margin: 6px 0 10px; }

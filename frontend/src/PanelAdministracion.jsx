@@ -91,10 +91,14 @@ export default function PanelAdministracion() {
           </button>
         ))}
         {!clientes.length && <div className="adm-vacio">Aún no hay clientes.</div>}
+        <div className="adm-lista-sep" />
+        <button className={"adm-cli adm-cli-super" + (selId === "superusuarios" ? " on" : "")} onClick={() => setSelId("superusuarios")}>
+          <span className="adm-cli-nombre">Superusuarios</span>
+        </button>
       </aside>
 
       <section className="adm-detalle">
-        {selId === "nuevo" ? (
+        {selId === "superusuarios" ? <Superusuarios avisar={avisar} /> : selId === "nuevo" ? (
           <>
             <h2 className="adm-tit">Nuevo cliente</h2>
             <FormCliente onGuardado={async (id) => { await cargar(); setSelId(id); setPestana("identidad"); avisar("Cliente creado. Ahora define su identidad y su primera campaña."); }} />
@@ -693,12 +697,12 @@ function LimpiezaPrueba({ campana, avisar }) {
   );
 }
 
-function Credenciales({ datos, onCerrar }) {
+function Credenciales({ datos, onCerrar, titulo = "Acceso del admin" }) {
   const [copiado, setCopiado] = useState(false);
   const texto = `Usuario: ${datos.usuario}\nContraseña: ${datos.password}`;
   return (
     <div className="adm-cred">
-      <div className="adm-cred-tit">Acceso del admin{datos.nombre ? ` · ${datos.nombre}` : ""}</div>
+      <div className="adm-cred-tit">{titulo}{datos.nombre ? ` · ${datos.nombre}` : ""}</div>
       <div className="adm-cred-datos">
         <div><span>Usuario</span><code>{datos.usuario}</code></div>
         <div><span>Contraseña</span><code>{datos.password}</code></div>
@@ -711,6 +715,89 @@ function Credenciales({ datos, onCerrar }) {
         <button className="adm-btn adm-btn-sec" onClick={onCerrar}>Ya la guardé</button>
       </div>
     </div>
+  );
+}
+
+// ───────────────────────────────────────────────── Superusuarios
+// Acceso total a todos los clientes y campañas, a esta Administración y a la limpieza de datos
+// de prueba. Se dan de alta con usuario y contraseña temporal (se muestra una sola vez).
+function Superusuarios({ avisar }) {
+  const [lista, setLista] = useState(null);
+  const [error, setError] = useState(null);
+  const [f, setF] = useState({ nombre: "", usuario: "", email: "" });
+  const [guardando, setGuardando] = useState(false);
+  const [credenciales, setCredenciales] = useState(null);
+
+  async function cargar() {
+    try { setLista((await pedir("/superusuarios")).superusuarios); setError(null); } catch (e) { setError(e.message); }
+  }
+  useEffect(() => { cargar(); }, []);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  async function crear(e) {
+    e.preventDefault(); setGuardando(true); setError(null);
+    try {
+      const d = await pedir("/superusuarios", { metodo: "POST", cuerpo: f });
+      setCredenciales(d.superusuario); setF({ nombre: "", usuario: "", email: "" });
+      await cargar(); avisar("Superusuario dado de alta");
+    } catch (e2) { setError(e2.message); } finally { setGuardando(false); }
+  }
+  async function estado(u, activo) {
+    if (!activo && !window.confirm(`¿Desactivar a ${u.nombre || u.usuario}? Ya no podrá entrar al tablero.`)) return;
+    try { await pedir(`/superusuarios/${u.id}/estado`, { metodo: "POST", cuerpo: { activo } }); await cargar(); avisar(activo ? "Superusuario activado" : "Superusuario desactivado"); }
+    catch (e) { setError(e.message); }
+  }
+  async function contrasena(u) {
+    if (!window.confirm(`¿Generar una contraseña nueva para ${u.nombre || u.usuario}? La anterior dejará de servir.`)) return;
+    try { const d = await pedir(`/superusuarios/${u.id}/contrasena`, { metodo: "POST" }); setCredenciales(d); }
+    catch (e) { setError(e.message); }
+  }
+
+  return (
+    <>
+      <h2 className="adm-tit">Superusuarios</h2>
+      <p className="adm-ayuda adm-super-aviso">
+        Un superusuario ve y cambia todo: todos los clientes y sus campañas, esta Administración y la limpieza de
+        datos de prueba, y puede dar de alta a cualquier rol. Dalo solo a personas de mucha confianza.
+      </p>
+      {credenciales && <Credenciales titulo="Acceso del superusuario" datos={credenciales} onCerrar={() => setCredenciales(null)} />}
+      {error && <div className="adm-error">{error}</div>}
+      {!lista ? <div className="adm-vacio">Cargando…</div> : (
+        <table className="adm-tabla">
+          <thead><tr><th>Nombre</th><th>Usuario</th><th>Correo</th><th>Último acceso</th><th>Estado</th><th></th></tr></thead>
+          <tbody>
+            {lista.map((u) => (
+              <tr key={u.id} className={u.activo ? "" : "inactivo"}>
+                <td>{u.nombre || "—"}{u.soy_yo && <span className="adm-chip">tú</span>}</td>
+                <td><code>{u.usuario}</code></td>
+                <td>{u.email || "—"}</td>
+                <td>{u.ultimo_acceso ? new Date(u.ultimo_acceso).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" }) : "Nunca"}</td>
+                <td>{u.activo ? "Activo" : <span className="adm-chip gris">Inactivo</span>}</td>
+                <td className="adm-tabla-acc">
+                  {u.activo && <button className="adm-btn adm-btn-sec" onClick={() => contrasena(u)}>Nueva contraseña</button>}
+                  {!u.soy_yo && (u.activo
+                    ? <button className="adm-btn adm-btn-sec" onClick={() => estado(u, false)}>Desactivar</button>
+                    : <button className="adm-btn adm-btn-sec" onClick={() => estado(u, true)}>Activar</button>)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <h3 className="adm-subtit">Dar de alta un superusuario</h3>
+      <form className="adm-form" onSubmit={crear}>
+        <div className="adm-fila">
+          <Campo etiqueta="Nombre completo"><input value={f.nombre} onChange={set("nombre")} required maxLength={120} /></Campo>
+          <Campo etiqueta="Usuario" ayuda="De 4 a 40 caracteres: minúsculas, números, punto, guion o guion bajo.">
+            <input value={f.usuario} onChange={set("usuario")} required minLength={4} maxLength={40} pattern="[a-z0-9._-]{4,40}" autoCapitalize="none" />
+          </Campo>
+        </div>
+        <Campo etiqueta="Correo (opcional)"><input type="email" value={f.email} onChange={set("email")} maxLength={120} /></Campo>
+        <div className="adm-acciones">
+          <button className="adm-btn" disabled={guardando}>{guardando ? "Dando de alta…" : "Dar de alta superusuario"}</button>
+        </div>
+      </form>
+    </>
   );
 }
 

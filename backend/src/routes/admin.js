@@ -21,6 +21,10 @@
 //   POST /api/admin/campanas/:id/reactivar
 //   POST /api/admin/campanas/:id/admins       agregar admin (nuevo o existente)
 //   POST /api/admin/membresias/:id/quitar     desactivar a un admin de una campaña
+//   GET  /api/admin/superusuarios                superusuarios (acceso total)
+//   POST /api/admin/superusuarios                dar de alta un superusuario (contraseña temporal)
+//   POST /api/admin/superusuarios/:id/estado     activar / desactivar (nunca a sí mismo ni al último)
+//   POST /api/admin/superusuarios/:id/contrasena nueva contraseña temporal
 import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requiereSuperusuario } from "../middleware/auth.js";
@@ -451,6 +455,76 @@ router.post("/admin/membresias/:id/quitar", ...soloSuper, async (req, res) => {
     });
     res.json({ ok: true, ...r });
   } catch (e) { responderError(res, e, "quitar admin"); }
+});
+
+// ─────────────────────────────────────────────────────────── superusuarios
+// Acceso total: todos los clientes, campañas, Administración y limpieza de datos de prueba.
+// Mismo criterio que el resto del sistema: es_superusuario o rol global 'admin'.
+const ES_SUPER = `(u.es_superusuario OR u.rol = 'admin')`;
+
+router.get("/admin/superusuarios", ...soloSuper, async (req, res) => {
+  try {
+    const r = await pool.query(
+      `SELECT u.id, u.usuario, u.nombre, u.email, u.activo, u.ultimo_acceso, u.creado_en, (u.id = $1) AS soy_yo
+         FROM ${SCHEMA}.usuarios u WHERE ${ES_SUPER}
+        ORDER BY u.activo DESC, u.nombre NULLS LAST, u.usuario`, [req.usuario.id]);
+    res.json({ ok: true, superusuarios: r.rows });
+  } catch (e) { responderError(res, e, "superusuarios"); }
+});
+
+router.post("/admin/superusuarios", ...soloSuper, async (req, res) => {
+  try {
+    const nombre = texto(req.body?.nombre);
+    const login = texto(req.body?.usuario)?.toLowerCase() ?? null;
+    const email = texto(req.body?.email);
+    if (!nombre) throw new ErrorCaptura("Falta el nombre");
+    if (!login || !USUARIO_VALIDO.test(login)) {
+      throw new ErrorCaptura("El usuario debe tener de 4 a 40 caracteres: letras minúsculas, números, punto, guion o guion bajo");
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ErrorCaptura("El correo no es válido");
+    const salida = await enTransaccion(async (db) => {
+      const dup = await db.query(`SELECT 1 FROM ${SCHEMA}.usuarios WHERE lower(usuario) = $1`, [login]);
+      if (dup.rows.length) throw new ErrorCaptura("Ese nombre de usuario ya está ocupado", 409);
+      const u = (await db.query(
+        `INSERT INTO ${SCHEMA}.usuarios (usuario, nombre, email, password_hash, rol, es_superusuario, sistema, activo)
+         VALUES ($1, $2, $3, 'PENDIENTE', 'admin', true, 'campanas', true) RETURNING id`,
+        [login, nombre, email])).rows[0];
+      const cred = await asignarContrasena(db, u.id);
+      return { id: u.id, nombre, ...cred };
+    });
+    res.json({ ok: true, superusuario: salida });
+  } catch (e) { responderError(res, e, "alta superusuario"); }
+});
+
+router.post("/admin/superusuarios/:id/estado", ...soloSuper, async (req, res) => {
+  try {
+    const id = entero(req.params.id);
+    const activo = req.body?.activo;
+    if (typeof activo !== "boolean") throw new ErrorCaptura("Indica si queda activo");
+    if (id === req.usuario.id && !activo) throw new ErrorCaptura("No puedes desactivarte a ti mismo");
+    const r = await enTransaccion(async (db) => {
+      const u = (await db.query(`SELECT u.id FROM ${SCHEMA}.usuarios u WHERE u.id = $1 AND ${ES_SUPER}`, [id])).rows[0];
+      if (!u) throw new ErrorCaptura("Ese superusuario no existe", 404);
+      if (!activo) {
+        const quedan = await db.query(
+          `SELECT count(*)::int AS n FROM ${SCHEMA}.usuarios u WHERE ${ES_SUPER} AND u.activo AND u.id <> $1`, [id]);
+        if (quedan.rows[0].n === 0) throw new ErrorCaptura("No puede quedarse el sistema sin superusuarios activos");
+      }
+      await db.query(`UPDATE ${SCHEMA}.usuarios SET activo = $2, actualizado_en = now() WHERE id = $1`, [id, activo]);
+      return { id, activo };
+    });
+    res.json({ ok: true, ...r });
+  } catch (e) { responderError(res, e, "estado superusuario"); }
+});
+
+router.post("/admin/superusuarios/:id/contrasena", ...soloSuper, async (req, res) => {
+  try {
+    const id = entero(req.params.id);
+    const u = (await pool.query(`SELECT u.id, u.nombre FROM ${SCHEMA}.usuarios u WHERE u.id = $1 AND ${ES_SUPER} AND u.activo`, [id])).rows[0];
+    if (!u) throw new ErrorCaptura("Ese superusuario no existe o está inactivo", 404);
+    const cred = await asignarContrasena(pool, id);
+    res.json({ ok: true, nombre: u.nombre, ...cred });
+  } catch (e) { responderError(res, e, "contraseña superusuario"); }
 });
 
 export default router;

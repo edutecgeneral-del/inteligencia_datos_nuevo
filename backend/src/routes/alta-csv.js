@@ -18,6 +18,7 @@ import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 
 import { asignarContrasena, rolUsaTablero } from "../lib/credenciales.js";
 import { cargarIndiceCasillas, resolverConIndice, resolverCasillas, alcanceRepresentante } from "../lib/casillas.js";
+import { rolEfectivo, excedeLimiteAdmins } from "../lib/roles.js";
 
 const router = Router();
 
@@ -123,7 +124,7 @@ router.post("/alta-csv",
       }
 
       // 3) Catálogos para validar (una sola vez)
-      const miRol = ctx.rol_sistema;
+      const miRol = rolEfectivo(ctx);
       const rolesAsignables = new Set(
         (await pool.query(`SELECT rol_creable FROM ${SCHEMA}.roles_que_puede_crear($1)`, [miRol]))
           .rows.map((r) => r.rol_creable)
@@ -199,6 +200,13 @@ router.post("/alta-csv",
       }
 
       // 5) Modo ESTRICTO
+      // Límite de admins del cliente (si el archivo trae admins de cliente).
+      const nAdmins = listos.filter((it) => it.rol === "admin_cliente").length;
+      if (nAdmins && ctx.cliente_id != null) {
+        const lim = await excedeLimiteAdmins(pool, ctx.cliente_id, nAdmins);
+        if (lim) errores.push(`${lim}: el archivo trae ${nAdmins} admin(s) de cliente`);
+      }
+
       if (errores.length) {
         return res.status(422).json({ ok: false, errores, total_filas: filas.length - 1 });
       }
@@ -331,6 +339,15 @@ router.post("/alta-individual",
       return res.status(400).json({ ok: false, error: "Faltan nombre, apellido paterno o rol" });
     }
     try {
+      // ¿Puede quien está en sesión dar de alta ese rol? (el superusuario, a todos)
+      const asignable = (await pool.query(
+        `SELECT 1 FROM ${SCHEMA}.roles_que_puede_crear($1) WHERE rol_creable = $2`, [rolEfectivo(ctx), b.rol])).rows.length;
+      if (!asignable) return res.status(403).json({ ok: false, error: `No puedes dar de alta el rol «${b.rol}»` });
+      if (b.rol === "admin_cliente" && ctx.cliente_id != null) {
+        const lim = await excedeLimiteAdmins(pool, ctx.cliente_id);
+        if (lim) return res.status(422).json({ ok: false, error: lim });
+      }
+
       // Secciones: solo se resuelven para capturista (los demás son ámbito completo).
       let seccionIds = null;
       if (b.rol === "capturista" && b.secciones && String(b.secciones).trim()) {
@@ -396,7 +413,7 @@ router.get("/roles-asignables",
   async (req, res) => {
     const cc = await resolverCampana(req.contexto);
     if (!cc) return res.status(400).json({ ok: false, error: "No hay campaña activa para tu ámbito" });
-    const miRol = req.contexto?.rol_sistema;
+    const miRol = rolEfectivo(req.contexto);
     try {
       const r = await pool.query(
         `SELECT rol_creable AS clave, nombre, orden FROM ${SCHEMA}.roles_que_puede_crear($1)`,
@@ -417,7 +434,7 @@ router.post("/cambiar-rol",
   async (req, res) => {
     const cc = await resolverCampana(req.contexto);
     if (!cc) return res.status(400).json({ ok: false, error: "No hay campaña activa para tu ámbito" });
-    const miRol = req.contexto?.rol_sistema;
+    const miRol = rolEfectivo(req.contexto);
     const { membresia_id, rol_nuevo } = req.body || {};
     if (!membresia_id || !rol_nuevo) {
       return res.status(400).json({ ok: false, error: "Faltan datos (membresía o rol)" });

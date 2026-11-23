@@ -7,6 +7,7 @@ import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 import { asignarContrasena, rolUsaTablero } from "../lib/credenciales.js";
 import { resolverCasillas } from "../lib/casillas.js";
+import { rolEfectivo } from "../lib/roles.js";
 
 const router = Router();
 
@@ -34,7 +35,7 @@ router.get("/directorio",
   async (req, res) => {
     const cc = await resolverCampana(req.contexto);
     if (!cc) return res.status(400).json({ ok: false, error: "No hay campaña activa para tu ámbito" });
-    const miRol = req.contexto?.rol_sistema;
+    const miRol = rolEfectivo(req.contexto);
     try {
       const r = await pool.query(
         `SELECT * FROM ${SCHEMA}.directorio($1, $2)`, [cc.campana_id, miRol]
@@ -56,7 +57,7 @@ router.post("/directorio/editar",
   async (req, res) => {
     const cc = await resolverCampana(req.contexto);
     if (!cc) return res.status(400).json({ ok: false, error: "No hay campaña activa" });
-    const miRol = req.contexto?.rol_sistema;
+    const miRol = rolEfectivo(req.contexto);
     const { membresia_id, nombre, rol_nuevo, superior_id, secciones, casillas } = req.body || {};
     if (!membresia_id) return res.status(400).json({ ok: false, error: "Falta la persona" });
 
@@ -159,7 +160,7 @@ router.post("/directorio/contrasena",
       if (!(await rolUsaTablero(pool, m.rol_sistema))) {
         return res.status(422).json({ ok: false, error: "Este rol entra con código de acceso, no con contraseña" });
       }
-      if (!(await puedeTocarRol(req.contexto?.rol_sistema, m.rol_sistema))) {
+      if (!(await puedeTocarRol(rolEfectivo(req.contexto), m.rol_sistema))) {
         return res.status(403).json({ ok: false, error: "No puedes cambiar la contraseña de alguien de tu mismo nivel o superior" });
       }
       const cred = await asignarContrasena(pool, m.usuario_id);
@@ -171,6 +172,20 @@ router.post("/directorio/contrasena",
   }
 );
 
+// Personas que el usuario en sesión puede tocar: de ESTA campaña y de un rol por debajo del
+// suyo (el superusuario, a todos). Devuelve null si alguna no cumple.
+async function idsTocables(campanaId, miRol, lista) {
+  const ids = lista.map((x) => parseInt(x, 10)).filter(Number.isInteger);
+  if (ids.length !== lista.length) return null;
+  const r = await pool.query(
+    `SELECT count(*)::int AS n FROM ${SCHEMA}.membresia m
+       JOIN ${SCHEMA}.rol_sistema rs ON rs.clave = m.rol_sistema
+      WHERE m.id = ANY($1::int[]) AND m.campana_id = $2
+        AND rs.orden < (SELECT orden FROM ${SCHEMA}.rol_sistema WHERE clave = $3)`,
+    [ids, campanaId, miRol]);
+  return r.rows[0].n === new Set(ids).size ? ids : null;
+}
+
 // — Activar / inactivar (reversible, no borra) —
 router.post("/directorio/estado",
   requiereAuth, requierePermiso("dar_alta"),
@@ -181,6 +196,9 @@ router.post("/directorio/estado",
     const lista = Array.isArray(ids) ? ids : [ids];
     if (!lista.length) return res.status(400).json({ ok: false, error: "Sin personas" });
     try {
+      if (!(await idsTocables(cc.campana_id, rolEfectivo(req.contexto), lista))) {
+        return res.status(403).json({ ok: false, error: "No puedes cambiar a alguien de tu mismo nivel o superior, ni de otra campaña" });
+      }
       await pool.query(
         `UPDATE ${SCHEMA}.membresia SET activo=$1 WHERE id = ANY($2::int[]) AND campana_id=$3 AND eliminado IS NOT TRUE`,
         [activo === true, lista, cc.campana_id]);
@@ -207,6 +225,15 @@ router.post("/directorio/eliminar",
     const lista = Array.isArray(ids) ? ids : [ids];
     if (!lista.length) return res.status(400).json({ ok: false, error: "Sin personas" });
     try {
+      if (!(await idsTocables(cc.campana_id, rolEfectivo(req.contexto), lista))) {
+        return res.status(403).json({ ok: false, error: "No puedes eliminar a alguien de tu mismo nivel o superior, ni de otra campaña" });
+      }
+      if (reasignar_a != null) {
+        const destino = await pool.query(
+          `SELECT 1 FROM ${SCHEMA}.membresia WHERE id = $1 AND campana_id = $2 AND activo AND eliminado IS NOT TRUE`,
+          [reasignar_a, cc.campana_id]);
+        if (!destino.rows.length) return res.status(422).json({ ok: false, error: "La persona a quien se reasigna no es de esta campaña" });
+      }
       let reasignados = 0;
       for (const id of lista) {
         const r = await pool.query(`SELECT ${SCHEMA}.eliminar_membresia($1, $2) AS r`, [id, reasignar_a ?? null]);
