@@ -242,12 +242,37 @@ export default function DirectorioCapturistas({ campanaId, version }) {
 
   const nSel = sel.size;
 
+  // Códigos de acceso a la app de campo: solo capturistas activos (respeta los filtros).
+  const codigosExportables = filtrada.filter((p) => p.rol === "capturista" && p.activo && !p.eliminado && p.codigo);
+  const exportarCodigos = () => {
+    const celda = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const filas = codigosExportables.map((p) => [
+      p.nombre, p.telefono, p.codigo, p.superior,
+      p.secciones_todas ? "Todo el ámbito" : (p.secciones_lista || []).join(" "),
+      (p.casillas_lista || []).join(" "),
+    ].map(celda).join(","));
+    const csv = ["Nombre,Teléfono,Código (app de campo),Superior,Secciones,Casillas que representa", ...filas].join("\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = "codigos-capturistas.csv"; a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="tdir">
       <div className="tdir-resumen">
         {resumen.admin_cliente != null && <div className="tdir-card"><span className="tdir-card-n">{resumen.admin_cliente}</span><span className="tdir-card-l">Administradores</span></div>}
         {resumen.coordinador != null && <div className="tdir-card"><span className="tdir-card-n">{resumen.coordinador}</span><span className="tdir-card-l">Coordinadores</span></div>}
         {resumen.capturista != null && <div className="tdir-card"><span className="tdir-card-n">{resumen.capturista}</span><span className="tdir-card-l">Capturistas</span></div>}
+      </div>
+
+      <div className="tdir-exportar">
+        <button className="tdir-exportar-btn" disabled={!codigosExportables.length} onClick={exportarCodigos}>
+          ↓ Exportar códigos de capturistas ({codigosExportables.length})
+        </button>
+        <span className="tdir-exportar-nota">
+          Solo capturistas activos{(fRol || fSeccion || q) ? " de la lista filtrada" : ""}: entran a la app de campo con su código.
+          {" "}Coordinadores y administradores entran al tablero con usuario y contraseña (se genera en Editar → contraseña).
+        </span>
       </div>
 
       <div className="tdir-controles">

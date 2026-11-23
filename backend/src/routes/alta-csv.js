@@ -4,7 +4,7 @@
 // devuelven todos los errores; no se da de alta nada hasta que el archivo esté limpio.
 //
 // Flujo: parsear → validar todas las filas → si hay errores, devolverlos sin tocar la BD
-//        → si todo OK, dar de alta todas (en una transacción) y devolver CSV con códigos.
+//        → si todo OK, dar de alta todas (en una transacción) y devolver CSV con accesos (código o usuario + contraseña según el rol).
 //
 // Columnas esperadas (encabezado, insensible a may/min y acentos):
 //   Nombre | Apellido paterno | Apellido materno | Teléfono | Correo | Rol | Secciones | Coordinador | Casillas
@@ -251,6 +251,7 @@ router.post("/alta-csv",
               [salida.membresia_id, item.casillas]);
           }
           resultados.push({
+            usuario_id: salida.usuario_id,
             nombre: salida.nombre,
             telefono: d.telefono || "",
             rol: item.rol,
@@ -266,11 +267,27 @@ router.post("/alta-csv",
         cliente.release();
       }
 
-      // 7) Devolver los códigos (JSON + CSV listo para descargar y repartir)
+      // 7) Accesos: los capturistas entran a la app de campo con su CÓDIGO; coordinadores y
+      //    administradores entran al tablero con USUARIO y CONTRASEÑA (se genera aquí y solo
+      //    viaja en esta respuesta, igual que en el alta individual).
+      const usaTablero = {};
+      for (const r of resultados) {
+        if (!(r.rol in usaTablero)) usaTablero[r.rol] = await rolUsaTablero(pool, r.rol);
+        if (usaTablero[r.rol] && r.usuario_id) {
+          const cred = await asignarContrasena(pool, r.usuario_id);
+          r.usuario = cred.usuario; r.password = cred.password;
+        }
+        delete r.usuario_id;
+      }
+      const NOMBRE_ROL = { capturista: "Capturista", coordinador: "Coordinador", admin_cliente: "Administrador" };
+      const celda = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
       const csvSalida = [
-        "Nombre,Teléfono,Rol,Código,Alcance",
-        ...resultados.map((r) =>
-          `"${r.nombre}","${r.telefono}","${r.rol}","${r.codigo}","${r.alcance}"`),
+        "Nombre,Teléfono,Rol,Cómo entra,Código (app de campo),Usuario (tablero),Contraseña (tablero),Alcance",
+        ...resultados.map((r) => [
+          r.nombre, r.telefono, NOMBRE_ROL[r.rol] || r.rol,
+          r.password ? "Tablero con usuario y contraseña" : "App de campo con código",
+          r.password ? "" : r.codigo, r.usuario || "", r.password || "", r.alcance,
+        ].map(celda).join(",")),
       ].join("\n");
 
       res.json({ ok: true, total: resultados.length, capturistas: resultados, csv_codigos: csvSalida });

@@ -1,4 +1,4 @@
-// CargaMasivaCSV.jsx — subir CSV de capturistas, ver errores por fila, descargar códigos.
+// CargaMasivaCSV.jsx — subir CSV de capturistas, ver errores por fila, descargar accesos (código para capturistas; usuario y contraseña para coordinadores y administradores).
 // Modo estricto: si hay errores, no se da de alta nada; se listan todos para corregir.
 import { useState } from "react";
 
@@ -76,7 +76,7 @@ export default function CargaMasivaCSV({ campanaId, onAltas }) {
     const blob = new Blob(["\uFEFF" + resultado.csv_codigos], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = "codigos-capturistas.csv"; a.click();
+    a.href = url; a.download = "accesos-altas.csv"; a.click();
     URL.revokeObjectURL(url);
   };
 
@@ -153,9 +153,15 @@ export default function CargaMasivaCSV({ campanaId, onAltas }) {
       {resultado && (
         <div className="csv-exito">
           <div className="csv-exito-check">✓</div>
-          <div className="csv-exito-tit">{resultado.total} capturistas dados de alta</div>
-          <p>Descarga el archivo con los códigos de acceso para repartirlos.</p>
-          <button className="csv-descargar" onClick={descargarCodigos}>↓ Descargar códigos</button>
+          <div className="csv-exito-tit">{resultado.total} persona{resultado.total === 1 ? "" : "s"} dada{resultado.total === 1 ? "" : "s"} de alta</div>
+          <p>
+            Descarga el archivo con los accesos para repartirlos: los <b>capturistas</b> entran a la app de campo con su <b>código</b>;
+            {" "}los <b>coordinadores y administradores</b> entran al tablero con <b>usuario y contraseña</b>.
+          </p>
+          {resultado.capturistas?.some((x) => x.password) && (
+            <p className="csv-exito-aviso">Las contraseñas solo se muestran ahora. Si se pierden, genera una nueva en Directorio → Editar.</p>
+          )}
+          <button className="csv-descargar" onClick={descargarCodigos}>↓ Descargar accesos</button>
         </div>
       )}
     </div>
