@@ -24,6 +24,9 @@ import redesRouter from "./routes/redes.js";
 import digitalRouter from "./routes/digital.js";
 
 import { pool, SCHEMA } from "./db.js";
+import { execSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { dirname } from "node:path";
 import coloniasRouter from "./routes/colonias.js";
 import dashboardRouter from "./routes/dashboard.js";
 import brigadeoRouter from "./routes/brigadeo.js";
@@ -99,6 +102,19 @@ app.use("/api", defensaRouter);     // fase 6: defensa del voto (representantes,
 if (UPLOAD_URL_BASE.startsWith("/")) {
   app.use(UPLOAD_URL_BASE, express.static(UPLOAD_DIR));
 }
+
+// --- Versión del código que está corriendo (sin BD ni sesión) ---
+// El deploy la compara con el commit del repo para confirmar que el servidor que contesta
+// (directo y a través de nginx) es el que acaba de arrancar con el código nuevo.
+const CODIGO = (() => {
+  let commit = "desconocido";
+  try {
+    commit = execSync("git rev-parse --short HEAD", { cwd: dirname(fileURLToPath(import.meta.url)), stdio: ["ignore", "pipe", "ignore"] })
+      .toString().trim() || commit;
+  } catch { /* sin git: se reporta «desconocido» */ }
+  return { commit, iniciado_en: new Date().toISOString(), pid: process.pid };
+})();
+app.get("/api/version", (_req, res) => res.json({ ok: true, ...CODIGO }));
 
 // --- Healthcheck: confirma que el servidor y la BD responden ---
 app.get("/api/health", async (req, res) => {

@@ -12,6 +12,9 @@
 #   La base de datos vive en Supabase (nube): este script NO toca esquema ni datos,
 #   sólo mueve código de front y back.
 #
+#   Al final verifica que el backend que contesta (directo y a través de nginx) arrancó con el
+#   commit recién publicado (GET /api/version); si no, avisa en rojo cómo resolverlo.
+#
 #   Guardas de seguridad (evitan la regresión de VITE_API_URL -> localhost:3001):
 #     · Antes del build, asegura frontend/.env.production = /api-inteli.
 #     · Después del build, aborta ANTES de publicar si el bundle quedó con localhost:3001.
@@ -138,13 +141,39 @@ echo "  · Reiniciando pm2: $PM2_APP"
 pm2 restart "$PM2_APP" --update-env
 pm2 save >/dev/null 2>&1 || true
 
-# Verificación: el backend responde local
-sleep 1
-if curl -fsS -o /dev/null "http://localhost:3001/" 2>/dev/null \
-   || curl -fsS -o /dev/null "http://localhost:3001/api/geoportal/seccion-base" 2>/dev/null; then
-  verde "  ✓ Backend responde"
+# Verificación: el backend que contesta tiene el código NUEVO.
+# /api/version devuelve el commit con el que arrancó el proceso. Se compara con el del repo:
+#   1) directo en el puerto 3001 (el proceso de pm2), y
+#   2) en el destino al que nginx manda /api-inteli (lo que usa el navegador).
+# Si no coinciden, el frontend nuevo estaría hablando con un servidor viejo.
+version_de() { { curl -fsS --max-time 3 "$1/api/version" 2>/dev/null || true; } | sed -n 's/.*"commit":"\([^"]*\)".*/\1/p'; }
+ESPERADO="$(git -C "$REPO" rev-parse --short HEAD)"
+LOCAL=""
+for _ in $(seq 1 20); do
+  LOCAL="$(version_de "http://localhost:3001")"
+  [[ "$LOCAL" == "$ESPERADO" ]] && break
+  sleep 1
+done
+if [[ "$LOCAL" == "$ESPERADO" ]]; then
+  verde "  ✓ Backend (puerto 3001) con el código nuevo ($ESPERADO)"
 else
-  rojo  "  ⚠ El backend no respondió al chequeo (revisa: pm2 logs $PM2_APP). El frontend ya quedó publicado."
+  rojo  "  ⚠ El backend del puerto 3001 NO tiene el código nuevo (contesta: ${LOCAL:-sin respuesta}; esperado: $ESPERADO)."
+  rojo  "    Reinícialo: pm2 restart $PM2_APP --update-env   ·   y revisa: pm2 logs $PM2_APP --lines 40"
+fi
+
+# Destino de /api-inteli según la configuración activa de nginx (nginx -T la muestra completa).
+DESTINO="$(nginx -T 2>/dev/null | grep -A8 -E "location[[:space:]]+[^ ]*${API_URL_ESPERADO}" \
+           | grep -m1 -oE 'proxy_pass[[:space:]]+https?://[^;[:space:]]+' | awk '{print $2}' | sed 's:/*$::' || true)"
+if [[ -z "$DESTINO" ]]; then
+  echo "  · (no encontré el proxy_pass de ${API_URL_ESPERADO} en nginx; se omite esa verificación)"
+else
+  VIA_NGINX="$(version_de "$DESTINO")"
+  if [[ "$VIA_NGINX" == "$ESPERADO" ]]; then
+    verde "  ✓ nginx manda ${API_URL_ESPERADO} a ${DESTINO}, con el código nuevo"
+  else
+    rojo  "  ⚠ nginx manda ${API_URL_ESPERADO} a ${DESTINO}, que contesta: ${VIA_NGINX:-sin respuesta} (esperado: $ESPERADO)."
+    rojo  "    El navegador estaría usando un servidor viejo: revisa ese destino en nginx y qué proceso lo atiende."
+  fi
 fi
 
 verde "  ✓ Deploy en el VPS completado"
