@@ -29,6 +29,7 @@ export function requiereAuth(req, res, next) {
     usuario: payload.usuario,
     rol: payload.rol,
     municipio_id: payload.municipio_id,
+    via: payload.via, // 'campo' = sesión abierta con código en la app de campo (bloque 8b)
   };
   next();
 }
@@ -119,6 +120,7 @@ export function sesionOpcional(req, _res, next) {
       usuario: payload.usuario,
       rol: payload.rol,
       municipio_id: payload.municipio_id,
+      via: payload.via, // 'campo' = sesión abierta con código en la app de campo (bloque 8b)
     };
   }
   next();

@@ -30,6 +30,7 @@ import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 import { exigeModulo } from "../lib/modulos.js";
 import { consultaCampana } from "../lib/campana.js";
 import { guardarFotoBase64 } from "../lib/fotos.js";
+import { candadoCampo } from "../lib/candado.js";
 
 const router = Router();
 
@@ -148,7 +149,7 @@ router.get("/captura/defensa/incidencias",
 // casilla (nunca del cuerpo). El representante solo reporta en SUS casillas; coordinadores y
 // administradores, en cualquiera del ámbito de la campaña.
 router.post("/captura/defensa/incidencias",
-  requiereAuth, requierePermiso("capturar"), exigeModulo("defensa"),
+  requiereAuth, requierePermiso("capturar"), exigeModulo("defensa"), candadoCampo("defensa"),
   async (req, res) => {
     const ctx = req.contexto;
     const b = req.body || {};
@@ -321,7 +322,7 @@ router.get("/captura/defensa/actas",
 // Capturar el acta de una casilla: foto obligatoria y los números tal como vienen en el acta.
 // Suma e inconsistencias las calcula la base. Una sola acta por casilla y campaña.
 router.post("/captura/defensa/actas",
-  requiereAuth, requierePermiso("capturar"), exigeModulo("defensa"),
+  requiereAuth, requierePermiso("capturar"), exigeModulo("defensa"), candadoCampo("defensa"),
   async (req, res) => {
     const ctx = req.contexto;
     const b = req.body || {};

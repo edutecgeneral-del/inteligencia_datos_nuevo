@@ -17,6 +17,7 @@ import CapturaActividades from "./CapturaActividades.jsx";
 import CapturaDefensa from "./CapturaDefensa.jsx";
 import { iniciarSincronizacion } from "./colaOffline.js";
 import "./AppCaptura.css";
+import { useCandado, AvisoCandado } from "./candadoGps.jsx";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
@@ -63,6 +64,12 @@ export default function AppCaptura({ capturistaInicial = null }) {
 
   // Entró por login (contexto ya dado) → no hay que buscar nada.
   const modoLogin = !!capturistaInicial;
+
+  // Candado de GPS (fase 8 · 8b): solo en la puerta de CAMPO (código). En el tablero no aplica.
+  const candado = useCandado({ activo: !modoLogin && !!capturista, campanaId: capturista?.campana_id });
+  // Al entrar a un módulo se vuelve a revisar la ubicación (el aviso queda al día de inmediato).
+  const verificarCandado = candado.verificar;
+  useEffect(() => { if (moduloActivo) verificarCandado(); }, [moduloActivo, verificarCandado]);
 
   // Arrancar la sincronización de la cola offline (reintento al volver señal,
   // periódico y al abrir). Sube visitas que quedaron pendientes de sesiones previas.
@@ -139,9 +146,10 @@ export default function AppCaptura({ capturistaInicial = null }) {
         <span className="cap-quien">{capturista.nombre}</span>
         <button className="cap-salir" onClick={() => setModuloActivo(null)} aria-label="Volver">Volver</button>
       </header>
+      <AvisoCandado candado={candado} />
       <div className="cap-cuerpo">
         {Pantalla
-          ? <Pantalla campanaId={capturista.campana_id} />
+          ? <Pantalla campanaId={capturista.campana_id} candado={candado} />
           : <div className="cap-placeholder">
               La captura de <b>{NOMBRE_MODULO[moduloActivo] || moduloActivo}</b> aún no está disponible.
             </div>}

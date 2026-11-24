@@ -60,17 +60,17 @@ function comprimir(file, max = 1280, calidad = 0.72) {
   });
 }
 
-export default function CapturaActividades({ campanaId }) {
+export default function CapturaActividades({ campanaId, candado }) {
   const L = useLeaflet();
   const [error, setError] = useState("");
   const cabecera = campanaId != null ? { "x-campana-id": String(campanaId) } : {};
 
   if (error) return <div className="ca-envo"><div className="ca-error">{error}</div></div>;
   if (!L) return <div className="ca-envo"><div className="ca-cargando">Cargando mapa…</div></div>;
-  return <Capturador L={L} cabecera={cabecera} />;
+  return <Capturador L={L} cabecera={cabecera} candado={candado} />;
 }
 
-function Capturador({ L, cabecera }) {
+function Capturador({ L, cabecera, candado }) {
   const mapRef = useRef(null);
   const mapaRef = useRef(null);
   const marcadorRef = useRef(null);
@@ -161,13 +161,15 @@ function Capturador({ L, cabecera }) {
   const guardar = async () => {
     if (!listo || guardando) return;
     setGuardando(true); setMsg(null);
+    const cand = candado ? await candado.verificar() : { ok: true }; // candado de GPS (8b)
+    if (!cand.ok) { setMsg({ tipo: "err", texto: cand.mensaje }); setGuardando(false); return; }
     try {
       await encolar({
         endpoint: `${API}/captura/actividades`,
         cabecera,
         etiqueta: `Actividad · ${coord.lat.toFixed(4)}, ${coord.lon.toFixed(4)}`,
         payload: {
-          lat: coord.lat, lon: coord.lon,
+          lat: coord.lat, lon: coord.lon, gps: cand.gps,
           actividad_id: Number(tipo),
           // las que piden cantidad: la tecleada; las demás: 1. Los datos opcionales van vacíos si no se capturan.
           cantidad: pideCantidad ? (cantidad || 1) : 1,
@@ -302,7 +304,7 @@ function Capturador({ L, cabecera }) {
       {msg && <div className={"ca-msg " + (msg.tipo === "ok" ? "ok" : "err")}>{msg.texto}</div>}
       {!listo && coord && <div className="ca-falta">Falta: {queFalta}</div>}
 
-      <button className="ca-guardar" disabled={!listo || guardando} onClick={guardar}>
+      <button className="ca-guardar" disabled={!listo || guardando || candado?.bloqueado} onClick={guardar}>
         {guardando ? "Guardando…" : "Guardar actividad"}
       </button>
     </div>

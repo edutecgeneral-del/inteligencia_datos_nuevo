@@ -41,7 +41,7 @@ export function comprimir(file, max = 1280, calidad = 0.72) {
   });
 }
 
-export default function CapturaMovilizacion({ campanaId }) {
+export default function CapturaMovilizacion({ campanaId, candado }) {
   const L = useLeaflet();
   const [ctx, setCtx] = useState(null);          // { campana_id, ambito_id, secciones[] }
   const [error, setError] = useState("");
@@ -81,12 +81,12 @@ export default function CapturaMovilizacion({ campanaId }) {
   }
 
   return (
-    <Capturador L={L} ctx={ctx} jornada={jornada} cabecera={cabecera}
+    <Capturador L={L} ctx={ctx} jornada={jornada} cabecera={cabecera} candado={candado}
       onCambiarSeccion={() => setJornada(null)} />
   );
 }
 
-function Capturador({ L, ctx, jornada, cabecera, onCambiarSeccion }) {
+function Capturador({ L, ctx, jornada, cabecera, candado, onCambiarSeccion }) {
   const mapRef = useRef(null);
   const mapaRef = useRef(null);
   const marcadorRef = useRef(null);
@@ -117,11 +117,13 @@ function Capturador({ L, ctx, jornada, cabecera, onCambiarSeccion }) {
     const texto = paso === "voto" ? "¿Confirmas que esta persona ya votó?" : "¿Marcar a esta persona como transportada?";
     if (!window.confirm(texto)) return;
     setAvanzando(p.id); setMsg(null);
+    const cand = candado ? await candado.verificar() : { ok: true }; // candado de GPS (8b)
+    if (!cand.ok) { setMsg({ tipo: "err", texto: cand.mensaje }); setAvanzando(null); return; }
     try {
       const r = await fetch(`${API}/captura/movilizacion/${p.id}/avance`, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json", ...cabecera },
-        body: JSON.stringify({ paso }),
+        body: JSON.stringify({ paso, gps: cand.gps }),
       });
       const d = await r.json();
       if (!d.ok) throw new Error(d.error || "No se pudo actualizar");
@@ -189,19 +191,22 @@ function Capturador({ L, ctx, jornada, cabecera, onCambiarSeccion }) {
     if (!coord) { setMsg({ tipo: "err", texto: "Fija la ubicación primero" }); return; }
     if (!casilla) { setMsg({ tipo: "err", texto: "Confirma la casilla" }); return; }
     setGuardando(true); setMsg(null);
+    const cand = candado ? await candado.verificar() : { ok: true }; // candado de GPS (8b)
+    if (!cand.ok) { setMsg({ tipo: "err", texto: cand.mensaje }); setGuardando(false); return; }
     try {
       const r = await fetch(`${API}/captura/movilizacion`, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json", ...cabecera },
         body: JSON.stringify({
-          lat: coord.lat, lon: coord.lon, captura_modo: coord.modo, captura_precision: coord.precision,
+          lat: coord.lat, lon: coord.lon, gps: cand.gps, captura_modo: coord.modo, captura_precision: coord.precision,
           estatus, seccion_padron: jornada.seccion, seccion_confirmada: jornada.seccion_id,
           casilla_confirmada: casilla, fotos, referencia: referencia.trim() || null,
         }),
       });
       const d = await r.json();
       if (!d.ok) throw new Error(d.error || "Error al guardar");
-      setMsg({ tipo: "ok", texto: `Persona registrada como ${ETIQUETA_ESTATUS[estatus].etiqueta} (#${d.id})` });
+      setMsg(d.en_revision ? { tipo: "ok", texto: d.mensaje }
+        : { tipo: "ok", texto: `Persona registrada como ${ETIQUETA_ESTATUS[estatus].etiqueta} (#${d.id})` });
       cargarPersonas();
       // Reset para la siguiente, conservando la sección de jornada.
       setCoord(null); setGeo(null); setCasilla(""); setEstatus("contactado"); setReferencia(""); setFotos([]);
@@ -291,7 +296,7 @@ function Capturador({ L, ctx, jornada, cabecera, onCambiarSeccion }) {
 
       {msg && vista === "registrar" && <div className={"cap-msg " + (msg.tipo === "ok" ? "ok" : "err")}>{msg.texto}</div>}
 
-      <button className="cap-guardar" disabled={guardando || !coord || !casilla} onClick={guardar}>
+      <button className="cap-guardar" disabled={guardando || !coord || !casilla || candado?.bloqueado} onClick={guardar}>
         {guardando ? "Guardando…" : "Guardar persona"}
       </button>
       </div>

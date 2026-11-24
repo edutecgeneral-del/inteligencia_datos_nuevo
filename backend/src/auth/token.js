@@ -22,13 +22,14 @@ const b64url = (buf) => Buffer.from(buf).toString("base64url");
 const firmar = (datos) => createHmac("sha256", SECRETO).update(datos).digest();
 
 /** Emite un token para el usuario indicado. */
-export function emitirToken({ id, usuario, rol, municipio_id }) {
+export function emitirToken({ id, usuario, rol, municipio_id, via }) {
   const ahora = Math.floor(Date.now() / 1000);
   const payload = {
     sub: id,
     usuario,
     rol,
     municipio_id,
+    ...(via ? { via } : {}), // 'campo' = entró con código a la app de campo (candado de GPS)
     iat: ahora,
     exp: ahora + VIGENCIA_SEGUNDOS,
     jti: randomBytes(8).toString("hex"),

@@ -7,6 +7,7 @@ import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 import { guardarFotoBase64 } from "../lib/fotos.js";
 import { exigeModulo } from "../lib/modulos.js";
+import { candadoCampo } from "../lib/candado.js";
 
 const router = Router();
 const ESTATUS_VALIDOS = ["contactado", "transportado", "confirmado"];
@@ -80,7 +81,7 @@ router.get("/captura/geo",
 
 /* Inserta un punto de movilización. Contexto manda campaña/ámbito/membresía/capturista. */
 router.post("/captura/movilizacion",
-  requiereAuth, requierePermiso("capturar"), exigeModulo("movilizacion"),
+  requiereAuth, requierePermiso("capturar"), exigeModulo("movilizacion"), candadoCampo("movilizacion"),
   async (req, res) => {
     const ctx = req.contexto;
     const {
@@ -183,7 +184,7 @@ const PASOS = {
   voto:         { estatus: "confirmado",   desde: ["contactado", "transportado"] },
 };
 router.post("/captura/movilizacion/:id/avance",
-  requiereAuth, requierePermiso("capturar"), exigeModulo("movilizacion"),
+  requiereAuth, requierePermiso("capturar"), exigeModulo("movilizacion"), candadoCampo("movilizacion"),
   async (req, res) => {
     const ctx = req.contexto;
     const id = Number.parseInt(req.params.id, 10);

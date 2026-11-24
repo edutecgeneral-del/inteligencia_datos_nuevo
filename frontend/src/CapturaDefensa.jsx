@@ -30,7 +30,7 @@ const hora = (t) => (t ? new Date(t).toLocaleTimeString("es-MX", { hour: "2-digi
 const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 const etiquetaCasilla = (clave) => { const m = String(clave || "").match(/^\d+-0*(\d+)-(.+)$/); return m ? `${m[1]} ${m[2]}` : clave; };
 
-function FormIncidencia({ casilla, tipos, cabecera, onListo, onCancelar }) {
+function FormIncidencia({ casilla, tipos, cabecera, candado, onListo, onCancelar }) {
   const [tipo, setTipo] = useState("");
   const [otro, setOtro] = useState("");
   const [gravedad, setGravedad] = useState("");
@@ -50,8 +50,10 @@ function FormIncidencia({ casilla, tipos, cabecera, onListo, onCancelar }) {
   const enviar = async () => {
     if (falta || enviando) return;
     setEnviando(true); setError("");
-    // Ubicación del teléfono si está disponible (no detiene el envío).
-    const pos = await new Promise((r) => {
+    // App de campo: candado de GPS (8b), obligatorio. Tablero: ubicación si está disponible.
+    const cand = candado?.activo ? await candado.verificar() : { ok: true };
+    if (!cand.ok) { setError(cand.mensaje); setEnviando(false); return; }
+    const pos = cand.gps ? { latitude: cand.gps.lat, longitude: cand.gps.lon } : await new Promise((r) => {
       if (!navigator.geolocation) return r(null);
       navigator.geolocation.getCurrentPosition((p) => r(p.coords), () => r(null), { timeout: 4000, maximumAge: 60000 });
     });
@@ -64,7 +66,7 @@ function FormIncidencia({ casilla, tipos, cabecera, onListo, onCancelar }) {
         payload: {
           casilla_clave: casilla.casilla, tipo, otro_texto: tipo === "otra" ? otro.trim() : null,
           gravedad, descripcion: descripcion.trim() || null, fotos,
-          lat: pos?.latitude ?? null, lon: pos?.longitude ?? null,
+          lat: pos?.latitude ?? null, lon: pos?.longitude ?? null, gps: cand.gps,
           ocurrida_en: new Date().toISOString(), uid_cliente: uid(),
         },
       });
@@ -132,7 +134,7 @@ function FormIncidencia({ casilla, tipos, cabecera, onListo, onCancelar }) {
       </div>
 
       {error && <div className="cap-error def-err">{error}</div>}
-      <button className="cap-guardar def-enviar" disabled={!!falta || enviando} onClick={enviar}>
+      <button className="cap-guardar def-enviar" disabled={!!falta || enviando || candado?.bloqueado} onClick={enviar}>
         {enviando ? "Guardando…" : falta ? `Falta ${falta}` : "Enviar incidencia"}
       </button>
     </div>
@@ -153,7 +155,7 @@ function Campo({ id, etiqueta, valor, onCambio, fuerte }) {
   );
 }
 
-function FormActa({ casilla, boleta, cabecera, onListo, onCancelar }) {
+function FormActa({ casilla, boleta, cabecera, candado, onListo, onCancelar }) {
   const [fotos, setFotos] = useState([]);
   const [v, setV] = useState({});                 // { opcion_id: "12" }
   const [nr, setNr] = useState("");
@@ -189,6 +191,8 @@ function FormActa({ casilla, boleta, cabecera, onListo, onCancelar }) {
   };
   const enviar = async () => {
     setEnviando(true); setError("");
+    const cand = candado?.activo ? await candado.verificar() : { ok: true }; // candado de GPS (8b)
+    if (!cand.ok) { setError(cand.mensaje); setRevisar(null); setEnviando(false); return; }
     try {
       await encolar({
         endpoint: `${API}/captura/defensa/actas`,
@@ -198,7 +202,7 @@ function FormActa({ casilla, boleta, cabecera, onListo, onCancelar }) {
           casilla_clave: casilla.casilla,
           votos: Object.fromEntries(opciones.map((o) => [o.id, num(v[o.id] ?? "")])),
           no_registrados: num(nr), nulos: num(nulos), total_acta: num(total),
-          fotos, uid_cliente: uid(),
+          fotos, uid_cliente: uid(), gps: cand.gps,
         },
       });
       onListo(casilla.casilla);
@@ -274,7 +278,7 @@ function FormActa({ casilla, boleta, cabecera, onListo, onCancelar }) {
       </div>
 
       {error && <div className="cap-error def-err">{error}</div>}
-      <button className="cap-guardar def-enviar" disabled={!!falta || enviando} onClick={intentar}>
+      <button className="cap-guardar def-enviar" disabled={!!falta || enviando || candado?.bloqueado} onClick={intentar}>
         {falta ? `Falta ${falta}` : "Enviar acta"}
       </button>
     </div>
@@ -324,7 +328,7 @@ function TarjetaCasilla({ c, onReportar, incidencias, acta, onActa }) {
   );
 }
 
-export default function CapturaDefensa({ campanaId }) {
+export default function CapturaDefensa({ campanaId, candado }) {
   const [ctx, setCtx] = useState(null);
   const [error, setError] = useState("");
   const [seccion, setSeccion] = useState("");
@@ -384,7 +388,7 @@ export default function CapturaDefensa({ campanaId }) {
   if (capturando) {
     return (
       <div className="cap-envo">
-        <FormActa casilla={capturando} boleta={boleta} cabecera={cabecera}
+        <FormActa casilla={capturando} boleta={boleta} cabecera={cabecera} candado={candado}
           onCancelar={() => setCapturando(null)}
           onListo={(clave) => { setCapturando(null); setPendientes((p) => [...p, clave]); setEnviada("acta"); setTimeout(cargarActas, 2500); }} />
       </div>
@@ -393,7 +397,7 @@ export default function CapturaDefensa({ campanaId }) {
   if (reportando) {
     return (
       <div className="cap-envo">
-        <FormIncidencia casilla={reportando} tipos={tipos} cabecera={cabecera}
+        <FormIncidencia casilla={reportando} tipos={tipos} cabecera={cabecera} candado={candado}
           onCancelar={() => setReportando(null)}
           onListo={() => { setReportando(null); setEnviada(true); setTimeout(cargarMias, 2500); }} />
       </div>

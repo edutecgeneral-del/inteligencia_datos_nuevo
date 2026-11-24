@@ -13,3 +13,23 @@
 
 .pcap-cuerpo { padding: 8px 0; }
 .pcap-vacio { color: var(--tn); text-align: center; padding: 40px 16px; }
+
+/* Revisión del candado de GPS (fase 8 · 8b) */
+.pcap-rev { margin: 12px auto 0; max-width: 980px; border: 1px solid #f2d4a8; background: #fff8ec; border-radius: 10px; }
+.pcap-rev-h { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; background: none; border: none;
+  font-size: 14px; font-weight: 700; color: #7a4b00; cursor: pointer; text-align: left; }
+.pcap-rev-n { background: #b45309; color: #fff; border-radius: 999px; padding: 1px 9px; font-size: 12px; }
+.pcap-rev-n.cero { background: #9ca3af; }
+.pcap-rev-fl { margin-left: auto; }
+.pcap-rev-cuerpo { padding: 0 14px 12px; }
+.pcap-rev-ayuda { font-size: 12.5px; color: #6b7280; margin: 0 0 8px; }
+.pcap-rev-msg { font-size: 13px; padding: 6px 10px; border-radius: 6px; margin-bottom: 8px; }
+.pcap-rev-msg.ok { background: #e8f5ec; color: #166534; } .pcap-rev-msg.err { background: #fdecec; color: #991b1b; }
+.pcap-rev-tabla { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+.pcap-rev-tabla th, .pcap-rev-tabla td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #f0e6d6; }
+.pcap-rev-tabla th { font-size: 11.5px; color: #6b7280; }
+.pcap-rev-acc { white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+.pcap-rev-acc button { padding: 5px 10px; border-radius: 6px; border: 1px solid #7a1f2b; background: #7a1f2b; color: #fff; font-size: 12.5px; cursor: pointer; }
+.pcap-rev-acc button.sec { background: #fff; color: #7a1f2b; }
+.pcap-rev-acc a { font-size: 12.5px; color: #1d4ed8; }
+.pcap-rev-prueba { margin-left: 6px; font-size: 10.5px; background: #eef2ff; color: #3730a3; border-radius: 4px; padding: 1px 5px; }

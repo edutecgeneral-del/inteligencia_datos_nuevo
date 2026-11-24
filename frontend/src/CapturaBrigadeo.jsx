@@ -93,7 +93,7 @@ const OPINIONES = [
   { clave: "no_sabe",  etiqueta: "No sabe",  color: "#8a94a0" },
 ];
 
-export default function CapturaBrigadeo({ campanaId }) {
+export default function CapturaBrigadeo({ campanaId, candado }) {
   const L = useLeaflet();
   const [error, setError] = useState("");
   const cabecera = campanaId != null ? { "x-campana-id": String(campanaId) } : {};
@@ -101,10 +101,10 @@ export default function CapturaBrigadeo({ campanaId }) {
   if (error) return <div className="cb-envo"><div className="cb-error">{error}</div></div>;
   if (!L) return <div className="cb-envo"><div className="cb-cargando">Cargando mapa…</div></div>;
 
-  return <Capturador L={L} cabecera={cabecera} onError={setError} />;
+  return <Capturador L={L} cabecera={cabecera} onError={setError} candado={candado} />;
 }
 
-function Capturador({ L, cabecera, onError }) {
+function Capturador({ L, cabecera, onError, candado }) {
   const mapRef = useRef(null);
   const mapaRef = useRef(null);
   const marcadorRef = useRef(null);
@@ -239,13 +239,15 @@ function Capturador({ L, cabecera, onError }) {
   const guardar = async () => {
     if (!listoParaGuardar || guardando) return;
     setGuardando(true); setMsg(null);
+    const cand = candado ? await candado.verificar() : { ok: true }; // candado de GPS (8b)
+    if (!cand.ok) { setMsg({ tipo: "err", texto: cand.mensaje }); setGuardando(false); return; }
     try {
       await encolar({
         endpoint: `${API}/captura/brigadeo`,
         cabecera: cabecera,
-        etiqueta: `Brigadeo · ${coord.lat.toFixed(4)}, ${coord.lon.toFixed(4)}`,
+        etiqueta: `Inteligencia de campo · ${coord.lat.toFixed(4)}, ${coord.lon.toFixed(4)}`,
         payload: {
-          lat: coord.lat, lon: coord.lon,
+          lat: coord.lat, lon: coord.lon, gps: cand.gps,
           abrio,
           resultado: abrio ? resultado : undefined,
           motivo_na: abrio === false ? motivoNa : undefined,
@@ -480,7 +482,7 @@ function Capturador({ L, cabecera, onError }) {
         <div className="cb-falta">Falta: {queFalta}</div>
       )}
 
-      <button className="cb-guardar" disabled={!listoParaGuardar || guardando} onClick={guardar}>
+      <button className="cb-guardar" disabled={!listoParaGuardar || guardando || candado?.bloqueado} onClick={guardar}>
         {guardando ? "Guardando…" : "Guardar visita"}
       </button>
     </div>

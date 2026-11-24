@@ -143,7 +143,7 @@ router.post("/acceso/codigo", async (req, res) => {
     }
 
     const token = emitirToken({
-      id: row.uid, usuario: row.usuario, rol: row.rol, municipio_id: row.municipio_id,
+      id: row.uid, usuario: row.usuario, rol: row.rol, municipio_id: row.municipio_id, via: "campo",
     });
     res.cookie(COOKIE_NOMBRE, token, opcionesCookie());
     pool.query(`UPDATE ${SCHEMA}.usuarios SET ultimo_acceso = now() WHERE id = $1`, [row.uid])

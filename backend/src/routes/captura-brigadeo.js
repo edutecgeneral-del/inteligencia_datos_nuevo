@@ -12,6 +12,7 @@ import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 import { guardarFotoBase64 } from "../lib/fotos.js";
+import { candadoCampo } from "../lib/candado.js";
 
 const router = Router();
 
@@ -49,7 +50,7 @@ function exigeModulo(mod) {
 
 /* Inserta una visita de brigadeo. */
 router.post("/captura/brigadeo",
-  requiereAuth, requierePermiso("capturar"), exigeModulo("brigadeo"),
+  requiereAuth, requierePermiso("capturar"), exigeModulo("brigadeo"), candadoCampo("brigadeo"),
   async (req, res) => {
     const ctx = req.contexto;
     const b = req.body || {};

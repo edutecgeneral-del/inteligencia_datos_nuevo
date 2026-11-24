@@ -120,3 +120,12 @@
   font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
   color: #9aa3ad; margin: 6px 0 8px; text-align: left;
 }
+
+/* Candado de GPS (fase 8 · 8b) */
+.cap-candado { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 12px 0; padding: 10px 12px;
+  border-radius: 10px; background: #fdecec; border: 1px solid #f2b8b8; color: #7a1f1f; font-size: 14px; line-height: 1.35; }
+.cap-candado-rev { background: #f3f4f6; border-color: #e5e7eb; color: #374151; }
+.cap-candado-ic { font-size: 18px; }
+.cap-candado-tx { flex: 1; min-width: 200px; }
+.cap-candado-btn { padding: 7px 12px; border-radius: 8px; border: 1px solid currentColor; background: #fff; color: inherit;
+  font-weight: 600; font-size: 13px; cursor: pointer; }

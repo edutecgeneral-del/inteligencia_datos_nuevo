@@ -9,6 +9,7 @@ import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 import { guardarFotoBase64 } from "../lib/fotos.js";
+import { candadoCampo } from "../lib/candado.js";
 
 const router = Router();
 
@@ -56,7 +57,7 @@ router.get("/captura/actividades/tipos",
 
 // Inserta una actividad.
 router.post("/captura/actividades",
-  requiereAuth, requierePermiso("capturar"), exigeModulo("actividades"),
+  requiereAuth, requierePermiso("capturar"), exigeModulo("actividades"), candadoCampo("actividades"),
   async (req, res) => {
     const ctx = req.contexto;
     const b = req.body || {};
