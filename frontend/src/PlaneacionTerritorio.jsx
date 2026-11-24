@@ -8,6 +8,7 @@
 //                   Fase 6c: meta de votos (porcentaje o total, solo el admin), voto duro
 //                   INDICATIVO y si la meta de movilización alcanza para lo que falta.
 //   · Rutas         plan de recorridos de las brigadas, dibujado sobre el mapa
+//   · Inteligencia de campo (fase 8 · 8c): cuestionario del diálogo (PlaneacionCampo)
 // Capturan el admin de la campaña y los coordinadores (permiso «editar»); el resto consulta.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MapaCoropletico, { COLOR_VOTANTE, ETIQUETA_VOTANTE } from "./MapaCoropletico";
@@ -15,6 +16,7 @@ import { useLeaflet } from "./useLeaflet.js";
 import { opcionesCampana } from "./campanaActiva.js";
 import "./PlaneacionTerritorio.css";
 import PlaneacionDefensa from "./PlaneacionDefensa.jsx";
+import PlaneacionCampo from "./PlaneacionCampo.jsx";
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api/territorio/planeacion";
 const TIPOS = ["duro", "blando", "oposicion"];
@@ -79,7 +81,7 @@ export default function PlaneacionTerritorio() {
           <p>Metas de promoción y movilización y plan de rutas de las brigadas{!puede && " · Solo lectura"}</p>
         </div>
         <nav className="pl-tabs" role="tablist">
-          {[["promocion", "Promoción"], ["movilizacion", "Movilización"], ["rutas", "Rutas"], ["defensa", "Defensa del voto"]].map(([id, t]) => (
+          {[["promocion", "Promoción"], ["campo", "Inteligencia de campo"], ["movilizacion", "Movilización"], ["rutas", "Rutas"], ["defensa", "Defensa del voto"]].map(([id, t]) => (
             <button key={id} role="tab" aria-selected={apartado === id} className={"pl-tab" + (apartado === id ? " on" : "")}
               onClick={() => setApartado(id)}>{t}</button>
           ))}
@@ -90,6 +92,7 @@ export default function PlaneacionTerritorio() {
       {apartado === "movilizacion" && <Movilizacion datos={datos} puede={puede} recargar={cargar} avisar={avisar} />}
       {apartado === "rutas" && <Rutas secciones={datos.secciones} puede={puede} avisar={avisar} />}
       {apartado === "defensa" && <PlaneacionDefensa avisar={avisar} />}
+      {apartado === "campo" && <PlaneacionCampo avisar={avisar} />}
     </div>
   );
 }
