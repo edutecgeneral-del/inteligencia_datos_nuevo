@@ -418,7 +418,7 @@ export default function CapturaDefensa({ campanaId }) {
       </p>
 
       {n === 0 && !ctx.puede_elegir && (
-        <div className="cap-aviso">Pide a tu coordinador que te asigne tu casilla desde el panel de Altas.</div>
+        <div className="cap-aviso">Pide a tu coordinador que te asigne tu casilla desde Territorio → Altas.</div>
       )}
 
       {enviada && (

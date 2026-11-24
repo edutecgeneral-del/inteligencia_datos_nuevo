@@ -667,3 +667,6 @@
 .pm-va-btns .pm-va-mal { background: #fff3e0; border-color: #e0a52a; color: #9a4a00; }
 @media (max-width: 800px) { .pm-va-cuerpo { grid-template-columns: 1fr; } }
 .pm-sim { margin-left: 6px; font-size: 9.5px; font-weight: 800; color: #7a3d00; background: #ffe7b8; padding: 1px 6px; border-radius: 10px; text-transform: uppercase; }
+
+/* Altas y Captura dentro de Territorio (antes módulos del inicio) */
+.gp-extra { flex: 1; min-height: 0; overflow-y: auto; background: var(--gam-bg, #f6f3ef); }

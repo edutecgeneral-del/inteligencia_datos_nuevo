@@ -5,7 +5,7 @@ import "./HomeCampanas.css";
 
 /*
  * HomeCampanas — landing del sistema de campañas (Tablero Electoral).
- * Layout fiel al diseño de Figma (sobrio: header + filtros + grilla de tarjetas),
+ * Layout fiel al diseño de Figma (sobrio: header + búsqueda/grupos + grilla de tarjetas),
  * responsivo y DINÁMICO por identidad (colores/logo del cliente vía useIdentidad).
  *
  * Todo dinámico: módulos desde /api/modulos-electorales; identidad por sesión/cliente.
@@ -14,11 +14,21 @@ import "./HomeCampanas.css";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
-const FILTROS = [
-  { clave: "todos", label: "Todos" },
-  { clave: "disponibles", label: "Disponibles" },
-  { clave: "construccion", label: "En construcción" },
-];
+// Inicio en dos grupos: los EJES de la campaña (Diagnóstico … Agenda) y la CONFIGURACIÓN
+// (Configuración de campaña y Administración). Altas y Captura ya no van en el inicio: están
+// dentro de Territorio, junto a Planeación. Quién ve qué lo decide el backend (Administración
+// solo al superusuario) y el permiso de la campaña (Configuración de campaña: 'configurar').
+//   · Superusuario: botones «Ejes de campaña» / «Configuración».
+//   · Admin de cliente: los ejes directo y un botón a Configuración de campaña.
+//   · Coordinador: solo los ejes.
+const GRUPO_CONFIG = new Set(["configuracion", "administracion"]);
+const DENTRO_DE_TERRITORIO = new Set(["altas", "captura"]);
+const IconEngrane = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+  </svg>
+);
 
 const IconBuscar = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -38,7 +48,7 @@ export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion,
   const [modulos, setModulos] = useState([]);
   const [estado, setEstado] = useState("cargando");
   const [busqueda, setBusqueda] = useState("");
-  const [filtro, setFiltro] = useState("todos");
+  const [grupo, setGrupo] = useState("ejes"); // "ejes" | "config" (solo con botones)
 
   // Identidad por sesión (usuario logueado) — mantiene la marca del cliente.
   const { identidad } = useIdentidad(usuario ? { sesion: true } : undefined);
@@ -61,21 +71,19 @@ export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion,
   const visibles = useMemo(() => modulos.filter((m) => !m.permiso_campana || campana?.permisos?.[m.permiso_campana] === true),
     [modulos, campana]);
 
+  const ejes = visibles.filter((m) => !GRUPO_CONFIG.has(m.clave) && !DENTRO_DE_TERRITORIO.has(m.clave));
+  const config = visibles.filter((m) => GRUPO_CONFIG.has(m.clave));
+  const conBotones = config.length > 1;          // superusuario: Ejes / Configuración
+  const accesoConfig = config.length === 1 ? config[0] : null; // admin: botón directo
+  const grupoActual = conBotones && grupo === "config" ? config : ejes;
+
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    return visibles.filter((m) => {
-      const coincideTexto = !q || m.nombre.toLowerCase().includes(q);
-      const coincideFiltro =
-        filtro === "todos" ||
-        (filtro === "disponibles" && m.navegable) ||
-        (filtro === "construccion" && !m.navegable);
-      return coincideTexto && coincideFiltro;
-    });
-  }, [visibles, busqueda, filtro]);
+    return grupoActual.filter((m) => !q || m.nombre.toLowerCase().includes(q));
+  }, [grupoActual, busqueda]);
 
-  const disponibles = visibles.filter((m) => m.navegable).length;
   const nombreUsuario = usuario?.nombre || usuario?.usuario || "Usuario";
-  function limpiarTodo() { setBusqueda(""); setFiltro("todos"); }
+  function limpiarTodo() { setBusqueda(""); }
 
   return (
     <div className="hc-root">
@@ -117,18 +125,22 @@ export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion,
               value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
             />
           </div>
-          {FILTROS.map((f) => (
+          {conBotones && [["ejes", "Ejes de campaña"], ["config", "Configuración"]].map(([clave, label]) => (
             <button
-              key={f.clave}
-              className={"hc-chip" + (filtro === f.clave ? " activo" : "")}
-              onClick={() => setFiltro(f.clave)}
+              key={clave}
+              className={"hc-chip" + (grupo === clave ? " activo" : "")}
+              onClick={() => setGrupo(clave)}
             >
-              {f.label}
+              {label}
             </button>
           ))}
+          {accesoConfig && (
+            <button className="hc-chip hc-chip-config" onClick={() => onAbrirModulo(accesoConfig)}>
+              <IconEngrane /> {accesoConfig.nombre}
+            </button>
+          )}
           <div className="hc-contadores">
-            <span>{visibles.length} módulos</span>
-            <span>{disponibles} disponibles</span>
+            <span>{grupoActual.length} módulo{grupoActual.length === 1 ? "" : "s"}</span>
           </div>
         </div>
       </div>
@@ -143,12 +155,12 @@ export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion,
           <div className="hc-grid">
             <div className="hc-vacio">
               <div className="hc-vacio-t">Sin resultados</div>
-              <p>Ningún módulo coincide con la búsqueda o los filtros.</p>
-              <button className="hc-vacio-btn" onClick={limpiarTodo}>Quitar búsqueda y filtros</button>
+              <p>Ningún módulo coincide con la búsqueda.</p>
+              <button className="hc-vacio-btn" onClick={limpiarTodo}>Quitar búsqueda</button>
             </div>
           </div>
         ) : (
-          <div className="hc-grid" key={filtro + busqueda}>
+          <div className="hc-grid" key={grupo + busqueda}>
             {filtrados.map((m, i) => (
               <Tarjeta key={m.id} modulo={m} indice={i} onAbrir={onAbrirModulo} />
             ))}

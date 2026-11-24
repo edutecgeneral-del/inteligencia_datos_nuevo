@@ -15,6 +15,8 @@ import TablaAtributos from './TablaAtributos.jsx';
 import KpisEncabezado from './KpisEncabezado.jsx';
 import VentanaFlotante from './VentanaFlotante.jsx';
 import PlaneacionTerritorio from './PlaneacionTerritorio.jsx';
+import PanelAltas from './PanelAltas.jsx';
+import PanelCaptura from './PanelCaptura.jsx';
 import { CAPAS, GRUPOS, capasDeGrupo } from './registroCapas.js';
 import './PanelGeoportal.css';
 import { opcionesCampana } from './campanaActiva.js';
@@ -58,13 +60,21 @@ const bloquesDeGrupo = (g) => (g.subgrupos
     }))
   : [{ id: g.id, titulo: g.titulo, compartido: !!g.compartido, aviso: g.aviso, capas: capasDeGrupo(g.id) }]);
 
-export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
+export default function PanelGeoportal({ municipioId, ambitoId, usuario, campana, campanaId, contexto }) {
   const ambito = ambitoId ?? municipioId ?? null;
 
   // Sección activa (pestaña superior). Los filtros y su estado son COMUNES a todas las secciones.
   const [seccionId, setSeccionId] = useState(() => SECCIONES[0]?.id ?? null);
-  // Pestaña «Planeación» (fase 5d): metas y rutas; reemplaza el mapa mientras está abierta.
-  const [enPlaneacion, setEnPlaneacion] = useState(false);
+  // Pestañas a la derecha que reemplazan el mapa mientras están abiertas: «Planeación»
+  // (fase 5d: metas y rutas), «Altas» y «Captura» (antes módulos sueltos del inicio; se
+  // muestran según el permiso en la campaña elegida, y sus rutas lo exigen de todos modos).
+  const [extra, setExtra] = useState(null); // null | 'planeacion' | 'altas' | 'captura'
+  const enPlaneacion = extra === 'planeacion';
+  const pestanasExtra = [
+    { id: 'planeacion', titulo: 'Planeación', ver: true },
+    { id: 'altas', titulo: 'Altas', ver: campana?.permisos?.dar_alta === true },
+    { id: 'captura', titulo: 'Captura', ver: campana?.permisos?.capturar === true },
+  ].filter((t) => t.ver);
   const seccion = SECCIONES.find((s) => s.id === seccionId) || null;
   // Grupos que se dibujan en el panel izquierdo: los de la sección (o todos si no hay secciones).
   const gruposVisibles = seccion
@@ -296,24 +306,29 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario }) {
             <button
               key={s.id}
               role="tab"
-              aria-selected={!enPlaneacion && s.id === seccionId}
-              className={'gp-seccion-b' + (!enPlaneacion && s.id === seccionId ? ' on' : '')}
-              onClick={() => { setEnPlaneacion(false); cambiarSeccion(s.id); }}
+              aria-selected={!extra && s.id === seccionId}
+              className={'gp-seccion-b' + (!extra && s.id === seccionId ? ' on' : '')}
+              onClick={() => { setExtra(null); cambiarSeccion(s.id); }}
             >
               {s.titulo}
             </button>
           ))}
-          <button
-            role="tab"
-            aria-selected={enPlaneacion}
-            className={'gp-seccion-b gp-seccion-plan' + (enPlaneacion ? ' on' : '')}
-            onClick={() => setEnPlaneacion(true)}
-          >
-            Planeación
-          </button>
+          {pestanasExtra.map((t, i) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={extra === t.id}
+              className={'gp-seccion-b' + (i === 0 ? ' gp-seccion-plan' : '') + (extra === t.id ? ' on' : '')}
+              onClick={() => setExtra(t.id)}
+            >
+              {t.titulo}
+            </button>
+          ))}
         </nav>
       )}
-      {enPlaneacion ? <PlaneacionTerritorio /> : (<>
+      {extra === 'altas' ? <div className="gp-extra"><PanelAltas campanaId={campanaId ?? campana?.id} contexto={contexto} /></div>
+        : extra === 'captura' ? <div className="gp-extra"><PanelCaptura /></div>
+        : enPlaneacion ? <PlaneacionTerritorio /> : (<>
       {/* KPIs generales (también siguen en el panel derecho de su módulo) */}
       <KpisEncabezado ambito={ambito} fechaBrigadeo={fechaBrigadeo} fechaPromocion={fechaPromocion} />
       <div className="gp-cuerpo">
