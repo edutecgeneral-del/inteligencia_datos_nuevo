@@ -12,13 +12,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { pedirApi } from "./apiCampana.js";
 import "./PlaneacionCampo.css";
+import { FormularioCuestionario } from "./cuestionarioCampo.jsx";
 
 const RUTA = "/territorio/campo/cuestionario";
 const CON_OPCIONES = new Set(["si_no", "opcion_unica", "opcion_multiple"]);
 const PALETA = ["#2e9e5b", "#7cc08f", "#e0a52a", "#f0c96a", "#d1434a", "#e8868b", "#1f5d8a", "#6b4fa0", "#3a8f8f", "#8a94a0"];
-const FIJAS = [
+// Bloque fijo (no se configura). «Tus datos» son de quien captura: se contestan una vez y la app
+// los recuerda; los de la visita se llenan en cada casa.
+const FIJAS_CAPTURISTA = ["Coordinador (se llena con el superior asignado)", "Líder de brigada", "¿Eres vocero?"];
+const FIJAS_VISITA = [
   "Ubicación (GPS)", "¿Abrieron la puerta?", "Motivo (si no abrió)", "Resultado del diálogo",
-  "Tiempo de diálogo y si fue el ideal", "Datos de la persona", "Fotos", "Vocero", "Líder de brigada y coordinador",
+  "Tiempo de diálogo y si fue el ideal", "Datos de la persona", "Fotos",
 ];
 
 const nuevaClave = (prefijo, usadas) => {
@@ -146,8 +150,10 @@ export default function PlaneacionCampo({ avisar }) {
       <div className="pc-cuerpo">
         {/* Lista */}
         <div className="pc-lista">
-          <div className="pc-lista-h">Bloque fijo de la visita</div>
-          {FIJAS.map((f) => <div key={f} className="pc-fija">🔒 {f}</div>)}
+          <div className="pc-lista-h">Datos de quien captura</div>
+          {FIJAS_CAPTURISTA.map((f) => <div key={f} className="pc-fija">🔒 {f}</div>)}
+          <div className="pc-lista-h">Datos de la visita</div>
+          {FIJAS_VISITA.map((f) => <div key={f} className="pc-fija">🔒 {f}</div>)}
           <div className="pc-lista-h">Preguntas del diálogo efectivo</div>
           {preguntas.map((q, i) => (
             <div key={q.clave} className={"pc-item" + (i === sel ? " on" : "") + (q.archivada || q.activa === false ? " apagada" : "")}
@@ -351,61 +357,15 @@ function EditorPregunta({ q, i, preguntas, base, tipos, puede, publicada, opcion
   );
 }
 
-// Lo que verá el capturista, con las condiciones aplicadas a las respuestas que se elijan aquí.
+// Lo que verá el capturista: el MISMO formulario que la app de campo (cuestionarioCampo.jsx),
+// con las condiciones aplicadas a las respuestas que se elijan aquí.
 function VistaPrevia({ preguntas, candidato, catalogos }) {
   const [resp, setResp] = useState({});
-  const visible = (q) => {
-    if (q.archivada || q.activa === false) return false;
-    if (!q.condicion) return true;
-    const r = resp[q.condicion.pregunta];
-    const elegidas = Array.isArray(r) ? r : r != null ? [r] : [];
-    return elegidas.some((x) => q.condicion.opciones.includes(x));
-  };
-  const opcionesDe = (q) => (q.tipo === "candidato"
-    ? catalogos.candidatos.map((c) => ({ clave: String(c.id), etiqueta: c.nombre, color: c.color || "#5b6b7a" }))
-    : q.tipo === "tema" ? catalogos.temas.map((t) => ({ clave: String(t.id), etiqueta: t.nombre, color: t.color || "#5b6b7a" }))
-      : (q.opciones || []).filter((o) => !o.archivada));
   return (
     <div className="pc-tel">
-      {preguntas.filter(visible).map((q) => {
-        const r = resp[q.clave];
-        return (
-          <div key={q.clave} className="pc-tel-q">
-            <div className="pc-tel-l">{conCandidato(q.texto, candidato)}{q.obligatoria !== false && " *"}</div>
-            {(CON_OPCIONES.has(q.tipo) || q.tipo === "candidato" || q.tipo === "tema") && (
-              <div className="pc-tel-ops">
-                {opcionesDe(q).map((o) => {
-                  const multi = q.tipo === "opcion_multiple";
-                  const on = multi ? (r || []).includes(o.clave) : r === o.clave;
-                  return (
-                    <button key={o.clave} className={"pc-tel-op" + (on ? " on" : "")}
-                      style={on ? { background: o.color, borderColor: o.color, color: "#fff" } : { borderColor: o.color }}
-                      onClick={() => setResp((p) => ({ ...p, [q.clave]: multi
-                        ? (on ? (r || []).filter((x) => x !== o.clave) : [...(r || []), o.clave]) : o.clave }))}>
-                      {o.etiqueta}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {q.tipo === "escala" && q.escala && (
-              <div className="pc-tel-esc">
-                <div className="pc-tel-ops">
-                  {Array.from({ length: Number(q.escala.max) - Number(q.escala.min) + 1 }, (_, k) => Number(q.escala.min) + k).map((v) => (
-                    <button key={v} className={"pc-tel-op num" + (r === v ? " on" : "")} onClick={() => setResp((p) => ({ ...p, [q.clave]: v }))}>{v}</button>
-                  ))}
-                </div>
-                {(q.escala.etiqueta_min || q.escala.etiqueta_max) && (
-                  <div className="pc-tel-esc-et"><span>{q.escala.etiqueta_min}</span><span>{q.escala.etiqueta_max}</span></div>
-                )}
-              </div>
-            )}
-            {q.tipo === "numero" && <input className="pc-in" inputMode="numeric" placeholder="0" />}
-            {q.tipo === "texto" && <textarea className="pc-in" rows={2} placeholder="Escribe la respuesta" />}
-          </div>
-        );
-      })}
-      <div className="pl-tn">Toca las respuestas para ver las preguntas con condición.</div>
+      <FormularioCuestionario def={{ preguntas }} resp={resp} candidato={candidato} catalogos={catalogos}
+        onCambio={(k, v) => setResp((p) => ({ ...p, [k]: v }))} />
+      <div className="pl-tn pc-tel-nota">Toca las respuestas para ver las preguntas con condición.</div>
     </div>
   );
 }

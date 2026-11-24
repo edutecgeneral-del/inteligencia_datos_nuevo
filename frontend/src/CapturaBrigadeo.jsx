@@ -11,11 +11,15 @@
 //        rechazado → guardar
 //        cancelado → tiempo de diálogo → guardar
 //        efectivo  → tiempo + ¿duración ideal? → datos de la persona →
-//                    ¿conoce candidato? → opinión → fotos → guardar
-//   (vocero: se marca por visita en cualquier caso)
+//                    preguntas del CUESTIONARIO publicado de la campaña → fotos → guardar
+//   Fase 8 · 8d: las preguntas del diálogo efectivo salen del cuestionario de la campaña
+//   (Territorio → Planeación → Inteligencia de campo), que la app descarga y guarda en el
+//   teléfono. «Tus datos» (coordinador, líder de brigada, ¿eres vocero?) son de quien captura:
+//   se contestan una vez y la app los recuerda.
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useLeaflet } from "./useLeaflet.js";
 import { encolar, suscribir } from "./colaOffline.js";
+import { cargarCuestionario, FormularioCuestionario, primeraFaltante, respuestasVisibles, conCandidato } from "./cuestionarioCampo.jsx";
 import "./CapturaBrigadeo.css";
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api";
@@ -24,6 +28,8 @@ const API = (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api";
 function SelectorCoordinador({ coordinadores, valor, onCambiar }) {
   const [texto, setTexto] = useState(valor || "");
   const [abierto, setAbierto] = useState(false);
+  // Si el valor llega después (p. ej. el superior asignado), se refleja en el campo.
+  useEffect(() => { setTexto(valor || ""); }, [valor]);
   const filtrados = (() => {
     const q = texto.trim().toLowerCase();
     if (!q) return coordinadores;
@@ -86,13 +92,6 @@ const RESULTADOS = [
   { clave: "efectivo",  etiqueta: "Efectivo",  color: "#2e9e5b" },
 ];
 
-const OPINIONES = [
-  { clave: "positiva", etiqueta: "Positiva", color: "#2e9e5b" },
-  { clave: "regular",  etiqueta: "Regular",  color: "#e0a52a" },
-  { clave: "negativa", etiqueta: "Negativa", color: "#d1434a" },
-  { clave: "no_sabe",  etiqueta: "No sabe",  color: "#8a94a0" },
-];
-
 export default function CapturaBrigadeo({ campanaId, candado }) {
   const L = useLeaflet();
   const [error, setError] = useState("");
@@ -101,10 +100,10 @@ export default function CapturaBrigadeo({ campanaId, candado }) {
   if (error) return <div className="cb-envo"><div className="cb-error">{error}</div></div>;
   if (!L) return <div className="cb-envo"><div className="cb-cargando">Cargando mapa…</div></div>;
 
-  return <Capturador L={L} cabecera={cabecera} onError={setError} candado={candado} />;
+  return <Capturador L={L} cabecera={cabecera} onError={setError} candado={candado} campanaId={campanaId} />;
 }
 
-function Capturador({ L, cabecera, onError, candado }) {
+function Capturador({ L, cabecera, onError, candado, campanaId }) {
   const mapRef = useRef(null);
   const mapaRef = useRef(null);
   const marcadorRef = useRef(null);
@@ -121,13 +120,34 @@ function Capturador({ L, cabecera, onError, candado }) {
   const [tiempoDialogo, setTiempoDialogo] = useState(""); // cancelado|efectivo
   const [duracionIdeal, setDuracionIdeal] = useState(null); // solo efectivo
   const [persona, setPersona] = useState({ nombre: "", apellido_pat: "", apellido_mat: "", direccion: "", edad: "", telefono: "", correo: "" });
-  const [conoce, setConoce] = useState(null);       // efectivo: ¿conoce candidato?
-  const [opinion, setOpinion] = useState("");        // efectivo
   const [fotos, setFotos] = useState([]);            // efectivo (máx 3)
-  const [vocero, setVocero] = useState(false);       // por visita, en cualquier caso
-  const [liderBrigada, setLiderBrigada] = useState("");
-  const [coordinador, setCoordinador] = useState("");
+  // Cuestionario publicado de la campaña (8d) y sus respuestas en esta visita.
+  const [cq, setCq] = useState(null);
+  const [resp, setResp] = useState({});
+  const [avisoCq, setAvisoCq] = useState(null);
+  // «Tus datos»: de quien captura; se recuerdan en el teléfono (el líder, solo el mismo día).
+  const claveTus = `campo_tus_datos:${campanaId}`;
+  const hoy = new Date().toLocaleDateString("en-CA");
+  const tusIniciales = (() => { try { return JSON.parse(localStorage.getItem(claveTus) || "{}"); } catch { return {}; } })();
+  const [vocero, setVocero] = useState(typeof tusIniciales.vocero === "boolean" ? tusIniciales.vocero : null);
+  const [liderBrigada, setLiderBrigada] = useState(tusIniciales.fecha === hoy ? (tusIniciales.lider || "") : "");
+  const [coordinador, setCoordinador] = useState(tusIniciales.coordinador || "");
   const [coordinadores, setCoordinadores] = useState([]);
+  const [tusAbierto, setTusAbierto] = useState(vocero === null);
+  useEffect(() => {
+    try { localStorage.setItem(claveTus, JSON.stringify({ vocero, lider: liderBrigada, coordinador, fecha: hoy })); } catch { /* sin espacio */ }
+  }, [claveTus, vocero, liderBrigada, coordinador, hoy]);
+  useEffect(() => {
+    let vivo = true;
+    cargarCuestionario(campanaId).then(({ datos, actualizado }) => {
+      if (!vivo) return;
+      setCq(datos);
+      if (actualizado) setAvisoCq(`Cuestionario actualizado (versión ${datos.version})`);
+      // El coordinador se llena solo con el superior asignado en el alta (si no hay uno elegido).
+      if (datos.tus_datos?.coordinador) setCoordinador((c) => c || datos.tus_datos.coordinador);
+    });
+    return () => { vivo = false; };
+  }, [campanaId]);
 
   // Lista de coordinadores para el selector filtrable.
   useEffect(() => {
@@ -199,6 +219,7 @@ function Capturador({ L, cabecera, onError, candado }) {
 
   // ¿El formulario está listo para guardar, según el flujo?
   const listoParaGuardar = (() => {
+    if (vocero === null) return false; // «¿Eres vocero?» se contesta una vez
     if (!coord) return false;
     if (abrio === null) return false;
     if (abrio === false) {
@@ -211,13 +232,14 @@ function Capturador({ L, cabecera, onError, candado }) {
     if (resultado === "rechazado") return true;
     if (resultado === "cancelado") return tiempoDialogo !== "";
     if (resultado === "efectivo") {
-      return tiempoDialogo !== "" && duracionIdeal !== null && conoce !== null && opinion !== "";
+      return tiempoDialogo !== "" && duracionIdeal !== null && !!cq && !primeraFaltante(cq.definicion, resp);
     }
     return false;
   })();
 
   // Qué falta para poder guardar (guía al capturista y sirve para diagnosticar).
   const queFalta = (() => {
+    if (vocero === null) return "contestar en «Tus datos» si eres vocero";
     if (!coord) return "fijar la ubicación";
     if (abrio === null) return "indicar si abrieron la puerta";
     if (abrio === false) {
@@ -230,8 +252,9 @@ function Capturador({ L, cabecera, onError, candado }) {
     if (resultado === "efectivo") {
       if (tiempoDialogo === "") return "el tiempo de diálogo";
       if (duracionIdeal === null) return "si la duración fue la ideal";
-      if (conoce === null) return "si conoce al candidato";
-      if (opinion === "") return "la opinión";
+      if (!cq) return "esperar a que cargue el cuestionario";
+      const f = primeraFaltante(cq.definicion, resp);
+      if (f) return `responder «${conCandidato(f.texto, cq.candidato_propio)}»`;
     }
     return "";
   })();
@@ -256,10 +279,10 @@ function Capturador({ L, cabecera, onError, candado }) {
           duracion_ideal: resultado === "efectivo" ? duracionIdeal : undefined,
           nombre: persona.nombre, apellido_pat: persona.apellido_pat, apellido_mat: persona.apellido_mat,
           direccion: persona.direccion, edad: persona.edad, telefono: persona.telefono, correo: persona.correo,
-          conoce_candidato: resultado === "efectivo" ? conoce : undefined,
-          opinion: resultado === "efectivo" ? opinion : undefined,
+          cuestionario: resultado === "efectivo" && cq
+            ? { version: cq.version, respuestas: respuestasVisibles(cq.definicion, resp) } : undefined,
           fotos,
-          vocero,
+          vocero: vocero === true,
           lider_brigada: liderBrigada,
           coordinador,
         },
@@ -279,8 +302,8 @@ function Capturador({ L, cabecera, onError, candado }) {
     setMotivoNa(""); setMotivoNaOtro(""); setResultado("");
     setTiempoDialogo(""); setDuracionIdeal(null);
     setPersona({ nombre: "", apellido_pat: "", apellido_mat: "", direccion: "", edad: "", telefono: "", correo: "" });
-    setConoce(null); setOpinion(""); setFotos([]); setVocero(false);
-    setLiderBrigada(""); setCoordinador("");
+    setResp({}); setFotos([]);
+    // «Tus datos» (vocero, líder, coordinador) se conservan: son de quien captura.
     // El marcador y el mapa se limpian solos: al mostrar la pantalla de éxito el
     // div del mapa se desmonta (cleanup del efecto), y al volver se recrea limpio.
   }
@@ -320,6 +343,40 @@ function Capturador({ L, cabecera, onError, candado }) {
           )}
           <span className="cb-contador">{nCapturados} hoy</span>
         </div>
+      </div>
+
+      {avisoCq && (
+        <div className="cb-aviso-cq" role="status">
+          <span>{avisoCq}</span><button onClick={() => setAvisoCq(null)} aria-label="Cerrar">×</button>
+        </div>
+      )}
+
+      {/* Tus datos: de quien captura (no del ciudadano). Se contestan una vez. */}
+      <div className={"cb-tus" + (tusAbierto ? " abierto" : "")}>
+        <button className="cb-tus-h" onClick={() => setTusAbierto((v) => !v)} aria-expanded={tusAbierto}>
+          <span className="cb-tus-t">Tus datos</span>
+          {!tusAbierto && (
+            <span className="cb-tus-res">
+              {coordinador || "Sin coordinador"} · {liderBrigada ? `Líder: ${liderBrigada}` : "Sin líder"} · {vocero === null ? "¿Vocero?" : vocero ? "Vocero" : "No vocero"}
+            </span>
+          )}
+          <span className="cb-tus-fl">{tusAbierto ? "▾" : "Cambiar ▸"}</span>
+        </button>
+        {tusAbierto && (
+          <div className="cb-tus-cuerpo">
+            <label className="cb-lbl">Coordinador</label>
+            <SelectorCoordinador coordinadores={coordinadores} valor={coordinador} onCambiar={setCoordinador} />
+            <label className="cb-lbl">Líder de brigada</label>
+            <input className="cb-input" value={liderBrigada}
+              onChange={(e) => setLiderBrigada(e.target.value)} placeholder="Nombre del líder de brigada" />
+            <label className="cb-lbl">¿Eres vocero?</label>
+            <div className="cb-toggle">
+              <button className={"cb-tg" + (vocero === true ? " on-si" : "")} onClick={() => setVocero(true)}>Sí</button>
+              <button className={"cb-tg" + (vocero === false ? " on-no" : "")} onClick={() => setVocero(false)}>No</button>
+            </div>
+            {vocero !== null && <button className="cb-tus-listo" onClick={() => setTusAbierto(false)}>Listo</button>}
+          </div>
+        )}
       </div>
 
       <div ref={mapRef} className="cb-mapa" />
@@ -421,22 +478,11 @@ function Capturador({ L, cabecera, onError, candado }) {
             <input className="cb-input" type="email" placeholder="Correo" value={persona.correo} onChange={(e) => setP("correo", e.target.value)} />
           </div>
 
-          {/* conoce candidato */}
-          <label className="cb-lbl">¿Conoce al candidato?</label>
-          <div className="cb-toggle">
-            <button className={"cb-tg" + (conoce === true ? " on-si" : "")} onClick={() => setConoce(true)}>Sí</button>
-            <button className={"cb-tg" + (conoce === false ? " on-no" : "")} onClick={() => setConoce(false)}>No</button>
-          </div>
-
-          {/* opinión */}
-          <label className="cb-lbl">Opinión sobre el candidato</label>
-          <div className="cb-opiniones">
-            {OPINIONES.map((o) => (
-              <button key={o.clave} className={"cb-opi" + (opinion === o.clave ? " on" : "")}
-                style={opinion === o.clave ? { background: o.color, borderColor: o.color, color: "#fff" } : {}}
-                onClick={() => setOpinion(o.clave)}>{o.etiqueta}</button>
-            ))}
-          </div>
+          {/* Preguntas del cuestionario publicado de la campaña (8d) */}
+          {cq ? (
+            <FormularioCuestionario def={cq.definicion} resp={resp} candidato={cq.candidato_propio} catalogos={cq.catalogos}
+              onCambio={(k, v) => setResp((p) => ({ ...p, [k]: v }))} />
+          ) : <div className="cb-hint">Cargando las preguntas…</div>}
 
           {/* fotos */}
           <label className="cb-lbl">Fotos ({fotos.length}/3)</label>
@@ -456,25 +502,6 @@ function Capturador({ L, cabecera, onError, candado }) {
         </>
       )}
 
-      {/* Líder de brigada y coordinador: por visita, tras fijar ubicación */}
-      {coord && abrio !== null && (
-        <>
-          <label className="cb-lbl">Líder de brigada</label>
-          <input className="cb-input" value={liderBrigada}
-            onChange={(e) => setLiderBrigada(e.target.value)} placeholder="Nombre del líder de brigada" />
-
-          <label className="cb-lbl">Coordinador</label>
-          <SelectorCoordinador coordinadores={coordinadores} valor={coordinador} onCambiar={setCoordinador} />
-        </>
-      )}
-
-      {/* vocero: por visita, en cualquier caso, tras fijar ubicación */}
-      {coord && abrio !== null && (
-        <label className="cb-check">
-          <input type="checkbox" checked={vocero} onChange={(e) => setVocero(e.target.checked)} />
-          <span>Marcar como vocero</span>
-        </label>
-      )}
 
       {msg && <div className={"cb-msg " + (msg.tipo === "ok" ? "ok" : "err")}>{msg.texto}</div>}
 

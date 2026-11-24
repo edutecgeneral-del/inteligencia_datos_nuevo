@@ -144,3 +144,71 @@ export function validarDefinicion(def, base, publicadas = []) {
 
 /** ¿Dos definiciones son iguales? (para saber si hay cambios sin publicar) */
 export const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// ─────────────────────────────────────────── respuestas (fase 8 · 8d)
+// Mismas reglas que la app (frontend/src/cuestionarioCampo.jsx): una pregunta se pregunta si está
+// activa, no archivada y cumple su condición.
+const elegidas = (v) => (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]).map(String);
+export function preguntaVisible(q, resp) {
+  if (q.archivada || q.activa === false) return false;
+  if (!q.condicion) return true;
+  return elegidas(resp[q.condicion.pregunta]).some((x) => q.condicion.opciones.includes(x));
+}
+
+/**
+ * Valida las respuestas de una visita contra su versión del cuestionario.
+ * Devuelve { respuestas: {clave: valor} (solo las que aplican), base: {columna: valor} }.
+ * `catalogos` = { candidatos: Set(ids), temas: Set(ids) } de la campaña.
+ */
+export function validarRespuestas(def, base, entrada, catalogos = { candidatos: new Set(), temas: new Set() }) {
+  const resp = entrada && typeof entrada === "object" ? entrada : {};
+  const limpias = {};
+  const columnas = {};
+  const baseDe = Object.fromEntries(base.map((b) => [b.clave, b]));
+  for (const q of def?.preguntas || []) {
+    // Las columnas base de una pregunta que no se preguntó quedan vacías.
+    if (q.base && baseDe[q.base]?.columna_visita) columnas[baseDe[q.base].columna_visita] = null;
+    if (!preguntaVisible(q, limpias)) continue;
+    const v = resp[q.clave];
+    const vacia = v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
+    if (vacia) { if (q.obligatoria !== false) falla(`Falta responder «${q.texto}»`); continue; }
+    const activas = new Set((q.opciones || []).filter((o) => !o.archivada).map((o) => o.clave));
+    let valor;
+    switch (q.tipo) {
+      case "si_no": case "opcion_unica":
+        if (!activas.has(String(v))) falla(`«${q.texto}»: respuesta no válida`);
+        valor = String(v); break;
+      case "opcion_multiple": {
+        const xs = [...new Set(elegidas(v))];
+        if (!xs.every((x) => activas.has(x))) falla(`«${q.texto}»: respuesta no válida`);
+        valor = xs; break;
+      }
+      case "escala": {
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < q.escala.min || n > q.escala.max) falla(`«${q.texto}»: debe ser de ${q.escala.min} a ${q.escala.max}`);
+        valor = n; break;
+      }
+      case "numero": {
+        const n = Number(v);
+        if (!Number.isFinite(n)) falla(`«${q.texto}»: debe ser un número`);
+        if ((q.numero?.min != null && n < q.numero.min) || (q.numero?.max != null && n > q.numero.max)) falla(`«${q.texto}»: fuera del rango permitido`);
+        valor = n; break;
+      }
+      case "texto": valor = String(v).trim().slice(0, 1000); if (!valor && q.obligatoria !== false) falla(`Falta responder «${q.texto}»`); break;
+      case "candidato": case "tema": {
+        const set = q.tipo === "candidato" ? catalogos.candidatos : catalogos.temas;
+        if (!set.has(String(v))) falla(`«${q.texto}»: respuesta no válida`);
+        valor = String(v); break;
+      }
+      default: falla(`«${q.texto}»: tipo desconocido`);
+    }
+    limpias[q.clave] = valor;
+    // Equivalencia con la respuesta base → columna de campana_visita.
+    if (q.base && baseDe[q.base]?.columna_visita) {
+      const op = (q.opciones || []).find((o) => o.clave === valor);
+      const b = op?.base ?? null;
+      columnas[baseDe[q.base].columna_visita] = q.tipo === "si_no" ? (b === "si" ? true : b === "no" ? false : null) : b;
+    }
+  }
+  return { respuestas: limpias, base: columnas };
+}

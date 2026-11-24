@@ -13,6 +13,7 @@ import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 import { guardarFotoBase64 } from "../lib/fotos.js";
 import { candadoCampo } from "../lib/candado.js";
+import { validarRespuestas, ErrorCuestionario } from "../lib/cuestionario.js";
 
 const router = Router();
 
@@ -48,6 +49,37 @@ function exigeModulo(mod) {
   };
 }
 
+/* Cuestionario publicado de la campaña para la app de campo (fase 8 · 8d) y «Tus datos»:
+   el coordinador sale del superior asignado en el alta. */
+router.get("/captura/campo/cuestionario",
+  requiereAuth, requierePermiso("capturar"), exigeModulo("brigadeo"),
+  async (req, res) => {
+    const camp = req.contexto.campana_id;
+    try {
+      const [pub, cand, temas, sup] = await Promise.all([
+        pool.query(`SELECT ${SCHEMA}.campo_cuestionario_publicado($1) AS p`, [camp]),
+        pool.query(`SELECT id, nombre, color, es_postulante FROM ${SCHEMA}.candidato WHERE campana_id = $1 AND activo
+                     ORDER BY es_postulante DESC, es_candidato DESC, orden NULLS LAST, nombre`, [camp]),
+        pool.query(`SELECT id, nombre, color FROM ${SCHEMA}.tema_debate WHERE campana_id = $1 AND activo ORDER BY orden NULLS LAST, nombre`, [camp]),
+        pool.query(`SELECT u.nombre FROM ${SCHEMA}.membresia m
+                      JOIN ${SCHEMA}.membresia s ON s.id = m.reporta_a AND s.rol_sistema = 'coordinador'
+                      JOIN ${SCHEMA}.usuarios u ON u.id = s.usuario_id
+                     WHERE m.id = $1`, [req.contexto.membresia_id ?? null]),
+      ]);
+      const p = pub.rows[0].p;
+      res.json({
+        ok: true, campana_id: camp, version: p.version, publicado_en: p.publicado_en, definicion: p.definicion,
+        candidato_propio: cand.rows.find((c) => c.es_postulante)?.nombre || null,
+        catalogos: { candidatos: cand.rows.map(({ es_postulante, ...c }) => c), temas: temas.rows },
+        tus_datos: { coordinador: sup.rows[0]?.nombre || null },
+      });
+    } catch (e) {
+      console.error("✗ captura/campo/cuestionario:", e.message);
+      res.status(500).json({ ok: false, error: "No se pudo cargar el cuestionario" });
+    }
+  }
+);
+
 /* Inserta una visita de brigadeo. */
 router.post("/captura/brigadeo",
   requiereAuth, requierePermiso("capturar"), exigeModulo("brigadeo"), candadoCampo("brigadeo"),
@@ -77,6 +109,37 @@ router.post("/captura/brigadeo",
     const esEfectivo = resultado === "efectivo";
     const conTiempo = resultado === "cancelado" || resultado === "efectivo";
 
+    // Cuestionario de Inteligencia de campo (fase 8 · 8d): la app manda { version, respuestas }.
+    // Se validan contra ESA versión y las preguntas base llenan sus columnas por equivalencia.
+    // Sin cuestionario (app anterior o cola vieja) se usan los campos de siempre.
+    let conoce = esEfectivo ? (b.conoce_candidato === true) : null;
+    let opinion = esEfectivo ? (b.opinion || null) : null;
+    let cuest = null;
+    if (esEfectivo && b.cuestionario && typeof b.cuestionario === "object") {
+      try {
+        const version = Number.parseInt(b.cuestionario.version, 10);
+        const [d, base, cat] = await Promise.all([
+          pool.query(`SELECT ${SCHEMA}.campo_cuestionario_definicion($1, $2) AS d`, [ctx.campana_id, Number.isInteger(version) ? version : -1]),
+          pool.query(`SELECT clave, tipo, texto, columna_visita, opciones FROM ${SCHEMA}.campo_pregunta_base`),
+          pool.query(`SELECT 'c' AS t, id::text AS id FROM ${SCHEMA}.candidato WHERE campana_id = $1
+                      UNION ALL SELECT 't', id::text FROM ${SCHEMA}.tema_debate WHERE campana_id = $1`, [ctx.campana_id]),
+        ]);
+        const def = d.rows[0]?.d;
+        if (!def) return res.status(422).json({ ok: false, error: "La versión del cuestionario no existe en esta campaña" });
+        const r = validarRespuestas(def, base.rows, b.cuestionario.respuestas, {
+          candidatos: new Set(cat.rows.filter((x) => x.t === "c").map((x) => x.id)),
+          temas: new Set(cat.rows.filter((x) => x.t === "t").map((x) => x.id)),
+        });
+        cuest = { version, respuestas: r.respuestas };
+        if ("conoce_candidato" in r.base) conoce = r.base.conoce_candidato;
+        if ("opinion" in r.base) opinion = r.base.opinion;
+      } catch (e) {
+        if (e instanceof ErrorCuestionario) return res.status(422).json({ ok: false, error: e.message });
+        throw e;
+      }
+    }
+
+    let db = null;
     try {
       // Derivar la sección detectada para calcular fuera_de_alcance.
       const g = (await pool.query(
@@ -95,16 +158,19 @@ router.post("/captura/brigadeo",
 
       // Inserción. IDs sensibles del contexto. geom/seccion_id/colonia_id/grupo_etario
       // los deriva el trigger tg_visita_deriva desde lat/lon y edad.
-      const ins = await pool.query(
+      // Visita y respuestas en una sola transacción.
+      db = await pool.connect();
+      await db.query("BEGIN");
+      const ins = await db.query(
         `INSERT INTO ${SCHEMA}.campana_visita
            (campana_id, ambito_id, capturado_por, membresia_id,
             num_brigada, coordinador, lider_brigada, lat, lon,
             abrio, resultado, tiempo_dialogo, duracion_ideal,
             nombre, apellido_pat, apellido_mat, direccion, edad, telefono, correo,
             conoce_candidato, opinion, motivo_na, motivo_na_otro,
-            vocero, fuera_de_alcance, fecha, valido, es_semilla)
+            vocero, fuera_de_alcance, fecha, valido, es_semilla, cuestionario_version)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,
-                 $20,$21,$22,$23,$24,$25,$26, CURRENT_DATE, true, false)
+                 $20,$21,$22,$23,$24,$25,$26, CURRENT_DATE, true, false, $27)
          RETURNING id`,
         [
           ctx.campana_id, ctx.ambito_id, req.usuario.id, ctx.membresia_id,
@@ -121,15 +187,25 @@ router.post("/captura/brigadeo",
           esEfectivo && b.edad !== "" && b.edad != null ? Number(b.edad) : null,
           esEfectivo ? (b.telefono || null) : null,
           esEfectivo ? (b.correo || null) : null,
-          esEfectivo ? (b.conoce_candidato === true) : null,
-          esEfectivo ? (b.opinion || null) : null,
+          conoce,
+          opinion,
           !abrio ? (b.motivo_na || null) : null,
           !abrio && b.motivo_na === "otro" ? (b.motivo_na_otro || null) : null,
           b.vocero === true,
           fueraDeAlcance,
+          cuest ? cuest.version : null,
         ]
       );
       const visitaId = ins.rows[0].id;
+      if (cuest) {
+        for (const [pregunta, valor] of Object.entries(cuest.respuestas)) {
+          await db.query(
+            `INSERT INTO ${SCHEMA}.campo_respuesta (visita_id, campana_id, version, pregunta, valor) VALUES ($1, $2, $3, $4, $5)`,
+            [visitaId, ctx.campana_id, cuest.version, pregunta, JSON.stringify(valor)]);
+        }
+      }
+      await db.query("COMMIT");
+      db.release(); db = null;
 
       // Fotos (hasta 3, solo en efectivo): base64 → disco, URL en foto1/2/3.
       const cols = ["foto1", "foto2", "foto3"];
@@ -155,6 +231,7 @@ router.post("/captura/brigadeo",
         fotos_guardadas: guardadas.length,
       });
     } catch (e) {
+      if (db) { await db.query("ROLLBACK").catch(() => {}); db.release(); }
       console.error("✗ captura brigadeo:", e.message);
       res.status(500).json({ ok: false, error: "No se pudo guardar la visita" });
     }

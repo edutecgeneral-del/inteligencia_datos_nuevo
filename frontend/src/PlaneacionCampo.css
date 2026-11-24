@@ -58,3 +58,5 @@
 .pc-tel-op.num.on { background: #374151; border-color: #374151; color: #fff; }
 .pc-tel-esc-et { display: flex; justify-content: space-between; font-size: 11px; color: #6b7280; margin-top: 3px; }
 .pc-versiones { margin-top: 12px; }
+.pc-tel .cq-q:first-child { margin-top: 0; }
+.pc-tel-nota { margin-top: 14px; }
