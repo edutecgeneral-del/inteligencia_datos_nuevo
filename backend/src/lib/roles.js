@@ -21,7 +21,7 @@ export async function excedeLimiteAdmins(db, clienteId, nuevos = 1) {
        FROM ${SCHEMA}.cliente c WHERE c.id = $1`, [clienteId]);
   const x = r.rows[0];
   if (x?.max_admins != null && Number(x.n) + nuevos > Number(x.max_admins)) {
-    return `El cliente ya tiene ${x.n} admin(s) y su límite es ${x.max_admins}`;
+    return `El cliente ya tiene ${x.n} administrador(es) y su límite es ${x.max_admins}`;
   }
   return null;
 }

@@ -587,7 +587,7 @@ function MetaVotos({ mv, error, recargar, avisar }) {
     <section className="pl-card">
       <div className="pl-card-cab">
         <h3>Meta de votos</h3>
-        {!puede && <span className="pl-tn">La define el admin de la campaña</span>}
+        {!puede && <span className="pl-tn">La define el administrador de la campaña</span>}
       </div>
       <p className="pl-tn pl-explica">
         Votantes esperados por sección = lista nominal × participación de la última elección

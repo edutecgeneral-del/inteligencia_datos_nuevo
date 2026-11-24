@@ -1,7 +1,7 @@
 // REGISTRO DECLARATIVO DE CAPAS del geoportal.
 // El motor del mapa (GeoportalMapa) no conoce ninguna capa concreta: las pinta desde
 // estos descriptores. Agregar una capa nueva = agregar un descriptor aquí + su función SQL.
-// Cada sección del módulo (base/electoral/promocion/movilizacion) es un GRUPO de capas.
+// Cada sección del módulo (base/electoral/promocion/campo/movilizacion) es un GRUPO de capas.
 
 // Grupos y su orden de aparición en el panel.
 // El shell (PanelGeoportal) DERIVA las secciones de esta lista, sin nombres escritos a mano:
@@ -25,16 +25,19 @@ export const GRUPOS = [
     // sólo da nombre a la pestaña). Cada capa se asigna con `subgrupo` en CAPAS.
     subgrupos: [
       { id: 'promo_secciones', titulo: 'Avance por sección' },
-      { id: 'promo_brigada', titulo: 'Actividades de brigada' },
       { id: 'promo_otras',   titulo: 'Otras actividades' },
     ] },
+  // Inteligencia de campo (bloque 8a): todo lo que era brigadeo — sus capas, sus métricas y su
+  // panorama — vive aquí y ya NO cuenta en el avance ni la cobertura de Promoción del voto.
+  { id: 'campo',        titulo: 'Inteligencia de campo',  panoramaGeneral: true },
   { id: 'movilizacion', titulo: 'Movilización y defensa', panelModulo: true,
     // Aviso fijo bajo el encabezado de la sección en el panel de capas.
     aviso: 'Este apartado solo está operativo el día de la jornada electoral.' },
 ];
 
 // KPIs del encabezado del geoportal (barra bajo las pestañas de sección). Declarativos: el
-// componente KpisEncabezado sólo lee estos descriptores. Todos respetan el ámbito del tenant
+// componente KpisEncabezado sólo lee estos descriptores. `seccion` = la sección del geoportal
+// donde se muestran (Promoción del voto o Inteligencia de campo); en las demás no hay barra. Todos respetan el ámbito del tenant
 // y el calendario de su módulo (`fecha`: 'brigadeo' | 'promocion').
 //   · campo   → lee un campo de las métricas del módulo.
 //   · suma    → suma esos campos sobre todas las filas del desglose por brigadista.
@@ -44,17 +47,17 @@ export const GRUPOS = [
 // Brigada = grupo con líder de brigada que solo hace brigadeo; equipo = grupo con líder de
 // equipo que hace las demás actividades.
 export const KPIS_ENCABEZADO = [
-  { id: 'avance_general', etiqueta: 'Avance general', fecha: 'promocion',
+  { id: 'avance_general', seccion: 'promocion', etiqueta: 'Avance general', fecha: 'promocion',
     fuente: 'promocion-metricas', campo: 'avance_general', raiz: true, formato: 'pct' },
-  { id: 'cobertura', etiqueta: 'Cobertura', fecha: 'promocion',
+  { id: 'cobertura', seccion: 'promocion', etiqueta: 'Cobertura', fecha: 'promocion',
     fuente: 'promocion-metricas', campo: 'cobertura', raiz: true, formato: 'pct' },
-  { id: 'brigadas_activas', etiqueta: 'Brigadas activas', fecha: 'brigadeo',
+  { id: 'brigadas_activas', seccion: 'campo', etiqueta: 'Brigadas activas', fecha: 'brigadeo',
     fuente: 'brigadeo-metricas', campo: 'brigadas_activas' },
-  { id: 'equipos_activos', etiqueta: 'Equipos activos', fecha: 'promocion',
+  { id: 'equipos_activos', seccion: 'promocion', etiqueta: 'Equipos activos', fecha: 'promocion',
     fuente: 'promocion-metricas', campo: 'equipos_activos', raiz: true },
-  { id: 'dialogos_totales', etiqueta: 'Diálogos totales', fecha: 'brigadeo',
+  { id: 'dialogos_totales', seccion: 'campo', etiqueta: 'Diálogos totales', fecha: 'brigadeo',
     fuente: 'brigadeo-por-brigadista', suma: ['efectivos', 'rechazados', 'cancelados'] },
-  { id: 'eventos_promocion', etiqueta: 'Eventos de promoción del voto', fecha: 'promocion',
+  { id: 'eventos_promocion', seccion: 'promocion', etiqueta: 'Eventos de promoción del voto', fecha: 'promocion',
     fuente: 'promocion-puntos', cuenta: { campo: 'actividad', valor: 'visita' } },
 ];
 
@@ -511,8 +514,7 @@ export const CAPAS = [
   {
     id: 'conocimiento_seccion',
     nombre: 'Conocimiento del candidato (sección)',
-    grupo: 'promocion',
-    subgrupo: 'promo_brigada',
+    grupo: 'campo',
     escala: 'seccion',
     geom: 'poligono',
     endpoint: '/api/geoportal/conocimiento-seccion',
@@ -539,8 +541,7 @@ export const CAPAS = [
   {
     id: 'conocimiento_ut',
     nombre: 'Conocimiento del candidato (UT-colonia)',
-    grupo: 'promocion',
-    subgrupo: 'promo_brigada',
+    grupo: 'campo',
     escala: 'ut',
     geom: 'poligono',
     endpoint: '/api/geoportal/conocimiento-ut',
@@ -657,8 +658,7 @@ export const CAPAS = [
   {
     id: 'promocion_rutas',
     nombre: 'Rutas de brigada',
-    grupo: 'promocion',
-    subgrupo: 'promo_brigada',
+    grupo: 'campo',
     escala: 'seccion',
     geom: 'linea',
     endpoint: '/api/geoportal/promocion-rutas',
@@ -680,8 +680,7 @@ export const CAPAS = [
   {
     id: 'brigadeo_puntos',
     nombre: 'Brigadeos',
-    grupo: 'promocion',
-    subgrupo: 'promo_brigada',
+    grupo: 'campo',
     panelDetalle: 'brigadeo',
     campoFecha: 'fecha',   // propiedad con la fecha del registro (filtro por rango de fechas)
     escala: 'seccion',

@@ -194,7 +194,6 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
               : 'Aún no hay metas por sección: se definen en Planeación.'}
           </div>
           <div className="pm-kpis">
-            <Kpi valor={nf(gen.brigadas_activas)} etiqueta="Brigadas activas" />
             <Kpi valor={nf(gen.equipos_activos)} etiqueta="Equipos activos" />
             <Kpi valor={nf(gen.total_fotos)} etiqueta="Fotos subidas" />
             <Kpi valor={nf(gen.promedio_diario_equipo)} etiqueta="Acciones/día por equipo" />
@@ -231,15 +230,11 @@ export default function PanelPromocion({ ambito, seleccion, abierto, embebido, f
             </div>
           ))}
           <div className="pm-kpis">
-            <Kpi valor={nf(sec.brigadas?.length)} etiqueta="Brigadas" />
             <Kpi valor={nf(sec.equipos?.length)} etiqueta="Equipos" />
             <Kpi valor={nf(sec.total_fotos)} etiqueta="Fotos" />
           </div>
           {sec.equipos?.length > 0 && (
             <div className="pm-lideres">Líder(es) de equipo: {sec.equipos.join(', ')}</div>
-          )}
-          {sec.brigadas?.length > 0 && (
-            <div className="pm-lideres">Brigada(s): {sec.brigadas.join(', ')}</div>
           )}
         </div>
       )}

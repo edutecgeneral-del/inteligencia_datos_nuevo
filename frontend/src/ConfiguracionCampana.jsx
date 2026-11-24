@@ -61,7 +61,7 @@ export default function ConfiguracionCampana({ secciones = [...SECCIONES_COMUNES
         {secciones.includes("candidatos")
           ? "Los candidatos y los temas que se configuran aquí los usan todos los módulos de esta campaña: Diagnóstico, Encuestas, Digital y Mediático."
           : "Fechas clave y ajustes del panel de Digital. Los candidatos y los temas se configuran en el módulo Configuración de campaña."}
-        {!editable && " Solo el admin de la campaña puede cambiar esta configuración."}
+        {!editable && " Solo el administrador de la campaña puede cambiar esta configuración."}
         {secciones.includes("panel") && " La conexión con la fuente de datos del monitoreo se configura aparte."}
       </p>
       {secciones.includes("candidatos") && <Candidatos lista={d.candidatos} editable={editable} onCambio={hecho} />}

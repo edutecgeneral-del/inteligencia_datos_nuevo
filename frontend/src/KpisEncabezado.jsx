@@ -33,26 +33,29 @@ async function leerKpi(k, ambito, fecha, cache) {
   return null;
 }
 
-export default function KpisEncabezado({ ambito, fechaBrigadeo, fechaPromocion }) {
+export default function KpisEncabezado({ ambito, seccion, fechaBrigadeo, fechaPromocion }) {
   const [valores, setValores] = useState({});
+  const kpis = KPIS_ENCABEZADO.filter((k) => k.seccion === seccion);
 
   useEffect(() => {
     if (ambito == null) { setValores({}); return undefined; }
     let vivo = true;
     setValores({});
     const cache = new Map();
-    KPIS_ENCABEZADO.forEach(async (k) => {
+    kpis.forEach(async (k) => {
       const fecha = k.fecha === 'promocion' ? fechaPromocion : fechaBrigadeo;
       let v = null;
       try { v = await leerKpi(k, ambito, fecha, cache); } catch { v = null; }
       if (vivo) setValores((p) => ({ ...p, [k.id]: v }));
     });
     return () => { vivo = false; };
-  }, [ambito, fechaBrigadeo, fechaPromocion]);
+  }, [ambito, seccion, fechaBrigadeo, fechaPromocion]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!kpis.length) return null;
 
   return (
     <div className="gp-kpis" role="group" aria-label="Indicadores generales">
-      {KPIS_ENCABEZADO.map((k) => (
+      {kpis.map((k) => (
         <div className="gp-kpi" key={k.id}>
           <div className="gp-kpi-n">{k.id in valores ? formatear(k, valores[k.id]) : '…'}</div>
           <div className="gp-kpi-l">{k.etiqueta}</div>

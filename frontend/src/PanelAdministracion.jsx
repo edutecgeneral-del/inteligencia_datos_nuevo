@@ -147,7 +147,7 @@ function FormCliente({ cliente, onGuardado }) {
         <input value={f.nombre} onChange={set("nombre")} required maxLength={120} />
       </Campo>
       <div className="adm-fila">
-        <Campo etiqueta="Límite de admins" ayuda="Vacío = sin límite.">
+        <Campo etiqueta="Límite de administradores" ayuda="Vacío = sin límite.">
           <input type="number" min="1" value={f.max_admins} onChange={set("max_admins")} />
         </Campo>
         <Campo etiqueta="Límite de coordinadores" ayuda="Vacío = sin límite.">
@@ -303,8 +303,8 @@ function Campanas({ cliente, catalogos, onCambio, avisar }) {
     catch (e) { setError(e.message); }
   }
   async function quitarAdmin(c, a) {
-    if (!window.confirm(`¿Quitar a ${a.nombre} como admin de «${c.nombre}»? Ya no podrá entrar a esa campaña.`)) return;
-    try { await pedir(`/membresias/${a.membresia_id}/quitar`, { metodo: "POST" }); await onCambio(); avisar("Admin quitado"); }
+    if (!window.confirm(`¿Quitar a ${a.nombre} como administrador de «${c.nombre}»? Ya no podrá entrar a esa campaña.`)) return;
+    try { await pedir(`/membresias/${a.membresia_id}/quitar`, { metodo: "POST" }); await onCambio(); avisar("Administrador quitado"); }
     catch (e) { setError(e.message); }
   }
 
@@ -339,17 +339,17 @@ function Campanas({ cliente, catalogos, onCambio, avisar }) {
                 <span>{c.miembros} persona(s) en la campaña</span>
               </div>
               <div className="adm-camp-admins">
-                <span className="adm-camp-et">Admins:</span>
+                <span className="adm-camp-et">Administradores:</span>
                 {c.admins.length ? c.admins.map((a) => (
                   <span key={a.membresia_id} className="adm-admin">
                     {a.nombre} <code>{a.usuario}</code>
-                    <button className="adm-x" title="Quitar admin" onClick={() => quitarAdmin(c, a)}>×</button>
+                    <button className="adm-x" title="Quitar administrador" onClick={() => quitarAdmin(c, a)}>×</button>
                   </span>
-                )) : <span className="adm-alerta">Sin admin</span>}
+                )) : <span className="adm-alerta">Sin administrador</span>}
               </div>
               <div className="adm-camp-acc">
                 <button className="adm-btn adm-btn-sec" onClick={() => setEditando(c)}>Editar</button>
-                <button className="adm-btn adm-btn-sec" onClick={() => setAgregandoAdmin(c)}>Agregar admin</button>
+                <button className="adm-btn adm-btn-sec" onClick={() => setAgregandoAdmin(c)}>Agregar administrador</button>
                 {c.estado === "archivada"
                   ? <button className="adm-btn adm-btn-sec" onClick={() => reactivar(c)}>Reactivar</button>
                   : <button className="adm-btn adm-btn-sec" onClick={() => setArchivando(c)}>Archivar</button>}
@@ -373,7 +373,7 @@ function Campanas({ cliente, catalogos, onCambio, avisar }) {
       {agregandoAdmin && (
         <Modal titulo={`Agregar admin a «${agregandoAdmin.nombre}»`} onCerrar={() => setAgregandoAdmin(null)}>
           <FormAdminSolo cliente={cliente} campana={agregandoAdmin}
-            onGuardado={async (admin) => { setAgregandoAdmin(null); await onCambio(); if (admin?.password) setCredenciales(admin); avisar("Admin agregado"); }} />
+            onGuardado={async (admin) => { setAgregandoAdmin(null); await onCambio(); if (admin?.password) setCredenciales(admin); avisar("Administrador agregado"); }} />
         </Modal>
       )}
       {limpiando && (
@@ -497,7 +497,7 @@ function FormCampana({ cliente, catalogos, campana, onGuardado }) {
 
       {nueva && (
         <fieldset className="adm-grupo">
-          <legend>Admin de la campaña</legend>
+          <legend>Administrador de la campaña</legend>
           <AdminCampos cliente={cliente} admin={admin} setAdmin={setAdmin} />
         </fieldset>
       )}
@@ -533,7 +533,7 @@ function AdminCampos({ cliente, admin, setAdmin }) {
         <label className={existentes?.length ? "" : "off"}>
           <input type="radio" disabled={!existentes?.length} checked={admin.modo === "existente"}
                  onChange={() => setAdmin({ ...admin, modo: "existente", usuario_id: existentes[0]?.usuario_id })} />
-          Usar un admin que ya tiene este cliente{existentes && !existentes.length ? " (no hay)" : ""}
+          Usar un administrador que ya tiene este cliente{existentes && !existentes.length ? " (no hay)" : ""}
         </label>
       </div>
       {admin.modo === "nuevo" ? (
@@ -552,7 +552,7 @@ function AdminCampos({ cliente, admin, setAdmin }) {
           <p className="adm-ayuda">La contraseña se genera sola y se muestra una sola vez al guardar.</p>
         </>
       ) : (
-        <Campo etiqueta="Admin">
+        <Campo etiqueta="Administrador">
           <select value={admin.usuario_id ?? ""} onChange={(e) => setAdmin({ ...admin, usuario_id: Number(e.target.value) })}>
             {(existentes || []).map((u) => <option key={u.usuario_id} value={u.usuario_id}>{u.nombre} ({u.usuario})</option>)}
           </select>
@@ -575,7 +575,7 @@ function FormAdminSolo({ cliente, campana, onGuardado }) {
     <form className="adm-form" onSubmit={guardar}>
       <AdminCampos cliente={cliente} admin={admin} setAdmin={setAdmin} />
       {error && <div className="adm-error">{error}</div>}
-      <div className="adm-acciones"><button className="adm-btn" disabled={guardando}>{guardando ? "Guardando…" : "Agregar admin"}</button></div>
+      <div className="adm-acciones"><button className="adm-btn" disabled={guardando}>{guardando ? "Guardando…" : "Agregar administrador"}</button></div>
     </form>
   );
 }
@@ -697,7 +697,7 @@ function LimpiezaPrueba({ campana, avisar }) {
   );
 }
 
-function Credenciales({ datos, onCerrar, titulo = "Acceso del admin" }) {
+function Credenciales({ datos, onCerrar, titulo = "Acceso del administrador" }) {
   const [copiado, setCopiado] = useState(false);
   const texto = `Usuario: ${datos.usuario}\nContraseña: ${datos.password}`;
   return (

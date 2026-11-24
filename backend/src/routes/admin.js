@@ -137,7 +137,7 @@ function datosCliente(b) {
   const nombre = texto(b.nombre);
   const maxA = entero(b.max_admins), maxC = entero(b.max_coordinadores);
   if (!nombre) throw new ErrorCaptura("El nombre del cliente es obligatorio");
-  if (Number.isNaN(maxA) || (maxA !== null && maxA < 1)) throw new ErrorCaptura("El límite de admins debe ser un entero mayor a 0, o vacío");
+  if (Number.isNaN(maxA) || (maxA !== null && maxA < 1)) throw new ErrorCaptura("El límite de administradores debe ser un entero mayor a 0, o vacío");
   if (Number.isNaN(maxC) || (maxC !== null && maxC < 1)) throw new ErrorCaptura("El límite de coordinadores debe ser un entero mayor a 0, o vacío");
   return { nombre, activo: b.activo !== false, maxA, maxC };
 }
@@ -283,7 +283,7 @@ async function validarLimiteAdmins(db, clienteId, usuarioNuevoId = null) {
        FROM ${SCHEMA}.cliente c WHERE c.id = $1`, [clienteId, usuarioNuevoId]);
   const x = r.rows[0];
   if (x?.max_admins != null && !x.ya_cuenta && Number(x.n) >= Number(x.max_admins)) {
-    throw new ErrorCaptura(`El cliente ya tiene ${x.n} admin(s) y su límite es ${x.max_admins}`);
+    throw new ErrorCaptura(`El cliente ya tiene ${x.n} administrador(es) y su límite es ${x.max_admins}`);
   }
 }
 
@@ -291,7 +291,7 @@ async function validarLimiteAdmins(db, clienteId, usuarioNuevoId = null) {
 //                                   | { modo:'existente', usuario_id }
 // Devuelve { membresia_id, usuario_id, usuario, password? } (password solo si es nuevo).
 async function agregarAdmin(db, campana, a) {
-  if (!a || !["nuevo", "existente"].includes(a.modo)) throw new ErrorCaptura("Indica el admin de la campaña");
+  if (!a || !["nuevo", "existente"].includes(a.modo)) throw new ErrorCaptura("Indica el administrador de la campaña");
 
   if (a.modo === "existente") {
     const uid = entero(a.usuario_id);
@@ -302,7 +302,7 @@ async function agregarAdmin(db, campana, a) {
       `SELECT 1 FROM ${SCHEMA}.membresia m JOIN ${SCHEMA}.campana ca ON ca.id = m.campana_id
         WHERE m.usuario_id = $1 AND ca.cliente_id = $2 AND m.rol_sistema = 'admin_cliente' AND m.activo
           AND m.eliminado IS NOT TRUE LIMIT 1`, [uid, campana.cliente_id]);
-    if (!mismo.rows.length) throw new ErrorCaptura("Solo puedes reutilizar admins que ya administran otra campaña de este cliente");
+    if (!mismo.rows.length) throw new ErrorCaptura("Solo puedes reutilizar administradores que ya administran otra campaña de este cliente");
     const ya = await db.query(
       `SELECT 1 FROM ${SCHEMA}.membresia WHERE usuario_id = $1 AND campana_id = $2 AND activo AND eliminado IS NOT TRUE`,
       [uid, campana.id]);
@@ -319,7 +319,7 @@ async function agregarAdmin(db, campana, a) {
 
   // nuevo
   const nombre = texto(a.nombre), apPat = texto(a.apellido_pat);
-  if (!nombre || !apPat) throw new ErrorCaptura("El admin necesita nombre y apellido paterno");
+  if (!nombre || !apPat) throw new ErrorCaptura("El administrador necesita nombre y apellido paterno");
   const login = texto(a.usuario)?.toLowerCase() ?? null;
   if (login && !USUARIO_VALIDO.test(login)) {
     throw new ErrorCaptura("El usuario debe tener de 4 a 40 caracteres: letras minúsculas, números, punto, guion o guion bajo");
@@ -444,12 +444,12 @@ router.post("/admin/membresias/:id/quitar", ...soloSuper, async (req, res) => {
     const r = await enTransaccion(async (db) => {
       const m = (await db.query(
         `SELECT id, campana_id FROM ${SCHEMA}.membresia WHERE id = $1 AND rol_sistema = 'admin_cliente' AND activo`, [id])).rows[0];
-      if (!m) throw new ErrorCaptura("Ese admin no está activo en la campaña", 404);
+      if (!m) throw new ErrorCaptura("Ese administrador no está activo en la campaña", 404);
       const quedan = await db.query(
         `SELECT count(*)::int AS n FROM ${SCHEMA}.membresia
           WHERE campana_id = $1 AND rol_sistema = 'admin_cliente' AND activo AND eliminado IS NOT TRUE AND id <> $2`,
         [m.campana_id, id]);
-      if (quedan.rows[0].n === 0) throw new ErrorCaptura("La campaña se quedaría sin admin; agrega otro antes de quitar este");
+      if (quedan.rows[0].n === 0) throw new ErrorCaptura("La campaña se quedaría sin administrador; agrega otro antes de quitar este");
       await db.query(`UPDATE ${SCHEMA}.membresia SET activo = false WHERE id = $1`, [id]);
       return { campana_id: m.campana_id };
     });

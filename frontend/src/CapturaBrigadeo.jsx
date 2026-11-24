@@ -304,7 +304,7 @@ function Capturador({ L, cabecera, onError }) {
   return (
     <div className="cb-envo">
       <div className="cb-barra">
-        <div className="cb-titulo">Brigadeo</div>
+        <div className="cb-titulo">Inteligencia de campo</div>
         <div className="cb-barra-der">
           {cola?.pendientes > 0 && (
             <span className="cb-sync" title="Visitas esperando señal">

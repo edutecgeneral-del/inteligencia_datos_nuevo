@@ -103,7 +103,6 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario, campana
   const [capasAbiertas, setCapasAbiertas] = useState(false);
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const [panoramaAbierto, setPanoramaAbierto] = useState(false);
-  const [vistaPanorama, setVistaPanorama] = useState('actividades'); // 'actividades' | 'brigadas'
   const visorRef = useRef(null);
   // El geoportal ocupa toda la ventana: alto = ventana − barra superior del tablero (si existe).
   const rootRef = useRef(null);
@@ -330,7 +329,7 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario, campana
         : extra === 'captura' ? <div className="gp-extra"><PanelCaptura /></div>
         : enPlaneacion ? <PlaneacionTerritorio /> : (<>
       {/* KPIs generales (también siguen en el panel derecho de su módulo) */}
-      <KpisEncabezado ambito={ambito} fechaBrigadeo={fechaBrigadeo} fechaPromocion={fechaPromocion} />
+      <KpisEncabezado ambito={ambito} seccion={seccionId} fechaBrigadeo={fechaBrigadeo} fechaPromocion={fechaPromocion} />
       <div className="gp-cuerpo">
         {/* Visualizador */}
         <div className="gp-visor" ref={visorRef}>
@@ -396,22 +395,13 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario, campana
             <VentanaFlotante
               id="panorama" titulo="Panorama general" className="gp-vent-pano gp-pano"
               contenedorRef={visorRef} onCerrar={() => setPanoramaAbierto(false)}
-              extraEncabezado={(
-                <div className="gp-pano-tabs" role="tablist">
-                  <button role="tab" aria-selected={vistaPanorama === 'actividades'}
-                    className={'gp-pano-tab' + (vistaPanorama === 'actividades' ? ' on' : '')}
-                    onClick={() => setVistaPanorama('actividades')}>Avance y cobertura</button>
-                  <button role="tab" aria-selected={vistaPanorama === 'brigadas'}
-                    className={'gp-pano-tab' + (vistaPanorama === 'brigadas' ? ' on' : '')}
-                    onClick={() => setVistaPanorama('brigadas')}>Brigadas</button>
-                </div>
-              )}
             >
-              {vistaPanorama === 'actividades' && (
+              {/* Promoción: avance y cobertura de sus actividades. Inteligencia de campo: brigadas. */}
+              {seccionId === 'promocion' && (
                 <PanelPromocion ambito={ambito} seleccion={null} abierto={true} embebido
                   fecha={fechaPromocion} onFecha={setFechaPromocion} />
               )}
-              {vistaPanorama === 'brigadas' && (
+              {seccionId === 'campo' && (
                 <PanelBrigadeo ambito={ambito} fecha={fechaBrigadeo} onFecha={cambiarDiaBrigadeo}
                   filtros={filtros}
                   capaActiva={estadoCapas['brigadeo_puntos']?.activa}

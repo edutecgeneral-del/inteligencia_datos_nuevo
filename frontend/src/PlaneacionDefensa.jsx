@@ -88,7 +88,7 @@ export default function PlaneacionDefensa({ avisar }) {
     <section className="pl-card pl-boleta">
       <div className="pl-card-cab">
         <h3>Boleta del acta</h3>
-        {!datos.puede_editar && <span className="pl-tn">La define el admin de la campaña</span>}
+        {!datos.puede_editar && <span className="pl-tn">La define el administrador de la campaña</span>}
       </div>
       <p className="pl-tn pl-explica">
         Las opciones que trae el acta de casilla y a qué candidatura suma cada una: cada partido y cada combinación

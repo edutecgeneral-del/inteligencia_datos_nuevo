@@ -204,7 +204,7 @@ router.post("/alta-csv",
       const nAdmins = listos.filter((it) => it.rol === "admin_cliente").length;
       if (nAdmins && ctx.cliente_id != null) {
         const lim = await excedeLimiteAdmins(pool, ctx.cliente_id, nAdmins);
-        if (lim) errores.push(`${lim}: el archivo trae ${nAdmins} admin(s) de cliente`);
+        if (lim) errores.push(`${lim}: el archivo trae ${nAdmins} administrador(es)`);
       }
 
       if (errores.length) {

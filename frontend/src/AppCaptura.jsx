@@ -31,7 +31,7 @@ const PANTALLA_MODULO = {
 
 // Etiquetas legibles de los módulos de captura (para el selector).
 const NOMBRE_MODULO = {
-  brigadeo: "Brigadeo",
+  brigadeo: "Inteligencia de campo",
   actividades: "Promoción del voto",
   movilizacion: "Movilización",
   rutas: "Rutas",
@@ -41,7 +41,7 @@ const NOMBRE_MODULO = {
 
 // Metadatos para el selector: ícono (emoji) y descripción corta por módulo.
 const META_MODULO = {
-  brigadeo:     { icono: "🚪", desc: "Visitas puerta a puerta" },
+  brigadeo:     { icono: "🚪", desc: "Diálogos puerta a puerta" },
   actividades:  { icono: "📣", desc: "Perifoneo, lonas, eventos" },
   movilizacion: { icono: "🚐", desc: "Traslado el día de la jornada" },
   rutas:        { icono: "🗺️", desc: "Planeación de recorridos" },
