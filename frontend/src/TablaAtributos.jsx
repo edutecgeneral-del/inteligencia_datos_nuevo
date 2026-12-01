@@ -5,7 +5,7 @@ import { useMemo, useRef, useState, useCallback, useEffect } from "react";
 
 const OCULTAS = new Set(["uts", "zonas", "color", "seccion_id", "ut_id", "id",
   "brecha_min", "brecha_max", "geom",
-  "efectivo_cat", "efectivo", "es_contacto"]);
+  "efectivo_cat", "efectivo", "es_contacto", "filas", "sin_datos"]);
 
 const ETIQUETAS = {
   seccion: "Sección", casilla: "Casilla", capturista: "Brigadista", estatus: "Estatus",
@@ -21,6 +21,7 @@ const ETIQUETAS = {
   opinion: "Opinión", grupo_etario: "Grupo etario", es_contacto: "Es contacto",
   brigadista: "Brigadista", coordinador: "Coordinador", num_brigada: "N° brigada",
   resultado: "Resultado", abrio: "Abrió", efectivo: "Efectivo",
+  n: "Respuestas", promedio: "Promedio", valor: "Valor", dominante: "Más frecuente", pocos_datos: "Pocos datos",
 };
 const etiqueta = (k) => ETIQUETAS[k] || (k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, " "));
 

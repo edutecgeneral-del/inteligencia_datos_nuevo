@@ -60,3 +60,10 @@
 .pc-versiones { margin-top: 12px; }
 .pc-tel .cq-q:first-child { margin-top: 0; }
 .pc-tel-nota { margin-top: 14px; }
+
+/* Mínimo de respuestas del mapa de resultados (8e) */
+.pc-umbral { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin: 4px 0 12px;
+  padding: 10px 12px; background: #f6f7f9; border-radius: 8px; }
+.pc-umbral label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #374151; }
+.pc-umbral input { width: 90px; border: 1px solid #e2e5ea; border-radius: 6px; padding: 6px 8px; font-size: 13px; }
+.pc-umbral .pl-tn { flex: 1 1 260px; font-size: 11.5px; }

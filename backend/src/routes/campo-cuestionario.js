@@ -30,7 +30,7 @@ const publicadas = async (db, camp) => (await db.query(
 
 async function estado(db, camp) {
   const [cu, pub, base] = await Promise.all([
-    db.query(`SELECT borrador, actualizado_en,
+    db.query(`SELECT borrador, actualizado_en, umbral_minimo,
                      (SELECT coalesce(nullif(btrim(u.nombre), ''), u.usuario) FROM ${SCHEMA}.usuarios u WHERE u.id = c.actualizado_por) AS actualizado_por
                 FROM ${SCHEMA}.campo_cuestionario c WHERE campana_id = $1`, [camp]),
     db.query(`SELECT ${SCHEMA}.campo_cuestionario_publicado($1) AS p`, [camp]),
@@ -40,7 +40,8 @@ async function estado(db, camp) {
   const borrador = cu.rows[0]?.borrador || publicado.definicion;
   // Se comparan normalizadas (mismo orden de campos), para no marcar cambios que no lo son.
   const norm = (d) => { try { return validarDefinicion(d, base, []); } catch { return d; } };
-  return { borrador, publicado, base, actualizado: cu.rows[0] || null, hay_cambios: !igual(norm(borrador), norm(publicado.definicion)) };
+  const { umbral_minimo, ...actualizado } = cu.rows[0] || {};
+  return { borrador, publicado, base, umbral: umbral_minimo ?? 10, actualizado: cu.rows[0] ? actualizado : null, hay_cambios: !igual(norm(borrador), norm(publicado.definicion)) };
 }
 
 router.get(RUTA, ...lectura, async (req, res) => {

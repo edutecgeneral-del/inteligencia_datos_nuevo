@@ -2,7 +2,9 @@
 // Capas y FILTROS viven en dos widgets sobre el mapa (estilo control de Leaflet): al hacer clic
 // cada uno despliega su panel flotante. El visualizador ocupa todo el ancho útil. El panel derecho de métricas (Promoción/Movilización) llega en F4–F5.
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
-import GeoportalMapa from './GeoportalMapa.jsx';
+import GeoportalMapa, { claveDeCapa } from './GeoportalMapa.jsx';
+import ControlesCuestionario from './ControlesCuestionario.jsx';
+import CalidadCaptura from './CalidadCaptura.jsx';
 import PanelPromocion from './PanelPromocion.jsx';
 import PanelMovilizacion from './PanelMovilizacion.jsx';
 import PanelBrigadeo from './PanelBrigadeo.jsx';
@@ -103,6 +105,10 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario, campana
   const [capasAbiertas, setCapasAbiertas] = useState(false);
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const [panoramaAbierto, setPanoramaAbierto] = useState(false);
+  // Panorama de Inteligencia de campo: «Brigadas» o «Calidad de captura» (esta solo con permiso de
+  // editar territorio: superusuario, administrador y coordinador).
+  const [vistaCampo, setVistaCampo] = useState('brigadas');
+  const puedeCalidad = campana?.permisos?.editar === true;
   const visorRef = useRef(null);
   // El geoportal ocupa toda la ventana: alto = ventana − barra superior del tablero (si existe).
   const rootRef = useRef(null);
@@ -293,7 +299,8 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario, campana
     // Las capas con calendario llegan como «endpoint?fecha=…»: el meta también se guarda bajo
     // el endpoint base, que es con el que la leyenda lo busca.
     const base = endpoint.split('?')[0];
-    setMetas((prev) => (prev[endpoint] ? prev : { ...prev, [endpoint]: meta, [base]: meta }));
+    // Siempre el más reciente (al cambiar de ámbito, la misma clave trae datos nuevos).
+    setMetas((prev) => ({ ...prev, [endpoint]: meta, [base]: meta }));
   }, []);
 
   return (
@@ -401,12 +408,24 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario, campana
                 <PanelPromocion ambito={ambito} seleccion={null} abierto={true} embebido
                   fecha={fechaPromocion} onFecha={setFechaPromocion} />
               )}
-              {seccionId === 'campo' && (
+              {seccionId === 'campo' && puedeCalidad && (
+                <div className="gp-pano-tabs gp-pano-tabs-campo" role="tablist">
+                  {[['brigadas', 'Brigadas'], ['calidad', 'Calidad de captura']].map(([id, t]) => (
+                    <button key={id} type="button" role="tab" aria-selected={vistaCampo === id}
+                      className={'gp-pano-tab' + (vistaCampo === id ? ' on' : '')}
+                      onClick={() => setVistaCampo(id)}>{t}</button>
+                  ))}
+                </div>
+              )}
+              {seccionId === 'campo' && (!puedeCalidad || vistaCampo === 'brigadas') && (
                 <PanelBrigadeo ambito={ambito} fecha={fechaBrigadeo} onFecha={cambiarDiaBrigadeo}
                   filtros={filtros}
                   capaActiva={estadoCapas['brigadeo_puntos']?.activa}
                   seleccion={null}
                   onFotos={(fotos, titulo) => setFotosAbiertas({ fotos, titulo })} />
+              )}
+              {seccionId === 'campo' && puedeCalidad && vistaCampo === 'calidad' && (
+                <CalidadCaptura ambito={ambito} rango={rangoBrigadeo} />
               )}
             </VentanaFlotante>
           )}
@@ -492,6 +511,16 @@ export default function PanelGeoportal({ municipioId, ambitoId, usuario, campana
                                 </label>
                               )}
                             </div>
+                          )}
+
+                          {/* Resultados del cuestionario: pregunta, qué mostrar y distribución. */}
+                          {activa && c.cuestionario && (
+                            <ControlesCuestionario
+                              ambito={ambito} est={est}
+                              meta={metas[claveDeCapa(c, fechaBrigadeo, fechaPromocion, est, rangoBrigadeo)] || null}
+                              metaPrevia={metas[c.endpoint] || null}
+                              onParams={(params) => setCapa(c.id, { params })}
+                            />
                           )}
 
                           {/* Leyenda + filtro por CATEGORÍA (tipo de votante, relato). */}

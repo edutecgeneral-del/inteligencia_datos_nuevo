@@ -1,0 +1,23 @@
+/* CalidadCaptura.css — tabla de calidad de captura (panorama de Inteligencia de campo). */
+.cc-root { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+.cc-aviso { color: #6b7280; margin: 6px 0; }
+.cc-cab { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.cc-kpi { display: flex; flex-direction: column; background: #f6f7f9; border-radius: 8px; padding: 6px 12px; min-width: 90px; }
+.cc-kpi b { font-size: 20px; color: #111827; }
+.cc-kpi span { font-size: 11px; color: #6b7280; }
+.cc-kpi-alerta { background: #fdf0e1; }
+.cc-kpi-alerta b { color: #b4580a; }
+.cc-ayuda { flex: 1; min-width: 240px; margin: 0; color: #6b7280; font-size: 11.5px; }
+.cc-solo { display: flex; gap: 6px; align-items: center; font-weight: 600; color: #374151; white-space: nowrap; }
+.cc-tabla-w { max-height: 300px; overflow: auto; border: 1px solid #e2e5ea; border-radius: 8px; }
+.cc-tabla { width: 100%; border-collapse: collapse; }
+.cc-tabla th { position: sticky; top: 0; background: #f6f7f9; text-align: left; padding: 0; z-index: 1; }
+.cc-tabla th button { border: none; background: transparent; font: inherit; font-weight: 700; font-size: 11.5px;
+  color: #374151; padding: 7px 8px; cursor: pointer; width: 100%; text-align: left; white-space: nowrap; }
+.cc-tabla td { padding: 6px 8px; border-top: 1px solid #eef0f3; vertical-align: top; }
+.cc-tabla td small { display: block; color: #9ca3af; font-size: 10.5px; }
+.cc-tabla tr.cc-con td:first-child { box-shadow: inset 3px 0 0 #e08a1e; }
+.cc-n { text-align: right; font-variant-numeric: tabular-nums; }
+.cc-alertas { margin: 0; padding-left: 14px; color: #b4580a; }
+.cc-ok { color: #2e9e5b; }
+.gp-pano-tabs-campo { margin: 0 0 8px; width: max-content; }

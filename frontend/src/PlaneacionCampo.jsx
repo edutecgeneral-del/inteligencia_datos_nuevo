@@ -146,6 +146,8 @@ export default function PlaneacionCampo({ avisar }) {
         {!candidato && <> · <b>Ojo:</b> la campaña no tiene candidato propio en Configuración de campaña; {"{candidato}"} se mostrará como «el candidato».</>}
       </p>
       {err && <div className="pl-error">{err}</div>}
+      <UmbralMapa valor={datos.umbral ?? 10} puede={puede} avisar={avisar}
+        onGuardado={(u) => setDatos((d) => ({ ...d, umbral: u }))} />
 
       <div className="pc-cuerpo">
         {/* Lista */}
@@ -366,6 +368,34 @@ function VistaPrevia({ preguntas, candidato, catalogos }) {
       <FormularioCuestionario def={{ preguntas }} resp={resp} candidato={candidato} catalogos={catalogos}
         onCambio={(k, v) => setResp((p) => ({ ...p, [k]: v }))} />
       <div className="pl-tn pc-tel-nota">Toca las respuestas para ver las preguntas con condición.</div>
+    </div>
+  );
+}
+
+// Mínimo de respuestas para pintar una sección en el mapa «Resultados del cuestionario»
+// (con menos, la sección va en gris: «pocos datos»). Uno por campaña.
+function UmbralMapa({ valor, puede, avisar, onGuardado }) {
+  const [n, setN] = useState(String(valor));
+  const [ocupado, setOcupado] = useState(false);
+  const [err, setErr] = useState(null);
+  useEffect(() => { setN(String(valor)); }, [valor]);
+  const num = Number.parseInt(n, 10);
+  const valido = Number.isInteger(num) && num >= 1 && num <= 100;
+  const guardar = async () => {
+    setOcupado(true); setErr(null);
+    try { const d = await pedirApi("/territorio/campo/umbral", "PUT", { umbral: num }); onGuardado(d.umbral); avisar("Mínimo de respuestas guardado"); }
+    catch (e) { setErr(e.message); } finally { setOcupado(false); }
+  };
+  return (
+    <div className="pc-umbral">
+      <label>
+        <span>Mapa de resultados: mínimo de respuestas por sección</span>
+        <input type="number" min="1" max="100" value={n} disabled={!puede || ocupado}
+          aria-label="Mínimo de respuestas por sección" onChange={(e) => setN(e.target.value)} />
+      </label>
+      {puede && <button className="pl-btn sec" disabled={ocupado || !valido || num === valor} onClick={guardar}>Guardar</button>}
+      <span className="pl-tn">Con menos respuestas la sección se pinta en gris («pocos datos»), para no sacar conclusiones de 2 o 3 visitas.</span>
+      {err && <div className="pl-error">{err}</div>}
     </div>
   );
 }

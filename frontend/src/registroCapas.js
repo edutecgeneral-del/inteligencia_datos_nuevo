@@ -509,6 +509,31 @@ export const CAPAS = [
     }),
   },
 
+  // ───────── INTELIGENCIA DE CAMPO ─────────
+  // Resultados del cuestionario: UNA capa para todas las preguntas; la pregunta y «qué mostrar»
+  // se eligen en sus controles (PanelGeoportal → ControlesCuestionario). El color de cada sección
+  // ya viene calculado del servidor (props.color); gris = sin datos o pocos datos.
+  {
+    id: 'campo_resultados',
+    nombre: 'Resultados del cuestionario',
+    grupo: 'campo',
+    escala: 'seccion',
+    geom: 'poligono',
+    endpoint: '/api/geoportal/campo-resultados',
+    parametros: true,      // est.params → query (pregunta, modo, brigada, version)
+    usaRangoFecha: true,   // respeta el rango de fechas de Inteligencia de campo
+    cuestionario: true,
+    activaPorDefecto: false,
+    claveFiltro: (p) => String(p.seccion),
+    controles: { transparencia: true },
+    estiloPorFeature: (p, est) => ({
+      color: '#ffffff', weight: 1, opacity: 1,
+      fillColor: p.color || '#d5d9de',
+      fillOpacity: (p.sin_datos ? 0.3 : 0.85) * (est.opacidad ?? 1),
+    }),
+    tooltip: (p) => ({ titulo: `Sección ${p.seccion}`, filas: p.filas || [['Respuestas', String(p.n ?? 0)]] }),
+  },
+
   // ───────── PROMOCIÓN DEL VOTO ─────────
   // Conocimiento del candidato por SECCIÓN (coropleta: % que conoce sobre diálogos efectivos).
   {

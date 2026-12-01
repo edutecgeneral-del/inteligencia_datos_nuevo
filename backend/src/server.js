@@ -52,6 +52,7 @@ import archivosRouter from "./routes/archivos.js";
 import defensaRouter from "./routes/defensa.js";
 import capturaRevisionRouter from "./routes/captura-revision.js";
 import campoCuestionarioRouter from "./routes/campo-cuestionario.js";
+import campoResultadosRouter from "./routes/campo-resultados.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -102,6 +103,7 @@ app.use("/api", archivosRouter);    // fase 5: archivos privados de la campaña 
 app.use("/api", defensaRouter);     // fase 6: defensa del voto (representantes, incidencias, actas)
 app.use("/api", capturaRevisionRouter); // candado de GPS: contorno y revisión (fase 8 · 8b)
 app.use("/api", campoCuestionarioRouter); // cuestionario de Inteligencia de campo (fase 8 · 8c)
+app.use("/api", campoResultadosRouter); // resultados del cuestionario y calidad de captura (fase 8 · 8e)
 
 if (UPLOAD_URL_BASE.startsWith("/")) {
   app.use(UPLOAD_URL_BASE, express.static(UPLOAD_DIR));

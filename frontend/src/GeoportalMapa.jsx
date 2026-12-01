@@ -17,9 +17,19 @@ const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/ge
 // La usan la carga y el pintado (deben coincidir).
 //   · brigadeo_puntos → día del calendario de brigadeo
 //   · capas con `fechaPromocion` → puntos del día / secciones acumuladas a ese día
-function claveDeCapa(c, fechaBrigadeo, fechaPromocion) {
+//   · capas con `parametros` → sus parámetros (est.params) y, con `usaRangoFecha`, el rango de
+//     fechas de Inteligencia de campo (p. ej. «Resultados del cuestionario»)
+export function claveDeCapa(c, fechaBrigadeo, fechaPromocion, est, rangoFecha) {
   if (c.id === 'brigadeo_puntos' && fechaBrigadeo) return `${c.endpoint}?fecha=${fechaBrigadeo}`;
   if (c.fechaPromocion && fechaPromocion) return `${c.endpoint}?fecha=${fechaPromocion}`;
+  if (c.parametros) {
+    const q = { ...(est?.params || {}) };
+    if (c.usaRangoFecha && rangoFecha?.desde) q.desde = rangoFecha.desde;
+    if (c.usaRangoFecha && rangoFecha?.hasta) q.hasta = rangoFecha.hasta;
+    const qs = Object.keys(q).sort().filter((k) => q[k] != null && q[k] !== '')
+      .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(q[k])}`).join('&');
+    return qs ? `${c.endpoint}?${qs}` : c.endpoint;
+  }
   return c.endpoint;
 }
 
@@ -83,18 +93,19 @@ export default function GeoportalMapa({
     let vivo = true;
     // El brigadeo y actividades se filtran por fecha; su clave de cache incluye la fecha.
     const activos = CAPAS.filter((c) => (estadoCapas[c.id] || {}).activa);
-    const claveCon = (c) => claveDeCapa(c, fechaBrigadeo, fechaPromocion);
+    const claveCon = (c) => claveDeCapa(c, fechaBrigadeo, fechaPromocion, estadoCapas[c.id], rangoFecha);
     const endpointsActivos = [...new Set(activos.map(claveCon))];
     endpointsActivos.forEach(async (endpointClave) => {
       if (datos[endpointClave]) return;          // ya en cache
       let gj;
       try {
-        // Separa el endpoint real de la query de fecha (si la trae).
-        const [endpoint, qFecha] = endpointClave.split('?fecha=');
+        // Separa el endpoint real de su query (fecha o parámetros de la capa), si la trae.
+        const i = endpointClave.indexOf('?');
+        const endpoint = i < 0 ? endpointClave : endpointClave.slice(0, i);
+        const query = i < 0 ? '' : endpointClave.slice(i + 1);
         const ep = endpoint.replace('/api/geoportal', '');
-        const sep = ambito != null ? `?ambito=${ambito}` : '';
-        const fechaQ = qFecha ? `&fecha=${qFecha}` : '';
-        const url = `${API}${ep}${sep}${fechaQ}`;
+        const partes = [ambito != null ? `ambito=${ambito}` : '', query].filter(Boolean);
+        const url = `${API}${ep}${partes.length ? `?${partes.join('&')}` : ''}`;
         const r = await fetch(url, opcionesCampana());
         gj = await r.json();
       } catch { gj = { type: 'FeatureCollection', features: [] }; }
@@ -103,7 +114,7 @@ export default function GeoportalMapa({
       setDatos((prev) => (prev[endpointClave] ? prev : { ...prev, [endpointClave]: gj }));
     });
     return () => { vivo = false; };
-  }, [ambito, estadoCapas, datos, fechaBrigadeo, fechaPromocion]);
+  }, [ambito, estadoCapas, datos, fechaBrigadeo, fechaPromocion, rangoFecha]);
 
   // Si cambia el ámbito, el cache anterior ya no aplica.
   useEffect(() => { setDatos({}); }, [ambito]);
@@ -121,7 +132,7 @@ export default function GeoportalMapa({
     CAPAS.forEach((capa) => {
       const est = estadoCapas[capa.id] || {};
       const yaPintada = capasLeaflet.current[capa.id];
-      const claveCache = claveDeCapa(capa, fechaBrigadeo, fechaPromocion);
+      const claveCache = claveDeCapa(capa, fechaBrigadeo, fechaPromocion, est, rangoFecha);
       const geojson = datos[claveCache];
 
       // No activa (o sin datos aún): quitar del mapa si estaba y salir.
