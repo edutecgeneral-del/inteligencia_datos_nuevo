@@ -1,5 +1,5 @@
 // FuenteOnclusive.jsx — Conexión de la campaña con Onclusive Social (Onclusive · O1).
-// Va en Digital → Configuración. La ingesta corre en el servidor (orquestador): trae las menciones del
+// Va en Digital → Configuración. Solo el superusuario la edita (los demás ven el estado). La ingesta corre en el servidor (orquestador): trae las menciones del
 // espacio de trabajo (todo menos X) y el clasificador las asigna a cada candidato con sus criterios.
 import { useEffect, useState } from "react";
 import { opcionesCampana } from "./campanaActiva.js";
@@ -113,9 +113,12 @@ export default function FuenteOnclusive({ onAviso }) {
         </div>
       )}
 
-      <form className="cfc-form" onSubmit={guardar}>
+      {!editable && (
+        <p className="cfc-ayuda">{c ? "La conexión la configura el superusuario." : "Esta campaña aún no tiene conexión. La configura el superusuario."}</p>
+      )}
+      {editable && <form className="cfc-form" onSubmit={guardar}>
         <div className="cfc-grid">
-          <label className="cfc-campo"><span>Código de cliente</span>
+          <label className="cfc-campo"><span>Código de cuenta (Onclusive)</span>
             <input value={f.cliente_codigo} onChange={set("cliente_codigo")} disabled={!editable} placeholder="p. ej. hc1" maxLength={40} required />
           </label>
           <label className="cfc-campo cfc-ancho"><span>Usuario (correo)</span>
@@ -126,7 +129,7 @@ export default function FuenteOnclusive({ onAviso }) {
               placeholder={c ? "Guardada · escribe otra para cambiarla" : ""} />
           </label>
         </div>
-        <p className="cfc-ayuda">El código de cliente es lo que aparece en la dirección al entrar a Onclusive: social.digimind.com/d/<b>código</b>/…</p>
+        <p className="cfc-ayuda">Es el código de la cuenta contratada en Onclusive (no el cliente del tablero): aparece en la dirección al entrar, social.digimind.com/d/<b>código</b>/…</p>
         {editable && (
           <div className="cfc-acc cfc-izq">
             <button type="button" className="cfc-btn sec" disabled={!!ocupado || !f.cliente_codigo || !f.usuario} onClick={probar}>
@@ -162,7 +165,7 @@ export default function FuenteOnclusive({ onAviso }) {
             <button className="cfc-btn" disabled={!!ocupado || !d.clave_servidor}>{ocupado === "guardar" ? "Guardando…" : "Guardar conexión"}</button>
           </div>
         )}
-      </form>
+      </form>}
     </section>
   );
 }

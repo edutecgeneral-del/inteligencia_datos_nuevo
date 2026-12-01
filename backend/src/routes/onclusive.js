@@ -12,15 +12,19 @@
 //   PUT  /api/campana-config/candidatos/:id/criterio   guarda los criterios
 //   POST /api/campana-config/candidatos/:id/criterio/probar   ¿este texto sería del candidato?
 //
-// Leer pide 'consultar'; cambiar pide 'configurar' (administrador y superusuario).
+// Leer pide 'consultar' (sin superusuario solo se ve el estado, no la cuenta ni el usuario).
+// La conexión la cambia solo el superusuario; los criterios, 'configurar' (administrador y superusuario).
 // La contraseña se cifra en la base con ONCLUSIVE_CLAVE (.env del backend y de la ingesta).
 import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
-import { requiereAuth, requierePermiso } from "../middleware/auth.js";
+import { requiereAuth, requierePermiso, requiereSuperusuario } from "../middleware/auth.js";
+import { esSuperusuario } from "../lib/roles.js";
 
 const router = Router();
 const lectura = [requiereAuth, requierePermiso("consultar")];
 const config = [requiereAuth, requierePermiso("configurar")];
+// La conexión (cuenta, usuario y contraseña de Onclusive) solo la maneja el superusuario.
+const conexion = [requiereAuth, requierePermiso("consultar"), requiereSuperusuario];
 
 export const FRECUENCIAS = [
   { min: 60, etiqueta: "Cada hora" }, { min: 180, etiqueta: "Cada 3 horas" },
@@ -85,13 +89,19 @@ router.get("/campana-config/onclusive", ...lectura, async (req, res) => {
                     AND NOT EXISTS (SELECT 1 FROM ${SCHEMA}.candidato_criterio k WHERE k.candidato_id = c.id AND k.activo
                                      AND cardinality(k.nombres) > 0))::int AS sin_criterio`, [camp]),
     ]);
+    const superu = esSuperusuario(req.contexto);
+    let conexion = c.rows[0] ? { ...c.rows[0], tiene_contrasena: true } : null;
+    if (conexion && !superu) {   // los demás ven el estado, no la cuenta ni el usuario
+      const { cliente_codigo, usuario, tiene_contrasena, ...estado } = conexion;
+      conexion = estado;
+    }
     res.json({
       ok: true,
-      conexion: c.rows[0] ? { ...c.rows[0], tiene_contrasena: true } : null,
+      conexion,
       resumen: n.rows[0],
       clave_servidor: !!clave(),
       frecuencias: FRECUENCIAS,
-      puede_configurar: req.contexto.permisos?.configurar === true,
+      puede_configurar: superu,
     });
   } catch (e) { fallar(res, e, "lectura"); }
 });
@@ -115,7 +125,7 @@ function datosBase(b) {
   return { cliente_codigo, usuario };
 }
 
-router.post("/campana-config/onclusive/probar", ...config, async (req, res) => {
+router.post("/campana-config/onclusive/probar", ...conexion, async (req, res) => {
   try {
     const b = { ...(req.body || {}), ...datosBase(req.body || {}) };
     const espacios = await espaciosOnclusive(b.cliente_codigo, b.usuario, await contrasenaPara(req.contexto.campana_id, b));
@@ -123,7 +133,7 @@ router.post("/campana-config/onclusive/probar", ...config, async (req, res) => {
   } catch (e) { fallar(res, e, "probar"); }
 });
 
-router.put("/campana-config/onclusive", ...config, async (req, res) => {
+router.put("/campana-config/onclusive", ...conexion, async (req, res) => {
   const camp = req.contexto.campana_id;
   const b = req.body || {};
   try {
@@ -168,7 +178,7 @@ router.put("/campana-config/onclusive", ...config, async (req, res) => {
   } catch (e) { fallar(res, e, "guardar"); }
 });
 
-router.post("/campana-config/onclusive/traer-ahora", ...config, async (req, res) => {
+router.post("/campana-config/onclusive/traer-ahora", ...conexion, async (req, res) => {
   try {
     const r = await pool.query(
       `UPDATE ${SCHEMA}.onclusive_config SET proxima_corrida = now() WHERE campana_id = $1 AND activo RETURNING 1`,
