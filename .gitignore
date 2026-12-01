@@ -34,3 +34,8 @@ ingesta/monitoreo/*.log
 # Archivos privados de las campañas (fase 5e): nunca al repositorio
 backend/archivos_privados/
 archivos_privados/
+
+# Respaldos de .env y candado del orquestador (nunca al repositorio)
+*.env.bak-*
+.env.bak-*
+ingesta/monitoreo/orquestador.lock

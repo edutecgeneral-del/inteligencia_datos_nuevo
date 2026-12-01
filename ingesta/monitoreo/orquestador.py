@@ -221,7 +221,21 @@ def correr_temas(forzar=None):
         print(f"   [✗] Error topic modeling: {e}")
 
 
+def candado():
+    """Una sola corrida a la vez: el cron lanza una cada 5 min y una corrida larga (p. ej. la primera
+    carga de Onclusive, miles de menciones por clasificar) no debe encimarse con la siguiente."""
+    import fcntl
+    f = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "orquestador.lock"), "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("[i] Otra corrida del orquestador sigue en curso; esta se salta.")
+        raise SystemExit(0)
+    return f   # mantener abierto mientras dura la corrida
+
+
 if __name__ == "__main__":
+    _lock = candado()
     ap = argparse.ArgumentParser(description="Orquestador de ingesta de monitoreo digital.")
     ap.add_argument("--forzar", type=int, help="Forzar una campaña aunque no le toque (pruebas).")
     args = ap.parse_args()
