@@ -6,8 +6,14 @@ Trae las menciones del espacio de trabajo configurado para la campaña (core.onc
 las mete a la bandeja (core.mencion_cruda) con core.mencion_ingerir(). De ahí las clasifica el
 clasificador de siempre (candidato por sus criterios, sentimiento recalculado y tema).
 
-  · X (Twitter) NO se trae por la API: Onclusive la entrega sin texto ni autor (licencia de X).
-    Las menciones de X entran por la carga manual del archivo que se exporta de Onclusive.
+  · X (Twitter) llega por la API SIN texto ni autor (licencia de X): fecha, número del tuit, alcance,
+    interacciones, tono de Onclusive, etiquetas y cluster. Va directo a la conversación (core.conversacion,
+    sin_texto) con core.conversacion_x_ingerir(); no pasa por la bandeja porque no hay texto que clasificar.
+    El texto de X entra después con la carga manual del archivo que se exporta de Onclusive.
+  · Subcampañas (tracker): en X las palabras de cada subcampaña las aplica Onclusive en su servidor
+    (filtro «mediatype:12 AND (palabras) AND NOT (exclusiones)») y aquí se guardan los ids (core.subcampana_x).
+  · Nunca se pide nada anterior a greatest(desde, inicio_consulta): la fecha en que se creó la consulta en
+    Onclusive (para no pagar histórico).
   · El tono que asigna Onclusive se guarda aparte (props.sentimiento_fuente) del recalculado.
   · Noticias, blogs, foros, web, TV, radio y podcast van a la capa 'medios'; lo demás a 'redes'.
 
@@ -157,6 +163,7 @@ def mapear(m):
             "interacciones": _i(m.get("estimatedInteractions")), "ranking": _i(m.get("ranking")),
             "pais": m.get("country"), "idioma": m.get("language"),
             "etiquetas": [t.get("value") for t in (m.get("tags") or []) if t.get("value")],
+            "cluster": (m.get("cluster") or {}).get("id"),
         },
     }, fecha
 
@@ -168,24 +175,40 @@ def config(conn, campana):
         raise ErrorOnclusive("Falta ONCLUSIVE_CLAVE en el .env de la ingesta (la misma del backend)")
     cur = conn.cursor()
     cur.execute(f"""SELECT cliente_codigo, usuario, extensions.pgp_sym_decrypt(contrasena, %s) AS contrasena,
-                           topic_id, desde, ultima_fecha_traida
+                           topic_id, desde, ultima_fecha_traida, traer_x, x_ultima_fecha, inicio_consulta
                       FROM {SCHEMA}.onclusive_config WHERE campana_id = %s""", (clave, campana))
     fila = cur.fetchone(); cur.close()
     if not fila:
         raise ErrorOnclusive(f"La campaña {campana} no tiene conexión con Onclusive")
-    c = dict(zip(["cliente_codigo", "usuario", "contrasena", "topic_id", "desde", "ultima_fecha_traida"], fila))
+    c = dict(zip(["cliente_codigo", "usuario", "contrasena", "topic_id", "desde", "ultima_fecha_traida",
+                  "traer_x", "x_ultima_fecha", "inicio_consulta"], fila))
     if not c["topic_id"]:
         raise ErrorOnclusive("La conexión no tiene espacio de trabajo elegido")
     return c
 
 
-def ventana(c, ahora):
-    """Desde dónde pedir: lo último traído menos el solape; en la primera carga, 'desde' o 7 días."""
-    if c.get("ultima_fecha_traida"):
-        return c["ultima_fecha_traida"] - timedelta(hours=SOLAPE_H)
-    if c.get("desde"):
-        return datetime(c["desde"].year, c["desde"].month, c["desde"].day, tzinfo=timezone.utc)
-    return ahora - timedelta(days=7)
+MX = timezone(timedelta(hours=-6))   # Ciudad de México (sin horario de verano)
+
+
+def piso(c):
+    """Lo más antiguo que se puede pedir: greatest(desde, inicio_consulta), a las 00:00 de México.
+    Nunca antes de que se creara la consulta en Onclusive (no se paga histórico)."""
+    fechas = [f for f in (c.get("desde"), c.get("inicio_consulta")) if f]
+    if not fechas:
+        return None
+    f = max(fechas)
+    return datetime(f.year, f.month, f.day, tzinfo=MX)
+
+
+def ventana(c, ahora, ultima):
+    """Desde dónde pedir: lo último traído (ultima) menos el solape; en la primera carga, el piso o 7 días.
+    Nunca antes del piso."""
+    p = piso(c)
+    if ultima:
+        d = ultima - timedelta(hours=SOLAPE_H)
+    else:
+        d = p or (ahora - timedelta(days=7))
+    return max(d, p) if p else d
 
 
 def buscar_y_encolar(campana, conn=None, dry_run=False):
@@ -196,7 +219,7 @@ def buscar_y_encolar(campana, conn=None, dry_run=False):
     try:
         c = config(conn, campana)
         ahora = datetime.now(timezone.utc)
-        desde = ventana(c, ahora)
+        desde = ventana(c, ahora, c.get("ultima_fecha_traida"))
         log(f"   Onclusive: espacio {c['topic_id']} desde {desde:%Y-%m-%d %H:%M} UTC")
         cur = conn.cursor()
         nuevas = dup = omitidas = 0
@@ -221,7 +244,165 @@ def buscar_y_encolar(campana, conn=None, dry_run=False):
         cur.close()
         detalle = ", ".join(f"{k} {v}" for k, v in sorted(por_plat.items(), key=lambda x: -x[1]))
         log(f"   Onclusive: {nuevas} nuevas, {dup} ya estaban, {omitidas} omitidas" + (f" ({detalle})" if detalle else ""))
-        return nuevas, dup, omitidas, ultima
+        nx, dx = traer_x(campana, conn, c, ahora, dry_run=dry_run)
+        # desde dónde recalcular subcampañas: lo más antiguo que se tocó en esta corrida (X o lo demás)
+        return nuevas, dup, omitidas, ultima, nx, (min(desde, dx) if dx else desde)
+    finally:
+        if propia:
+            conn.close()
+
+
+# ───────────────────────── X (sin texto) ─────────────────────────
+TOPE_X = 100000        # menciones de X por corrida (una carga inicial de dos meses cabe en una o dos)
+
+
+def mapear_x(m):
+    """Mención de X → registro para core.conversacion_x_ingerir, o None. No trae texto ni autor."""
+    ms = _i(m.get("date"))
+    if not ms or not m.get("id"):
+        return None
+    fecha = datetime.fromtimestamp(ms / 1000, tz=timezone.utc)
+    ext = m.get("ext_id")
+    return {
+        "id_externo": f"onc-{m['id']}",
+        "fecha": fecha.isoformat(),
+        "url": f"https://x.com/i/status/{ext}" if ext else None,
+        "followers": _i(m.get("audience")),
+        "alcance": _i(m.get("estimatedReach")),
+        "interacciones": _i(m.get("estimatedInteractions")),
+        "tono": TONO.get(str(m.get("tonality") or "").upper()),
+        "etiquetas": [t.get("value") for t in (m.get("tags") or []) if t.get("value")],
+        "cluster": (m.get("cluster") or {}).get("id"),
+    }, fecha
+
+
+def paginas(cfg, filtro, desde, hasta, tope):
+    """Itera las menciones de un filtro entre dos fechas (de la más vieja a la más nueva)."""
+    token, vistos = "*", 0
+    while True:
+        d = pedir(cfg, "/mentions/fulltext", {
+            "topic": cfg["topic_id"], "dateRangeType": "CUSTOM", "fromDate": iso(desde), "toDate": iso(hasta),
+            "filter": filtro, "sort": "date asc", "maxResults": POR_PAGINA, "pageToken": token,
+            "timeZone": "America/Mexico_City"})
+        lote = d.get("mentions") or []
+        yield lote
+        vistos += len(lote)
+        sig = d.get("nextPageToken")
+        if not lote or not sig or sig == token or vistos >= tope:
+            return
+        token = sig
+
+
+def traer_x(campana, conn, c, ahora, dry_run=False):
+    """Trae X (sin texto) a la conversación. Devuelve (registros, desde_ventana) o (0, None) si no aplica."""
+    if not c.get("traer_x"):
+        return 0, None
+    desde = ventana(c, ahora, c.get("x_ultima_fecha"))
+    log(f"   Onclusive X: desde {desde:%Y-%m-%d %H:%M} UTC" + (" (primera carga)" if not c.get("x_ultima_fecha") else ""))
+    cur = conn.cursor()
+    n, ultima = 0, None
+    for lote in paginas(c, "mediatype:12", desde, ahora, TOPE_X):
+        regs = []
+        for m in lote:
+            r = mapear_x(m)
+            if r:
+                regs.append(r[0]); ultima = r[1] if ultima is None or r[1] > ultima else ultima
+        if regs and not dry_run:
+            cur.execute(f"SELECT {SCHEMA}.conversacion_x_ingerir(%s, %s::jsonb)", (campana, json.dumps(regs)))
+            if ultima:
+                cur.execute(f"UPDATE {SCHEMA}.onclusive_config SET x_ultima_fecha = greatest(x_ultima_fecha, %s) WHERE campana_id = %s",
+                            (ultima, campana))
+            conn.commit()   # por página: si se corta, la siguiente corrida sigue desde aquí
+        n += len(regs)
+    cur.close()
+    log(f"   Onclusive X: {n} menciones (sin texto)")
+    return n, desde
+
+
+def termino_onclusive(t):
+    """Palabra o frase para el filtro de Onclusive: entre comillas; «robo*» va tal cual."""
+    t = " ".join(str(t).replace('"', " ").split())
+    if not t:
+        return None
+    return t if t.endswith("*") and " " not in t else f'"{t}"'
+
+
+def filtro_x(palabras, excluir):
+    p = [x for x in map(termino_onclusive, palabras or []) if x]
+    if not p:
+        return None
+    f = "mediatype:12 AND (" + " OR ".join(p) + ")"
+    e = [x for x in map(termino_onclusive, excluir or []) if x]
+    if e:
+        f += " AND NOT (" + " OR ".join(e) + ")"
+    return f
+
+
+def subcampanas(campana, conn=None, desde=None, dry_run=False):
+    """Subcampañas: en X le pide a Onclusive qué menciones tienen sus palabras y recalcula la asignación.
+    · Subcampaña con x_revisar (nueva o con palabras cambiadas): se pide todo el histórico (desde el piso).
+    · Las demás: solo la ventana de esta corrida (desde)."""
+    import clasificador
+    propia = conn is None
+    conn = conn or clasificador.conectar()
+    try:
+        cur = conn.cursor()
+        cur.execute(f"SELECT id, nombre, palabras, excluir, x_revisar FROM {SCHEMA}.subcampana WHERE campana_id = %s AND activo ORDER BY orden, id",
+                    (campana,))
+        subs = cur.fetchall()
+        if not subs:
+            return 0
+        cur.execute(f"SELECT traer_x FROM {SCHEMA}.onclusive_config WHERE campana_id = %s", (campana,))
+        fila = cur.fetchone()
+        con_x = bool(fila and fila[0])
+        c = config(conn, campana) if con_x else None
+        ahora = datetime.now(timezone.utc)
+        completas = []
+        for sid, nombre, palabras, excluir, revisar in subs:
+            f = filtro_x(palabras, excluir) if con_x else None
+            if not f:
+                if not dry_run:
+                    cur.execute(f"DELETE FROM {SCHEMA}.subcampana_x WHERE subcampana_id = %s", (sid,))
+                    cur.execute(f"UPDATE {SCHEMA}.subcampana SET x_revisar = false, x_mensaje = %s WHERE id = %s",
+                                ("Sin palabras: en X solo cuenta por etiquetas" if con_x else "Sin X", sid))
+                    conn.commit()
+                if revisar:
+                    completas.append(sid)
+                continue
+            ini = (piso(c) or (ahora - timedelta(days=30))) if (revisar or not desde) else desde
+            ids = []
+            try:
+                for lote in paginas(c, f, ini, ahora, TOPE_X):
+                    ids.extend(f"onc-{m['id']}" for m in lote if m.get("id"))
+            except ErrorOnclusive as e:
+                log(f"   [!] Subcampaña «{nombre}»: Onclusive no aceptó el filtro de X ({e})")
+                if not dry_run:
+                    cur.execute(f"UPDATE {SCHEMA}.subcampana SET x_mensaje = %s WHERE id = %s",
+                                (f"Onclusive no aceptó las palabras para X: {str(e)[:200]}", sid))
+                    conn.commit()
+                continue
+            log(f"   Subcampaña «{nombre}»: {len(ids)} menciones de X con sus palabras desde {ini:%Y-%m-%d}")
+            if dry_run:
+                continue
+            if revisar:
+                cur.execute(f"DELETE FROM {SCHEMA}.subcampana_x WHERE subcampana_id = %s", (sid,))
+            if ids:
+                cur.execute(f"""INSERT INTO {SCHEMA}.subcampana_x (subcampana_id, id_externo)
+                                SELECT %s, unnest(%s::text[]) ON CONFLICT DO NOTHING""", (sid, ids))
+            cur.execute(f"UPDATE {SCHEMA}.subcampana SET x_revisar = false, x_mensaje = %s WHERE id = %s",
+                        (f"OK · {len(ids)} de X desde {ini:%Y-%m-%d}" if revisar else f"OK · última corrida {len(ids)} de X", sid))
+            conn.commit()
+            if revisar:
+                completas.append(sid)
+        if dry_run:
+            return 0
+        n = 0
+        for sid in completas:
+            cur.execute(f"SELECT {SCHEMA}.subcampana_asignar(%s, %s)", (campana, sid)); n += cur.fetchone()[0]
+        cur.execute(f"SELECT {SCHEMA}.subcampana_asignar(%s, NULL, %s)", (campana, desde)); n += cur.fetchone()[0]
+        conn.commit(); cur.close()
+        log(f"   Subcampañas: {n} asignaciones recalculadas")
+        return n
     finally:
         if propia:
             conn.close()
@@ -240,9 +421,10 @@ if __name__ == "__main__":
     ap.add_argument("--dry-run", action="store_true", help="trae y cuenta, no escribe nada")
     a = ap.parse_args()
     try:
-        n, d, o, u = buscar_y_encolar(a.campana, dry_run=a.dry_run)
+        n, d, o, u, nx, desde = buscar_y_encolar(a.campana, dry_run=a.dry_run)
+        subcampanas(a.campana, desde=desde, dry_run=a.dry_run)
         if not a.dry_run:
-            marcar(a.campana, True, f"OK · {n} nuevas", u)
+            marcar(a.campana, True, f"OK · {n} nuevas · {nx} de X", u)
     except ErrorOnclusive as e:
         log(f"   [✗] {e}")
         if not a.dry_run:

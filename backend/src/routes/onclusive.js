@@ -170,6 +170,14 @@ router.put("/campana-config/onclusive", ...conexion, async (req, res) => {
          contrasena = EXCLUDED.contrasena,
          topic_id = EXCLUDED.topic_id, topic_nombre = EXCLUDED.topic_nombre, frecuencia_min = EXCLUDED.frecuencia_min,
          desde = EXCLUDED.desde,
+         -- Si cambia el espacio o se adelanta la fecha de inicio, se vuelve a traer desde el inicio
+         -- (lo que ya estaba no se duplica). Nunca antes de inicio_consulta: lo cuida la ingesta.
+         ultima_fecha_traida = CASE WHEN EXCLUDED.topic_id IS DISTINCT FROM ${SCHEMA}.onclusive_config.topic_id
+                                      OR EXCLUDED.desde < coalesce(${SCHEMA}.onclusive_config.desde, EXCLUDED.desde)
+                                    THEN NULL ELSE ${SCHEMA}.onclusive_config.ultima_fecha_traida END,
+         x_ultima_fecha = CASE WHEN EXCLUDED.topic_id IS DISTINCT FROM ${SCHEMA}.onclusive_config.topic_id
+                                 OR EXCLUDED.desde < coalesce(${SCHEMA}.onclusive_config.desde, EXCLUDED.desde)
+                               THEN NULL ELSE ${SCHEMA}.onclusive_config.x_ultima_fecha END,
          proxima_corrida = CASE WHEN $11 THEN now() ELSE ${SCHEMA}.onclusive_config.proxima_corrida END,
          actualizado_por = EXCLUDED.actualizado_por, actualizado_en = now()`,
       [camp, activo, cliente_codigo, usuario, nueva, clave(), topic_id, esp?.nombre || null, frecuencia_min, desde,

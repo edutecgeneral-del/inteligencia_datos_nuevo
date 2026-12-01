@@ -95,3 +95,18 @@ Todo esto será editable desde la VISTA de administración (pendiente), sin SQL 
   candidato (aunque la campaña aún no tenga criterios). Una vez al día por campaña, `conversacion_temas.py`
   reaplica la taxonomía y descubre los temas que surgen solos (mismo motor ligero que clasificador_temas.py).
   Manual: `./venv/bin/python conversacion_temas.py --campana 2`
+
+## Tracker de subcampañas · bloque S1 (desde el 1 dic 2026)
+- X llega por la API de Onclusive SIN texto ni autor (licencia de X). `onclusive.traer_x()` lo mete directo a
+  `core.conversacion` (`sin_texto = true`) con `core.conversacion_x_ingerir()`: fecha, enlace al tuit (`ext_id`),
+  seguidores, alcance, interacciones, tono de Onclusive, etiquetas y cluster. Cursor propio: `onclusive_config.x_ultima_fecha`.
+  Se apaga por campaña con `onclusive_config.traer_x = false`.
+- Nunca se pide nada anterior a `greatest(desde, inicio_consulta)` (`onclusive.piso()`): `inicio_consulta` es la fecha
+  en que se creó la consulta en Onclusive, para no pagar histórico.
+- Subcampañas (`core.subcampana`, por campaña): una mención entra si trae alguna de sus etiquetas de Onclusive o
+  alguna de sus palabras (y ninguna excluida). En X las palabras las aplica Onclusive en su servidor:
+  `onclusive.subcampanas()` le pide «mediatype:12 AND (palabras) AND NOT (exclusiones)» y guarda los ids en
+  `core.subcampana_x`. Si la subcampaña es nueva o cambiaron sus palabras (`x_revisar`), pide todo desde el piso.
+  La asignación queda en `core.subcampana_mencion` (`core.subcampana_asignar(campaña, subcampaña, desde)`).
+- El orquestador llama a `onclusive.subcampanas()` después de clasificar; la bandeja recalcula si reclasificó algo.
+- Probar sin escribir: `./venv/bin/python onclusive.py --campana 2 --dry-run` (incluye X y los filtros de subcampañas).

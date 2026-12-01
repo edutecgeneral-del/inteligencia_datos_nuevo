@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { opcionesCampana } from "./campanaActiva.js";
 import FuenteOnclusive from "./FuenteOnclusive.jsx";
 import CriteriosCandidato from "./CriteriosCandidato.jsx";
+import Subcampanas from "./Subcampanas.jsx";
 import "./ConfiguracionCampana.css";
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api/campana-config";
@@ -38,7 +39,7 @@ const TIPOS = [
 const ET_TIPO = Object.fromEntries(TIPOS.map((t) => [t.v, t.et]));
 
 export const SECCIONES_COMUNES = ["candidatos", "temas"];
-export const SECCIONES_DIGITAL = ["fuente", "eventos", "panel"];
+export const SECCIONES_DIGITAL = ["fuente", "subcampanas", "eventos", "panel"];
 
 export default function ConfiguracionCampana({ secciones = [...SECCIONES_COMUNES, ...SECCIONES_DIGITAL] }) {
   const [d, setD] = useState(null);
@@ -63,12 +64,13 @@ export default function ConfiguracionCampana({ secciones = [...SECCIONES_COMUNES
       <p className="cfc-intro">
         {secciones.includes("candidatos")
           ? "Los candidatos y los temas que se configuran aquí los usan todos los módulos de esta campaña: Diagnóstico, Encuestas, Digital y Mediático."
-          : "Fuente de datos, fechas clave y ajustes del panel de Digital. Los candidatos y los temas se configuran en el módulo Configuración de campaña."}
+          : "Fuente de datos, subcampañas del Tracker, fechas clave y ajustes del panel de Digital. Los candidatos y los temas se configuran en el módulo Configuración de campaña."}
         {!editable && " Solo el administrador de la campaña puede cambiar esta configuración."}
       </p>
       {secciones.includes("candidatos") && <Candidatos lista={d.candidatos} editable={editable} onCambio={hecho} />}
       {secciones.includes("temas") && <Temas lista={d.temas} editable={editable} onCambio={hecho} />}
       {secciones.includes("fuente") && <FuenteOnclusive onAviso={avisar} />}
+      {secciones.includes("subcampanas") && <Subcampanas />}
       {secciones.includes("eventos") && <Eventos lista={d.eventos} editable={editable} onCambio={hecho} />}
       {secciones.includes("panel") && <Panel panel={d.panel} porDefecto={d.panel_por_defecto} catalogos={d.catalogos} editable={editable} onCambio={hecho} />}
     </div>

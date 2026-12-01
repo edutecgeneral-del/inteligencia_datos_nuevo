@@ -48,6 +48,7 @@ import adminRouter from "./routes/admin.js";
 import limpiezaPruebaRouter from "./routes/limpieza-prueba.js";
 import campanaConfigRouter from "./routes/campana-config.js";
 import onclusiveRouter from "./routes/onclusive.js";
+import subcampanasRouter from "./routes/subcampanas.js";
 import territorioPlaneacionRouter from "./routes/territorio-planeacion.js";
 import catalogosRouter from "./routes/campana-catalogos.js";
 import archivosRouter from "./routes/archivos.js";
@@ -101,6 +102,7 @@ app.use("/api", adminRouter);   // fase 5: clientes y campañas (solo superusuar
 app.use("/api", limpiezaPruebaRouter);   // fase 5f-2: limpieza de datos de prueba (solo superusuario)
 app.use("/api", campanaConfigRouter);   // fase 5: candidatos, temas, eventos y panel de la campaña
 app.use("/api", onclusiveRouter);        // Onclusive: conexión por campaña y criterios de búsqueda
+app.use("/api", subcampanasRouter);      // Tracker: subcampañas por campaña (palabras y etiquetas de Onclusive)
 app.use("/api", territorioPlaneacionRouter);   // fase 5: metas de promoción y movilización, rutas de brigadas
 app.use("/api", catalogosRouter);   // fase 5: listas editables por campaña (tipos de evento, áreas, rubros)
 app.use("/api", archivosRouter);    // fase 5: archivos privados de la campaña (acuses, evidencias, comprobantes)

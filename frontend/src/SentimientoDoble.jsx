@@ -5,8 +5,8 @@
 import "./SentimientoDoble.css";
 const COLOR = { positivo: "#2e9e5b", negativo: "#d1434a", neutral: "#9aa0a6" };
 const ETI = { positivo: "Positivo", negativo: "Negativo", neutral: "Neutral" };
-const color = (s) => COLOR[s] || COLOR.neutral;
-const eti = (s) => ETI[s] || "Neutral";
+const color = (s) => COLOR[s] || (s == null ? "#c4c0c2" : COLOR.neutral);
+const eti = (s) => ETI[s] || (s == null ? "Sin texto" : "Neutral");   // X llega sin texto: no hay recalculado
 
 export default function SentimientoDoble({ recalculado, fuente, modo = "chip" }) {
   if (modo === "punto") {

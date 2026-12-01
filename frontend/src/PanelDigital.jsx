@@ -4,6 +4,7 @@ import ConversacionGeneral from "./ConversacionGeneral.jsx";
 import MonitorDigital from "./MonitorDigital";
 import { LineasMenciones, DonaPlataformas, colorPlataforma, BarrasUnicos, BarrasVocerias, etiquetaSubtipo, BarrasTemasCandidato, MatrizCalor, BarrasVisitasPerfil, DonaOrigenes, tipoCuenta, PastelSOV, BarraApiladaRetorno } from "./graficosDigital";
 import GestionTemas from "./GestionTemas";
+import TrackerSubcampanas from "./TrackerSubcampanas.jsx";
 import ConfiguracionCampana, { SECCIONES_DIGITAL } from "./ConfiguracionCampana.jsx";
 
 import { opcionesCampana, urlConCampana } from "./campanaActiva.js";
@@ -16,7 +17,8 @@ import { opcionesCampana, urlConCampana } from "./campanaActiva.js";
  *   4. Líneas de comunicación / temas (F3)
  *   5. Erosión y pauta    (F5)
  *   6. Panel comparativo  (F6)
- *   7. Tracker de crisis  (placeholder, por decisión del equipo)
+ *   7. Tracker de subcampañas (S1: temas que se siguen dentro de la campaña, conversación de Onclusive)
+ *   8. Tracker de crisis  (placeholder, por decisión del equipo)
  * Nada hardcodeado: candidatos, plataformas, periodos y umbrales vienen de la base.
  */
 
@@ -30,6 +32,7 @@ const APARTADOS = [
   { clave: "gestion_temas", nombre: "Gestión de temas",  vivo: true },
   { clave: "pauta",      nombre: "Erosión y pauta",    vivo: true },
   { clave: "comparativo", nombre: "Comparativo",       vivo: true },
+  { clave: "subcampanas", nombre: "Tracker de subcampañas", vivo: true },  // bloque S1
   { clave: "tracker",    nombre: "Tracker de crisis",  vivo: false },
   { clave: "configuracion", nombre: "Configuración",  vivo: true },   // fase 5b
 ];
@@ -80,6 +83,8 @@ export default function PanelDigital({ municipioId = 1, ambitoId, usuario, campa
         <ApartadoPauta ambito={ambito} />
       ) : activo === "comparativo" ? (
         <ApartadoComparativo ambito={ambito} />
+      ) : activo === "subcampanas" ? (
+        <TrackerSubcampanas onConfigurar={() => setActivo("configuracion")} />
       ) : activo === "configuracion" ? (
         <ConfiguracionCampana secciones={SECCIONES_DIGITAL} />
       ) : (

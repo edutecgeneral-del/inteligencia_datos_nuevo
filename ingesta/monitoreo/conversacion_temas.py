@@ -40,7 +40,7 @@ def reaplicar_taxonomia(conn, campana, dias):
         cur.execute(f"""
             UPDATE {SCHEMA}.conversacion c
                SET tema_id = {SCHEMA}.clasificar_tema(c.campana_id, coalesce(c.titulo, '') || ' ' || coalesce(c.texto, ''))
-             WHERE c.campana_id = %s AND c.fecha >= now() - make_interval(days => %s)""", (campana, dias))
+             WHERE c.campana_id = %s AND NOT c.sin_texto AND c.fecha >= now() - make_interval(days => %s)""", (campana, dias))
         n = cur.rowcount
     conn.commit()
     return n
@@ -55,7 +55,7 @@ def correr(campana, dias=30, min_cluster=10):
             cur.execute(f"""
                 SELECT id, coalesce(titulo, '') || ' ' || coalesce(texto, '') AS texto
                   FROM {SCHEMA}.conversacion
-                 WHERE campana_id = %s AND fecha >= now() - make_interval(days => %s)
+                 WHERE campana_id = %s AND NOT sin_texto AND fecha >= now() - make_interval(days => %s)
                  ORDER BY id""", (campana, dias))
             filas = [f for f in cur.fetchall() if len(ct.limpiar_para_temas(f["texto"])) >= 20]
         if len(filas) < max(min_cluster * 3, 30):

@@ -29,7 +29,7 @@ import psycopg2.extras
 import clasificador  # reusa la conexión y la lógica de clasificación
 import socialvault    # cliente de Social Vault (X, TikTok, YouTube por menciones)
 import meta           # cliente de Meta (Facebook, Instagram por cuentas)
-import onclusive      # cliente de Onclusive Social (noticias, Facebook, Instagram, TikTok… sin X)
+import onclusive      # cliente de Onclusive Social (todas las redes; X llega sin texto)
 
 SCHEMA = clasificador.SCHEMA
 
@@ -142,12 +142,17 @@ def correr_onclusive(forzar=None):
     for campana in onclusive_pendientes(forzar):
         print(f"── Onclusive · Campaña {campana} ──")
         try:
-            n, dup, omit, ultima = onclusive.buscar_y_encolar(campana)
+            n, dup, omit, ultima, nx, desde = onclusive.buscar_y_encolar(campana)
             # Clasificar todo lo pendiente (en lotes; tope para no quedarse en un ciclo eterno).
             for _ in range(200):
                 if not clasificador.clasificar_lote(campana, lote=500):
                     break
-            onclusive.marcar(campana, True, f"OK · {n} nuevas · {dup} ya estaban", ultima)
+            # Subcampañas (tracker): X por el filtro de Onclusive y asignación de lo nuevo.
+            try:
+                onclusive.subcampanas(campana, desde=desde)
+            except Exception as e:
+                print(f"   [!] Subcampañas campaña {campana}: {e}")
+            onclusive.marcar(campana, True, f"OK · {n} nuevas · {dup} ya estaban · {nx} de X", ultima)
         except Exception as e:
             print(f"   [✗] Error Onclusive campaña {campana}: {e}")
             try:
@@ -168,9 +173,16 @@ def correr_bandeja(forzar=None):
     for campana in campanas:
         print(f"── Bandeja · Campaña {campana} ──")
         try:
+            hubo = 0
             for _ in range(200):   # en lotes; tope para no quedarse en un ciclo eterno
-                if not clasificador.clasificar_lote(campana, lote=500):
+                n = clasificador.clasificar_lote(campana, lote=500)
+                if not n:
                     break
+                hubo += n
+            if hubo:   # lo reclasificado puede entrar o salir de subcampañas (por texto)
+                conn = clasificador.conectar(); cur = conn.cursor()
+                cur.execute(f"SELECT {clasificador.SCHEMA}.subcampana_asignar(%s)", (campana,))
+                conn.commit(); cur.close(); conn.close()
         except Exception as e:
             print(f"   [✗] Error clasificando la bandeja de la campaña {campana}: {e}")
 

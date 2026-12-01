@@ -161,11 +161,12 @@ def clasificar_lote(campana_id, lote=200):
                 INSERT INTO {SCHEMA}.conversacion
                   (campana_id, ambito_id, cruda_id, fuente_id, id_externo, plataforma, capa, fecha, autor,
                    titulo, texto, url, followers, alcance, interacciones,
-                   sentimiento, sentimiento_label, sentimiento_fuente_label, tema_id, candidato_id)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s, %s,%s,%s,%s,%s,%s, %s,%s,%s,%s,%s)
+                   sentimiento, sentimiento_label, sentimiento_fuente_label, tema_id, candidato_id,
+                   etiquetas, cluster)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s, %s,%s,%s,%s,%s,%s, %s,%s,%s,%s,%s, %s,%s)
                 ON CONFLICT (cruda_id) DO UPDATE SET candidato_id = EXCLUDED.candidato_id,
                   sentimiento = EXCLUDED.sentimiento, sentimiento_label = EXCLUDED.sentimiento_label,
-                  tema_id = EXCLUDED.tema_id
+                  tema_id = EXCLUDED.tema_id, etiquetas = EXCLUDED.etiquetas, cluster = EXCLUDED.cluster
             """, (
                 campana_id, cruda["ambito_id"], cruda["id"], cruda["fuente_id"], cruda["id_externo"],
                 cruda["plataforma"], props.get("capa") if props.get("capa") in ("redes", "medios") else "redes",
@@ -174,6 +175,7 @@ def clasificar_lote(campana_id, lote=200):
                 sent_score, sent_label,
                 props.get("sentimiento_fuente") if props.get("sentimiento_fuente") in ("positivo", "negativo", "neutral") else None,
                 tema_id, candidato_id,
+                [str(e) for e in (props.get("etiquetas") or []) if e] or None, props.get("cluster"),
             ))
 
         if candidato_id is None:
