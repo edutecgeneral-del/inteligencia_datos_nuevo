@@ -825,3 +825,6 @@
 .dg5-capturando .dg5-tabla-comp { margin-top: 18px; }
 /* Asegurar que las gráficas (ya como img) se vean a buen tamaño */
 .dg5-capturando .dg5-seccion img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+
+/* Atajo de periodo activo (por omisión «Todo» = todo el histórico) */
+.dg5-atajos button.activo { background: var(--ident-primario, #56132C); border-color: var(--ident-primario, #56132C); color: #fff; }

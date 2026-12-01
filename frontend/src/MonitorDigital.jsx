@@ -33,7 +33,18 @@ export default function MonitorDigital({ ambito }) {
   const [refrescando, setRefrescando] = useState(false);
   const [errMsg, setErrMsg] = useState("");
 
-  function hoyISO(off = 0) { const d = new Date(); d.setDate(d.getDate() - off); return d.toISOString().slice(0, 10); }
+  // Fecha LOCAL (no UTC: de noche en México toISOString ya daría el día siguiente)
+  function hoyISO(off = 0) {
+    const d = new Date(); d.setDate(d.getDate() - off);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  // Sin fechas = todo el histórico (Panorama, Detalle y Reporte usan la misma ventana)
+  const atajoActivo =
+    !desde && !hasta ? "todo"
+    : desde === hoyISO(0) && hasta === hoyISO(0) ? "hoy"
+    : desde === hoyISO(1) && hasta === hoyISO(1) ? "ayer"
+    : desde === hoyISO(6) && hasta === hoyISO(0) ? "7d"
+    : desde === hoyISO(29) && hasta === hoyISO(0) ? "30d" : "";
   function atajo(t) {
     if (t === "hoy") { setDesde(hoyISO(0)); setHasta(hoyISO(0)); }
     else if (t === "ayer") { setDesde(hoyISO(1)); setHasta(hoyISO(1)); }
@@ -204,7 +215,7 @@ export default function MonitorDigital({ ambito }) {
       <div className="dg5-ap-head">
         <div>
           <h3 className="dg5-ap-t">Monitoreo</h3>
-          <p className="dg5-ap-s">Panorama y publicaciones · {ventana.desde} → {ventana.hasta}</p>
+          <p className="dg5-ap-s">Panorama y publicaciones · {atajoActivo === "todo" ? "todo el histórico · " : ""}{ventana.desde} → {ventana.hasta}</p>
         </div>
         <div className="dg5-periodos" role="group">
           <button className={"dg5-periodo" + (vista === "panorama" ? " activo" : "")} onClick={() => setVista("panorama")}>Panorama</button>
@@ -227,11 +238,11 @@ export default function MonitorDigital({ ambito }) {
         <label>Desde <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} /></label>
         <label>Hasta <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} /></label>
         <div className="dg5-atajos">
-          <button onClick={() => atajo("hoy")}>Hoy</button>
-          <button onClick={() => atajo("ayer")}>Ayer</button>
-          <button onClick={() => atajo("7d")}>7 días</button>
-          <button onClick={() => atajo("30d")}>30 días</button>
-          <button onClick={() => atajo("todo")}>Todo</button>
+          <button className={atajoActivo === "hoy" ? "activo" : ""} onClick={() => atajo("hoy")}>Hoy</button>
+          <button className={atajoActivo === "ayer" ? "activo" : ""} onClick={() => atajo("ayer")}>Ayer</button>
+          <button className={atajoActivo === "7d" ? "activo" : ""} onClick={() => atajo("7d")}>7 días</button>
+          <button className={atajoActivo === "30d" ? "activo" : ""} onClick={() => atajo("30d")}>30 días</button>
+          <button className={atajoActivo === "todo" ? "activo" : ""} onClick={() => atajo("todo")}>Todo</button>
         </div>
       </div>
       <div className="dg5-feed-filtros">
