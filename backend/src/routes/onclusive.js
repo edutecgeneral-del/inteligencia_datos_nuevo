@@ -9,7 +9,7 @@
 //   PUT  /api/campana-config/onclusive                 guarda la conexión (contraseña cifrada)
 //   POST /api/campana-config/onclusive/traer-ahora     adelanta la siguiente corrida
 //   GET  /api/campana-config/candidatos/:id/criterio   criterios de búsqueda del candidato
-//   PUT  /api/campana-config/candidatos/:id/criterio   guarda los criterios
+//   PUT  /api/campana-config/candidatos/:id/criterio   guarda los criterios y manda a revisar lo descartado
 //   POST /api/campana-config/candidatos/:id/criterio/probar   ¿este texto sería del candidato?
 //
 // Leer pide 'consultar' (sin superusuario solo se ve el estado, no la cuenta ni el usuario).
@@ -236,7 +236,12 @@ router.put("/campana-config/candidatos/:id/criterio", ...config, async (req, res
          requiere_contexto = EXCLUDED.requiere_contexto, requiere_lugar = EXCLUDED.requiere_lugar,
          activo = EXCLUDED.activo, actualizado_en = now()`,
       [c.id, camp, d.nombres, d.contexto, d.lugar, d.exclusiones, d.proximidad, d.requiere_contexto, d.requiere_lugar, d.activo]);
-    res.json({ ok: true });
+    // Reclasificar: lo descartado de la campaña vuelve a la bandeja y el orquestador lo revisa
+    // otra vez con los criterios de todos sus candidatos (en su siguiente vuelta, ~5 min).
+    const rq = await pool.query(
+      `UPDATE ${SCHEMA}.mencion_cruda SET estado = 'pendiente', clasificado_en = NULL
+        WHERE campana_id = $1 AND estado = 'descartado'`, [camp]);
+    res.json({ ok: true, a_revisar: rq.rowCount });
   } catch (e) { fallar(res, e, "guardar criterio"); }
 });
 

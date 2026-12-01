@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import SentimientoDoble from "../SentimientoDoble.jsx";
 import { API, nf, nfM, paramsFiltros } from "./reporteUtils";
 import { opcionesCampana } from "../campanaActiva.js";
 
@@ -67,7 +68,7 @@ export default function SeccionContenidos({ filtros }) {
               <div className="rep-ci-head">
                 <span className="rep-ci-autor">{c.autor}</span>
                 <span className="rep-ci-plat">{c.plataforma}</span>
-                <span className="rep-ci-sent" style={{ background: colorSent(c.sentimiento) }}>{etiSent(c.sentimiento)}</span>
+                <SentimientoDoble recalculado={c.sentimiento} fuente={c.sentimiento_fuente} />
                 {c.url && <a href={c.url} target="_blank" rel="noopener noreferrer" className="rep-ci-link">ver ↗</a>}
               </div>
               <div className="rep-ci-texto">{c.texto}</div>

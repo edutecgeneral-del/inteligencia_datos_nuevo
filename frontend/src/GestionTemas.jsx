@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import SentimientoDoble from "./SentimientoDoble.jsx";
 import GestionActores from "./GestionActores";
 import "./GestionTemas.css";
 
@@ -165,7 +166,7 @@ function ModalMenciones({ ambito, tema, onCerrar }) {
                 <span className="gt-menc-autor">{m.autor || "—"}</span>
                 <span className="gt-menc-plat">{m.plataforma}</span>
                 {m.tipo === "comentario" && <span className="gt-menc-tipo">comentario</span>}
-                <span className="gt-menc-sent" style={{ color: colorSent(m.sentimiento) }}>●</span>
+                <SentimientoDoble modo="punto" recalculado={m.sentimiento} fuente={m.sentimiento_fuente} />
                 {m.url && <a href={m.url} target="_blank" rel="noopener noreferrer" className="gt-menc-link">ver ↗</a>}
               </div>
               <div className="gt-menc-texto">{m.texto}</div>

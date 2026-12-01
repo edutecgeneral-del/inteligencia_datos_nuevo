@@ -56,6 +56,9 @@ def carga_max(campana_id, since, until):
     cur.close(); conn.close()
 
 if __name__ == "__main__":
-    since = sys.argv[1] if len(sys.argv) > 1 else "2026-08-31"
-    until = sys.argv[2] if len(sys.argv) > 2 else "2026-09-01"
-    carga_max(1, since, until)
+    import argparse
+    ap = argparse.ArgumentParser(description="Carga máxima por fechas para una campaña (por su id).")
+    ap.add_argument("--campana", type=int, required=True, help="id de la campaña")
+    ap.add_argument("desde", help="AAAA-MM-DD"); ap.add_argument("hasta", help="AAAA-MM-DD")
+    a = ap.parse_args()
+    carga_max(a.campana, a.desde, a.hasta)

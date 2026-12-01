@@ -49,7 +49,7 @@ export default function CriteriosCandidato({ candidato, editable, onCerrar, onGu
 
   async function guardar(e) {
     e.preventDefault(); setGuardando(true); setError(null);
-    try { await pedir(`/${candidato.id}/criterio`, "PUT", cuerpo()); await onGuardado(); }
+    try { const r = await pedir(`/${candidato.id}/criterio`, "PUT", cuerpo()); await onGuardado(r.a_revisar || 0); }
     catch (e2) { setError(e2.message); setGuardando(false); }
   }
   async function probar() {

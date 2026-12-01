@@ -1,0 +1,4 @@
+/* Dos sentimientos de una mención (Onclusive · O2) */
+.sd-chips { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.sd-chip { color: #fff; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 10px; white-space: nowrap; }
+.sd-puntos { display: inline-flex; gap: 3px; font-size: 10px; cursor: default; }

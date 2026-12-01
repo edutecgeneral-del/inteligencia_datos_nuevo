@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import SentimientoDoble from "../SentimientoDoble.jsx";
 import { API, nf, paramsFiltros } from "./reporteUtils";
 import { opcionesCampana } from "../campanaActiva.js";
 
@@ -153,7 +154,7 @@ function ModalMencionesTema({ ambito, tema, onCerrar }) {
                 <span className="rep-menc-autor">{m.autor || "—"}</span>
                 <span className="rep-menc-plat">{m.plataforma}</span>
                 {m.tipo === "comentario" && <span className="rep-menc-tipo">comentario</span>}
-                <span style={{ color: cSent(m.sentimiento), fontSize: 10 }}>●</span>
+                <SentimientoDoble modo="punto" recalculado={m.sentimiento} fuente={m.sentimiento_fuente} />
                 {m.url && <a href={m.url} target="_blank" rel="noopener noreferrer" className="rep-menc-link">ver ↗</a>}
               </div>
               <div className="rep-menc-texto">{m.texto}</div>

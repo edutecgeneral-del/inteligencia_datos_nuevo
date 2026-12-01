@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import SentimientoDoble from "./SentimientoDoble.jsx";
 import { LineasMenciones, DonaPlataformas, colorPlataforma } from "./graficosDigital";
 import ReporteDigital from "./ReporteDigital";
 
@@ -435,7 +436,7 @@ export default function MonitorDigital({ ambito }) {
                   </span>
                   {m.tipo === "comentario" && <span className="dg5-post-tipo">Comentario</span>}
                   <span className="dg5-post-fecha">{fmtFecha(m.fecha)}</span>
-                  <span className="dg5-post-sent" style={{ background: colorSent(m.sentimiento) }}>{etiSent(m.sentimiento)}</span>
+                  <SentimientoDoble recalculado={m.sentimiento} fuente={m.sentimiento_fuente} />
                 </div>
                 <div className="dg5-post-texto">{m.texto}</div>
                 <div className="dg5-post-pie">

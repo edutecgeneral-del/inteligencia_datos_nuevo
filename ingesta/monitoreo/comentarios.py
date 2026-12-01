@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # =====================================================================
-# comentarios.py — Voz del público: comentarios de Meta sobre Paulo
+# comentarios.py — Voz del público: comentarios de Meta sobre el candidato de la campaña
 # =====================================================================
-# De los POSTS de Meta ya guardados (mencion_candidato, plataforma FB/IG, de Paulo),
+# De los POSTS de Meta ya guardados (mencion_candidato, plataforma FB/IG, de sus cuentas propias),
 # trae sus COMENTARIOS = la reacción del público. Es lo más cercano a "qué dice la gente"
 # que Meta permite (no hay búsqueda pública de menciones).
 #
@@ -11,7 +11,7 @@
 #   - solo los comentarios REALES llegan a la base
 #
 # Se guardan en mencion_candidato con tipo_mencion='comentario' y post_padre_ext=<id del post>.
-# El candidato ya es Paulo (heredado del post). El clasificador les pone sentimiento y tema.
+# El candidato se hereda del post. El clasificador les pone sentimiento y tema.
 # =====================================================================
 
 import os, sys, json, time, re, urllib.request, urllib.parse
@@ -61,14 +61,16 @@ def comentario_vale(texto, vistos):
     return True
 
 
-def _posts_de_paulo_meta(cur, campana_id, limite=40):
+def _posts_propios_meta(cur, campana_id, limite=40):
     """Posts de Meta (FB/IG) ya guardados, de los que traeremos comentarios.
-    Los más recientes primero; son los relevantes (ya son de Paulo)."""
+    Los más recientes primero; son los relevantes (ya son del candidato de la campaña)."""
     cur.execute(f"""
         SELECT id_externo, plataforma, url, fuente_id
         FROM {SCHEMA}.mencion_candidato
         WHERE campana_id=%s AND plataforma IN ('Facebook','Instagram')
           AND tipo_mencion='post'
+          -- solo los que trajo Meta (cuentas propias); los de Onclusive u otras fuentes no
+          AND fuente_id IN (SELECT id FROM {SCHEMA}.fuentes WHERE clave IN ('facebook','instagram'))
         ORDER BY fecha_mencion DESC
         LIMIT %s
     """, (campana_id, limite))
@@ -112,7 +114,7 @@ def traer_comentarios(campana_id, max_por_post=50):
     conn = clasificador.conectar()
     cur = conn.cursor()
     cfg = _cfg_comentarios(cur)
-    posts = _posts_de_paulo_meta(cur, campana_id)
+    posts = _posts_propios_meta(cur, campana_id)
     if not posts:
         print("   [!] No hay posts de Meta para traer comentarios.")
         cur.close(); conn.close(); return 0
@@ -140,7 +142,7 @@ def traer_comentarios(campana_id, max_por_post=50):
             if not comentario_vale(com["texto"], vistos):
                 descartados += 1
                 continue  # NUNCA toca la base
-            # Insertar directo en mencion_candidato (candidato = Paulo, tipo comentario)
+            # Insertar directo en mencion_candidato (candidato heredado del post, tipo comentario)
             fecha = com["fecha"] or datetime.now(timezone.utc).isoformat()
             cur.execute(f"""
                 INSERT INTO {SCHEMA}.mencion_candidato

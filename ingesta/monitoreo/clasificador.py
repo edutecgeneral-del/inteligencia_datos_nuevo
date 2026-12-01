@@ -214,7 +214,7 @@ def clasificar_lote(campana_id, lote=200):
 
 def clasificar_comentarios(campana_id, lote=500):
     """Pone sentimiento y tema a los COMENTARIOS de mencion_candidato que estén sin clasificar.
-    Los comentarios entran directo (ya son de Paulo por el post padre); solo les falta el análisis."""
+    Los comentarios entran directo (heredan el candidato del post padre); solo les falta el análisis."""
     conn = conectar()
     conn.autocommit = False
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)

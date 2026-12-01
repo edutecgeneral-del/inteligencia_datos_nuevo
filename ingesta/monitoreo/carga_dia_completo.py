@@ -79,6 +79,10 @@ def barrer_dia(campana_id, dia_str, horas_ventana=2):
     cur.close(); conn.close()
 
 if __name__ == "__main__":
-    dia = sys.argv[1] if len(sys.argv) > 1 else "2026-08-31"
-    horas = int(sys.argv[2]) if len(sys.argv) > 2 else 2
-    barrer_dia(1, dia, horas)
+    import argparse
+    ap = argparse.ArgumentParser(description="Barre un día completo para una campaña (por su id).")
+    ap.add_argument("--campana", type=int, required=True, help="id de la campaña")
+    ap.add_argument("dia", help="AAAA-MM-DD")
+    ap.add_argument("horas", nargs="?", type=int, default=2)
+    a = ap.parse_args()
+    barrer_dia(a.campana, a.dia, a.horas)

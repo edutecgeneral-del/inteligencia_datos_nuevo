@@ -84,6 +84,8 @@ def correr(forzar=None):
     correr_meta(forzar)
     # ── ONCLUSIVE — ciclo aparte, con la frecuencia de su conexión (core.onclusive_config) ──
     correr_onclusive(forzar)
+    # ── BANDEJA — lo que quedó pendiente (p. ej. reclasificar al cambiar criterios) ──
+    correr_bandeja(forzar)
     correr_temas(forzar)
 
 
@@ -109,7 +111,7 @@ def correr_meta(forzar=None):
             n = meta.buscar_y_encolar(campana, c.get("ventana_horas", 24))
             print(f"   Meta: {n} posts encolados.")
             clasificador.clasificar_lote(campana, lote=500)
-            # Comentarios: voz del público sobre los posts de Paulo (filtrados en memoria)
+            # Comentarios: voz del público sobre los posts propios de la campaña (filtrados en memoria)
             import comentarios
             comentarios.traer_comentarios(campana)
             clasificador.clasificar_comentarios(campana)
@@ -150,6 +152,25 @@ def correr_onclusive(forzar=None):
                 onclusive.marcar(campana, False, str(e)[:300])
             except Exception as e2:
                 print(f"   [✗] No se pudo registrar el error: {e2}")
+
+
+def correr_bandeja(forzar=None):
+    """Clasifica lo pendiente en la bandeja de cada campaña (por su id), venga de donde venga.
+    Al guardar criterios, lo descartado de la campaña vuelve a 'pendiente' y aquí se revisa otra vez."""
+    conn = clasificador.conectar(); cur = conn.cursor()
+    if forzar:
+        cur.execute(f"SELECT DISTINCT campana_id FROM {SCHEMA}.mencion_cruda WHERE estado='pendiente' AND campana_id=%s", (forzar,))
+    else:
+        cur.execute(f"SELECT DISTINCT campana_id FROM {SCHEMA}.mencion_cruda WHERE estado='pendiente'")
+    campanas = [r[0] for r in cur.fetchall()]; cur.close(); conn.close()
+    for campana in campanas:
+        print(f"── Bandeja · Campaña {campana} ──")
+        try:
+            for _ in range(200):   # en lotes; tope para no quedarse en un ciclo eterno
+                if not clasificador.clasificar_lote(campana, lote=500):
+                    break
+        except Exception as e:
+            print(f"   [✗] Error clasificando la bandeja de la campaña {campana}: {e}")
 
 
 def correr_temas(forzar=None):

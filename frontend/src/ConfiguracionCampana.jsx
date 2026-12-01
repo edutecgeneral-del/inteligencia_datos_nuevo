@@ -115,7 +115,7 @@ function Candidatos({ lista, editable, onCambio }) {
         )).flatMap((fila, i) => (criterios && lista[i]?.id === criterios && editando !== criterios ? [fila,
           <CriteriosCandidato key={`crit-${criterios}`} candidato={lista[i]} editable={editable}
             onCerrar={() => setCriterios(null)}
-            onGuardado={async () => { setCriterios(null); await onCambio("Criterios guardados"); }} />] : [fila]))}
+            onGuardado={async (n) => { setCriterios(null); await onCambio(n ? `Criterios guardados · ${n.toLocaleString("es-MX")} menciones descartadas se vuelven a revisar` : "Criterios guardados"); }} />] : [fila]))}
         {!lista.length && <div className="cfc-vacio">Sin candidatos.</div>}
       </div>
     </section>
