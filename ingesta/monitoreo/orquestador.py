@@ -8,6 +8,7 @@ según SU frecuencia configurada. Para cada una:
     1. socialvault.buscar_y_encolar(campana)  → trae posts y los mete a staging
     2. clasificador.clasificar_lote(campana)  → clasifica candidato/sentimiento/tema
     3. core.ingesta_marcar_corrida(campana)   → registra la corrida y calcula la próxima
+Además, ciclos aparte con su propia frecuencia: Meta, Onclusive (core.onclusive_pendientes) y temas.
 
 Así la FRECUENCIA es un dato configurable por campaña (core.ingesta_config.frecuencia_min),
 no algo quemado en el cron. El cron solo corre seguido (ej. cada 5 min) y este script respeta
@@ -28,6 +29,7 @@ import psycopg2.extras
 import clasificador  # reusa la conexión y la lógica de clasificación
 import socialvault    # cliente de Social Vault (X, TikTok, YouTube por menciones)
 import meta           # cliente de Meta (Facebook, Instagram por cuentas)
+import onclusive      # cliente de Onclusive Social (noticias, Facebook, Instagram, TikTok… sin X)
 
 SCHEMA = clasificador.SCHEMA
 
@@ -80,6 +82,8 @@ def correr(forzar=None):
 
     # ── META (Facebook/Instagram) — ciclo aparte, con su propia frecuencia ──
     correr_meta(forzar)
+    # ── ONCLUSIVE — ciclo aparte, con la frecuencia de su conexión (core.onclusive_config) ──
+    correr_onclusive(forzar)
     correr_temas(forzar)
 
 
@@ -117,6 +121,35 @@ def correr_meta(forzar=None):
             conn = clasificador.conectar(); cur = conn.cursor()
             cur.execute(f"SELECT {SCHEMA}.ingesta_meta_marcar(%s, %s, %s)", (campana, False, str(e)[:300]))
             conn.commit(); cur.close(); conn.close()
+
+
+def onclusive_pendientes(forzar=None):
+    conn = clasificador.conectar(); cur = conn.cursor()
+    if forzar:
+        cur.execute(f"SELECT campana_id FROM {SCHEMA}.onclusive_config WHERE campana_id=%s AND activo AND topic_id IS NOT NULL", (forzar,))
+    else:
+        cur.execute(f"SELECT campana_id FROM {SCHEMA}.onclusive_pendientes()")
+    filas = [r[0] for r in cur.fetchall()]; cur.close(); conn.close()
+    return filas
+
+
+def correr_onclusive(forzar=None):
+    """Trae de Onclusive a la bandeja y clasifica con los criterios de cada candidato."""
+    for campana in onclusive_pendientes(forzar):
+        print(f"── Onclusive · Campaña {campana} ──")
+        try:
+            n, dup, omit, ultima = onclusive.buscar_y_encolar(campana)
+            # Clasificar todo lo pendiente (en lotes; tope para no quedarse en un ciclo eterno).
+            for _ in range(200):
+                if not clasificador.clasificar_lote(campana, lote=500):
+                    break
+            onclusive.marcar(campana, True, f"OK · {n} nuevas · {dup} ya estaban", ultima)
+        except Exception as e:
+            print(f"   [✗] Error Onclusive campaña {campana}: {e}")
+            try:
+                onclusive.marcar(campana, False, str(e)[:300])
+            except Exception as e2:
+                print(f"   [✗] No se pudo registrar el error: {e2}")
 
 
 def correr_temas(forzar=None):

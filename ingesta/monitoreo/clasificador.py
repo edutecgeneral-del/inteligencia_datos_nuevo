@@ -90,7 +90,7 @@ def clasificar_lote(campana_id, lote=200):
     criterios = cur.fetchall()
     if not criterios:
         print(f"[!] La campaña {campana_id} no tiene candidatos con criterio. Nada que clasificar.")
-        return
+        return 0
 
     # Lote de crudas pendientes.
     cur.execute(f"""
@@ -104,7 +104,7 @@ def clasificar_lote(campana_id, lote=200):
     crudas = cur.fetchall()
     if not crudas:
         print("[i] No hay menciones pendientes.")
-        return
+        return 0
 
     n_procesadas = n_validas = n_descartadas = 0
     fechas_tocadas = set()
@@ -151,28 +151,36 @@ def clasificar_lote(campana_id, lote=200):
         tema_id = cur.fetchone()["tema_id"]
 
         # 4) Insertar en la tabla final (dedup por ambito/fuente/id_externo).
+        #    La capa y el sentimiento de la fuente vienen en props (Onclusive: noticias → 'medios';
+        #    su tono va aparte del recalculado). Lo demás de props se conserva en la mención.
+        capa = props.get("capa") if props.get("capa") in ("redes", "medios") else "redes"
+        sent_fuente = props.get("sentimiento_fuente") if props.get("sentimiento_fuente") in ("positivo", "negativo", "neutral") else None
+        props_final = {k: v for k, v in props.items() if k not in ("candidato_id", "capa", "sentimiento_fuente")}
         cur.execute(f"""
             INSERT INTO {SCHEMA}.mencion_candidato
               (ambito_id, campana_id, fuente_id, id_externo, plataforma, capa,
                fecha_mencion, texto, titulo, url, autor, followers, likes, retweets, replies,
                quotes, bookmarks, views,
                candidato_id, sentimiento, sentimiento_label, tema_id,
+               sentimiento_fuente_label, props,
                es_semilla, created_at)
             VALUES
-              (%s,%s,%s,%s,%s,'redes',
+              (%s,%s,%s,%s,%s,%s,
                %s,%s,%s,%s,%s,%s,%s,%s,%s,
                %s,%s,%s,
                %s,%s,%s,%s,
+               %s,%s::jsonb,
                false, now())
             ON CONFLICT (campana_id, fuente_id, id_externo) DO NOTHING
             RETURNING id
         """, (
             cruda["ambito_id"], campana_id, cruda["fuente_id"], cruda["id_externo"],
-            cruda["plataforma"], cruda["fecha_post"], cruda["texto"], cruda["titulo"],
+            cruda["plataforma"], capa, cruda["fecha_post"], cruda["texto"], cruda["titulo"],
             cruda["url"], cruda["autor"], cruda["followers"], cruda["likes"],
             cruda["retweets"], cruda["replies"],
             cruda["quotes"], cruda["bookmarks"], cruda["views"],
             candidato_id, sent_score, sent_label, tema_id,
+            sent_fuente, json.dumps(props_final, ensure_ascii=False),
         ))
         ins = cur.fetchone()
         mencion_id = ins["id"] if ins else None
@@ -201,6 +209,7 @@ def clasificar_lote(campana_id, lote=200):
     conn.close()
     print(f"[✓] Campaña {campana_id}: {n_procesadas} procesadas "
           f"({n_validas} válidas, {n_descartadas} descartadas).")
+    return n_procesadas
 
 
 def clasificar_comentarios(campana_id, lote=500):

@@ -8,9 +8,12 @@
 //   · Eventos (marcas de fechas clave en las gráficas)
 //   · Panel (periodos, plataformas visibles y umbrales)
 // Lo edita el admin de la campaña y el superusuario (permiso 'configurar'); el resto la ve.
-// La ingesta, los criterios de búsqueda y las cuentas sociales quedan para la fase de Onclusive Social.
+// Onclusive: la conexión (fuente de datos) va con lo de Digital y los criterios de búsqueda de cada
+// candidato (con qué se le asignan las menciones) se editan desde su fila en Candidatos.
 import { useEffect, useState } from "react";
 import { opcionesCampana } from "./campanaActiva.js";
+import FuenteOnclusive from "./FuenteOnclusive.jsx";
+import CriteriosCandidato from "./CriteriosCandidato.jsx";
 import "./ConfiguracionCampana.css";
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api/campana-config";
@@ -35,7 +38,7 @@ const TIPOS = [
 const ET_TIPO = Object.fromEntries(TIPOS.map((t) => [t.v, t.et]));
 
 export const SECCIONES_COMUNES = ["candidatos", "temas"];
-export const SECCIONES_DIGITAL = ["eventos", "panel"];
+export const SECCIONES_DIGITAL = ["fuente", "eventos", "panel"];
 
 export default function ConfiguracionCampana({ secciones = [...SECCIONES_COMUNES, ...SECCIONES_DIGITAL] }) {
   const [d, setD] = useState(null);
@@ -60,12 +63,12 @@ export default function ConfiguracionCampana({ secciones = [...SECCIONES_COMUNES
       <p className="cfc-intro">
         {secciones.includes("candidatos")
           ? "Los candidatos y los temas que se configuran aquí los usan todos los módulos de esta campaña: Diagnóstico, Encuestas, Digital y Mediático."
-          : "Fechas clave y ajustes del panel de Digital. Los candidatos y los temas se configuran en el módulo Configuración de campaña."}
+          : "Fuente de datos, fechas clave y ajustes del panel de Digital. Los candidatos y los temas se configuran en el módulo Configuración de campaña."}
         {!editable && " Solo el administrador de la campaña puede cambiar esta configuración."}
-        {secciones.includes("panel") && " La conexión con la fuente de datos del monitoreo se configura aparte."}
       </p>
       {secciones.includes("candidatos") && <Candidatos lista={d.candidatos} editable={editable} onCambio={hecho} />}
       {secciones.includes("temas") && <Temas lista={d.temas} editable={editable} onCambio={hecho} />}
+      {secciones.includes("fuente") && <FuenteOnclusive onAviso={avisar} />}
       {secciones.includes("eventos") && <Eventos lista={d.eventos} editable={editable} onCambio={hecho} />}
       {secciones.includes("panel") && <Panel panel={d.panel} porDefecto={d.panel_por_defecto} catalogos={d.catalogos} editable={editable} onCambio={hecho} />}
     </div>
@@ -75,13 +78,15 @@ export default function ConfiguracionCampana({ secciones = [...SECCIONES_COMUNES
 // ───────────────────────────────────────── Candidatos
 function Candidatos({ lista, editable, onCambio }) {
   const [editando, setEditando] = useState(null); // id | "nuevo"
+  const [criterios, setCriterios] = useState(null); // id del candidato con criterios abiertos
   const hayPropio = lista.some((c) => c.tipo === "propio" && c.activo);
   return (
     <section className="cfc-sec">
       <div className="cfc-sec-cab">
         <div>
           <h3>Candidatos</h3>
-          <p>El propio, sus rivales y las opciones solo de encuesta. No se borran: si ya tienen menciones o respuestas, se desactivan.</p>
+          <p>El propio, sus rivales y las opciones solo de encuesta. No se borran: si ya tienen menciones o respuestas, se desactivan.
+            Sus <b>criterios</b> deciden qué menciones del monitoreo son de cada uno.</p>
         </div>
         {editable && editando !== "nuevo" && <button className="cfc-btn" onClick={() => setEditando("nuevo")}>+ Agregar</button>}
       </div>
@@ -103,9 +108,14 @@ function Candidatos({ lista, editable, onCambio }) {
             <span className={"cfc-chip " + c.tipo}>{ET_TIPO[c.tipo]}</span>
             <span className="cfc-tenue cfc-num">{c.menciones.toLocaleString("es-MX")} menciones</span>
             {!c.activo && <span className="cfc-chip off">Inactivo</span>}
+            {c.tipo !== "encuesta" && c.activo && !c.tiene_criterio && <span className="cfc-chip sin">Sin criterios</span>}
+            {c.tipo !== "encuesta" && <button className="cfc-link" onClick={() => setCriterios(criterios === c.id ? null : c.id)}>Criterios</button>}
             {editable && <button className="cfc-link" onClick={() => setEditando(c.id)}>Editar</button>}
           </div>
-        ))}
+        )).flatMap((fila, i) => (criterios && lista[i]?.id === criterios && editando !== criterios ? [fila,
+          <CriteriosCandidato key={`crit-${criterios}`} candidato={lista[i]} editable={editable}
+            onCerrar={() => setCriterios(null)}
+            onGuardado={async () => { setCriterios(null); await onCambio("Criterios guardados"); }} />] : [fila]))}
         {!lista.length && <div className="cfc-vacio">Sin candidatos.</div>}
       </div>
     </section>

@@ -1,7 +1,7 @@
 // routes/campana-config.js — Configuración de la campaña (fase 5 · bloque 5b).
 //
-// Lo que NO depende de la fuente de datos del monitoreo (la ingesta, sus criterios y las
-// cuentas sociales quedan para la fase de Onclusive Social):
+// Lo que NO depende de la fuente de datos del monitoreo (la conexión con Onclusive y los criterios
+// de búsqueda de cada candidato están en routes/onclusive.js):
 //   · candidatos  — propio, rivales y opciones solo de encuesta (Digital, Encuestas, Mediático)
 //   · temas       — taxonomía de temas de debate con sus términos
 //   · eventos     — marcas de fechas clave en las gráficas de Digital
@@ -73,7 +73,9 @@ router.get("/campana-config", ...lectura, async (req, res) => {
       pool.query(
         `SELECT c.id, c.nombre, c.partido, c.color, c.orden, c.activo,
                 CASE WHEN c.es_postulante THEN 'propio' WHEN c.es_candidato THEN 'rival' ELSE 'encuesta' END AS tipo,
-                (SELECT count(*) FROM ${SCHEMA}.mencion_candidato m WHERE m.candidato_id = c.id)::int AS menciones
+                (SELECT count(*) FROM ${SCHEMA}.mencion_candidato m WHERE m.candidato_id = c.id)::int AS menciones,
+                EXISTS (SELECT 1 FROM ${SCHEMA}.candidato_criterio k WHERE k.candidato_id = c.id AND k.activo
+                         AND cardinality(k.nombres) > 0) AS tiene_criterio
            FROM ${SCHEMA}.candidato c WHERE c.campana_id = $1
           ORDER BY c.activo DESC, c.es_postulante DESC, c.es_candidato DESC, c.orden NULLS LAST, c.nombre`, [camp]),
       pool.query(

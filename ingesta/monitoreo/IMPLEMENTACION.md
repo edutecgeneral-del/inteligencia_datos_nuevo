@@ -76,3 +76,18 @@ Todo esto será editable desde la VISTA de administración (pendiente), sin SQL 
 - El modelo BETO (~400MB) se descarga una vez y se cachea. Necesita ~1-2 GB de RAM libre para correr.
 - Si el VPS es muy limitado de RAM, considerar: (a) un servicio aparte para el sentimiento,
   o (b) procesar en lotes pequeños. Verificar RAM del VPS antes de producción a gran volumen.
+
+## Onclusive Social (desde el 30 nov 2026)
+- `onclusive.py` trae las menciones del espacio de trabajo configurado para cada campaña
+  (Digital → Configuración → «Fuente de datos: Onclusive Social») y las mete a la bandeja
+  (`core.mencion_cruda`). El orquestador las clasifica con los criterios de cada candidato
+  (Configuración de campaña → Candidatos → «Criterios»). Lo que no es de ningún candidato se descarta.
+- X (Twitter) no se trae por la API: Onclusive la entrega sin texto. Entra por la carga manual del
+  archivo exportado de Onclusive (pendiente).
+- La frecuencia es la de la conexión (`core.onclusive_config.frecuencia_min`); el cron de 5 min es el latido.
+- Se guardan dos sentimientos: el de Onclusive (`mencion_candidato.sentimiento_fuente_label`) y el
+  recalculado por el clasificador (`sentimiento_label`).
+- Necesita `ONCLUSIVE_CLAVE` en este `.env` y en `backend/.env` (la MISMA): con ella se cifra la
+  contraseña de cada conexión. Si se cambia, hay que volver a escribir las contraseñas en la pantalla.
+- Probar a mano una campaña sin escribir nada: `./venv/bin/python onclusive.py --campana 2 --dry-run`
+- Forzar una corrida completa (trae y clasifica): `./venv/bin/python orquestador.py --forzar 2`
