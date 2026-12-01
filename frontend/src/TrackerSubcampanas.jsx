@@ -91,10 +91,27 @@ export default function TrackerSubcampanas({ onConfigurar }) {
     if (!corte) return;
     let vivo = true;
     setEstado((e) => (e === "listo" ? "refrescando" : "cargando"));
-    pedir("", corte).then((r) => { if (vivo) { setD(r); setEstado("listo"); } })
+    pedir("", { ...corte, cadencia }).then((r) => { if (vivo) { setD(r); setEstado("listo"); } })
       .catch((e) => { if (vivo) { setError(e.message); setEstado("error"); } });
     return () => { vivo = false; };
-  }, [corte]);
+  }, [corte]);   // eslint-disable-line react-hooks/exhaustive-deps -- la cadencia cambia junto con el corte
+
+  const [word, setWord] = useState({ bajando: false, error: null });
+  async function descargarWord() {
+    setWord({ bajando: true, error: null });
+    try {
+      const q = new URLSearchParams({ ...corte, cadencia });
+      const r = await fetch(`${API}/informe?${q}`, opcionesCampana());
+      if (!r.ok) { let m = `Error ${r.status}`; try { m = (await r.json()).error || m; } catch { /* sin cuerpo */ } throw new Error(m); }
+      const cd = r.headers.get("Content-Disposition") || "";
+      const m = cd.match(/filename\*=UTF-8''([^;]+)/);
+      const nombre = m ? decodeURIComponent(m[1]) : "Informe.docx";
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement("a"); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      setWord({ bajando: false, error: null });
+    } catch (e) { setWord({ bajando: false, error: e.message }); }
+  }
 
   if (estado === "error") return <div className="dg5-error">No se pudo cargar el tracker: {error}</div>;
   if (estado === "sin_datos") return <div className="dg5-loader">Todavía no hay conversación de Onclusive en esta campaña.</div>;
@@ -125,7 +142,9 @@ export default function TrackerSubcampanas({ onConfigurar }) {
             </select>
           </label>
           {onConfigurar && <button className="trk-link" onClick={onConfigurar}>Configurar subcampañas</button>}
+          <button className="trk-word" onClick={descargarWord} disabled={word.bajando}>{word.bajando ? "Generando…" : "Descargar Word"}</button>
         </div>
+        {word.error && <p className="trk-aviso" role="alert">{word.error}</p>}
       </div>
 
       <nav className="trk-secciones" aria-label="Secciones">

@@ -11,7 +11,7 @@
 //   PUT    /api/campana-config/subcampanas/:id        cambios (recalcula la asignación al momento)
 //   DELETE /api/campana-config/subcampanas/:id        baja
 //   POST   /api/campana-config/subcampanas/probar     ¿este texto entraría con estas palabras?
-//   GET    /api/digital/tracker?desde&hasta            el corte: universo, redes, días y una ficha por subcampaña
+//   GET    /api/digital/tracker?desde&hasta&cadencia   el corte: universo, redes, días y una ficha por subcampaña
 //   GET    /api/digital/tracker/publicaciones?desde&hasta&subcampana&plataforma&limite&offset   anexo
 //
 // Leer pide 'consultar'; cambiar, 'configurar'.
@@ -171,12 +171,19 @@ router.post("/campana-config/subcampanas/probar", ...lectura, async (req, res) =
 // ─────────────────────────────────────────── Tracker (lectura)
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const fecha = (v) => (v && FECHA.test(String(v)) ? String(v) : null);
+// En la cadencia mensual la referencia es el mes calendario anterior; en las demás, el periodo anterior
+// de la misma duración (lo calcula la base).
+export function referenciaDesde(cadencia, desde) {
+  if (cadencia !== "mes" || !desde) return null;
+  const [y, m] = desde.split("-").map(Number);
+  return m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, "0")}-01`;
+}
 
 router.get("/digital/tracker", ...lectura, async (req, res) => {
   try {
     const desde = fecha(req.query.desde), hasta = fecha(req.query.hasta);
-    const r = await consultaCampana(req, `SELECT ${SCHEMA}.tracker_subcampanas($1, $2::date, $3::date) AS d`,
-      [req.contexto.ambito_id, desde, hasta]);
+    const r = await consultaCampana(req, `SELECT ${SCHEMA}.tracker_subcampanas($1, $2::date, $3::date, $4::date) AS d`,
+      [req.contexto.ambito_id, desde, hasta, referenciaDesde(req.query.cadencia, desde)]);
     res.json({ ok: true, ...r.rows[0].d, puede_configurar: req.contexto.permisos?.configurar === true });
   } catch (e) { fallar(res, e, "tracker"); }
 });

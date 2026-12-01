@@ -49,6 +49,7 @@ import limpiezaPruebaRouter from "./routes/limpieza-prueba.js";
 import campanaConfigRouter from "./routes/campana-config.js";
 import onclusiveRouter from "./routes/onclusive.js";
 import subcampanasRouter from "./routes/subcampanas.js";
+import informeRouter from "./routes/informe.js";
 import territorioPlaneacionRouter from "./routes/territorio-planeacion.js";
 import catalogosRouter from "./routes/campana-catalogos.js";
 import archivosRouter from "./routes/archivos.js";
@@ -66,6 +67,7 @@ app.use(
   cors({
     origin: process.env.CORS_ORIGIN || "http://localhost:5174",
     credentials: true,
+    exposedHeaders: ["Content-Disposition"],   // nombre de los Word que se descargan (informe del Tracker)
   })
 );
 //app.use(express.json());
@@ -103,6 +105,7 @@ app.use("/api", limpiezaPruebaRouter);   // fase 5f-2: limpieza de datos de prue
 app.use("/api", campanaConfigRouter);   // fase 5: candidatos, temas, eventos y panel de la campaña
 app.use("/api", onclusiveRouter);        // Onclusive: conexión por campaña y criterios de búsqueda
 app.use("/api", subcampanasRouter);      // Tracker: subcampañas por campaña (palabras y etiquetas de Onclusive)
+app.use("/api", informeRouter);          // Tracker: informe Word con la plantilla de la campaña
 app.use("/api", territorioPlaneacionRouter);   // fase 5: metas de promoción y movilización, rutas de brigadas
 app.use("/api", catalogosRouter);   // fase 5: listas editables por campaña (tipos de evento, áreas, rubros)
 app.use("/api", archivosRouter);    // fase 5: archivos privados de la campaña (acuses, evidencias, comprobantes)

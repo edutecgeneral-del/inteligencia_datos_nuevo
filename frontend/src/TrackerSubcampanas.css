@@ -14,6 +14,9 @@
 .trk-corte select { padding: 8px 10px; border: 1px solid var(--trk-bd); border-radius: 6px; font-size: 14px; background: #fff; }
 .trk-link { background: none; border: none; color: var(--trk-p); text-decoration: underline; cursor: pointer; font-size: 13px; padding: 0; }
 .trk-controles .trk-link { margin-left: auto; }
+.trk-word { border: 1px solid var(--trk-bd); background: #fff; color: var(--trk-p); font-weight: 700; padding: 8px 14px;
+  border-radius: 6px; cursor: pointer; font-size: 14px; }
+.trk-word:disabled { opacity: 0.6; cursor: default; }
 
 .trk-secciones { display: flex; gap: 6px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--trk-bd); }
 .trk-sec { background: none; border: 1px solid transparent; color: var(--trk-p); padding: 7px 10px; border-radius: 6px;
