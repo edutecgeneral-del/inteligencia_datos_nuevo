@@ -10,6 +10,7 @@ import { Router } from "express";
 import { SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso } from "../middleware/auth.js";
 import { consultaCampana } from "../lib/campana.js";
+import { abiertasDeVisitas } from "../lib/campoPreguntas.js";
 
 const router = Router();
 const acceso = [requiereAuth, requierePermiso("consultar")];
@@ -30,7 +31,18 @@ router.get("/geoportal/brigadeo-puntos", ...acceso, async (req, res) => {
       `SELECT ${SCHEMA}.geoportal_brigadeo_puntos_build($1, $2) AS fc`,
       [ambito, fechaParam(req.query)]
     );
-    res.json(r.rows[0].fc);
+    const fc = r.rows[0].fc;
+    // Respuestas abiertas del cuestionario: van en el punto (tabla y detalle), no se pintan.
+    // Si fallara, la capa sale igual (sin las respuestas abiertas).
+    const abiertas = await abiertasDeVisitas(req.contexto.campana_id, (fc.features || []).map((f) => f.properties?.id))
+      .catch((e) => { console.error("✗ brigadeo-puntos (abiertas):", e.message); return new Map(); });
+    for (const f of fc.features || []) {
+      const l = abiertas.get(f.properties?.id);
+      if (!l) continue;
+      f.properties.abiertas = l.map(({ pregunta, texto }) => ({ pregunta, texto }));
+      f.properties.respuestas_abiertas = l.map((x) => `${x.pregunta}: ${x.texto}`).join(" · ");
+    }
+    res.json(fc);
   } catch (e) {
     console.error("✗ brigadeo-puntos:", e.message);
     res.status(500).json({ ok: false, error: "Error al cargar la capa" });

@@ -729,6 +729,10 @@ export const CAPAS = [
         ['N.º de brigada', p.num_brigada || '—'],
         ['Diálogo', p.efectivo ? 'Efectivo' : 'No efectivo'],
         ['Fecha', p.fecha || '—'],
+        // Respuestas abiertas del cuestionario (recortadas; completas en el detalle del punto).
+        ...(Array.isArray(p.abiertas) ? p.abiertas.map((x) => [
+          x.pregunta.length > 40 ? `${x.pregunta.slice(0, 39)}…` : x.pregunta,
+          x.texto.length > 80 ? `${x.texto.slice(0, 79)}…` : x.texto]) : []),
       ],
     }),
   },

@@ -19,6 +19,8 @@ const API = (import.meta.env.VITE_API_URL || 'http://localhost:3001') + '/api/ge
 //   · capas con `fechaPromocion` → puntos del día / secciones acumuladas a ese día
 //   · capas con `parametros` → sus parámetros (est.params) y, con `usaRangoFecha`, el rango de
 //     fechas de Inteligencia de campo (p. ej. «Resultados del cuestionario»)
+const escaparHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
 export function claveDeCapa(c, fechaBrigadeo, fechaPromocion, est, rangoFecha) {
   if (c.id === 'brigadeo_puntos' && fechaBrigadeo) return `${c.endpoint}?fecha=${fechaBrigadeo}`;
   if (c.fechaPromocion && fechaPromocion) return `${c.endpoint}?fecha=${fechaPromocion}`;
@@ -290,8 +292,9 @@ export default function GeoportalMapa({
         },
         onEachFeature: (feature, layer) => {
           const tt = capa.tooltip(feature.properties);
-          const html = `<div class="gp-tt"><div class="gp-tt-h">${tt.titulo}</div>` +
-            tt.filas.map(([k, v]) => `<div class="gp-tt-r"><span>${k}</span><b>${v}</b></div>`).join('') +
+          // Escapado: los valores pueden traer texto escrito en campo (nombres, respuestas abiertas).
+          const html = `<div class="gp-tt"><div class="gp-tt-h">${escaparHtml(tt.titulo)}</div>` +
+            tt.filas.map(([k, v]) => `<div class="gp-tt-r"><span>${escaparHtml(k)}</span><b>${escaparHtml(v)}</b></div>`).join('') +
             `</div>`;
           layer.on('mouseover mousemove', (e) => {
             const t = tipRef.current; if (!t) return;

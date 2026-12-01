@@ -1,5 +1,6 @@
 // Controles de la capa «Resultados del cuestionario» (fase 8 · 8e).
 // Una sola capa para todo el cuestionario de la campaña: aquí se elige la pregunta y qué mostrar.
+// Las preguntas abiertas (texto) no se pintan: sus respuestas se leen en el punto de brigadeo.
 // Los parámetros van a est.params de la capa → GeoportalMapa los manda al servidor.
 import { useEffect, useState } from 'react';
 import { opcionesCampana } from './campanaActiva.js';
@@ -12,7 +13,6 @@ const GRIS = '#d5d9de';
 export function modosDe(q) {
   if (!q) return [];
   if (q.tipo === 'escala' || q.tipo === 'numero') return [{ valor: 'promedio', etiqueta: 'Promedio por sección' }];
-  if (q.tipo === 'texto') return [{ valor: 'dominante', etiqueta: 'Cuántas respuestas hay' }];
   const m = [{ valor: 'dominante', etiqueta: 'Respuesta más frecuente' }];
   (q.opciones || []).forEach((o) => m.push({ valor: `op:${o.clave}`, etiqueta: `% que respondió «${o.etiqueta}»${o.archivada ? ' (archivada)' : ''}` }));
   if (q.base && q.opciones_base?.length) {
@@ -26,7 +26,7 @@ export function modosDe(q) {
 export default function ControlesCuestionario({ ambito, est, meta, metaPrevia, onParams }) {
   const [preguntas, setPreguntas] = useState(null);
   const [error, setError] = useState(null);
-  const [textos, setTextos] = useState(null);
+  const [hayAbiertas, setHayAbiertas] = useState(false);
   const params = est?.params || {};
 
   useEffect(() => {
@@ -34,7 +34,12 @@ export default function ControlesCuestionario({ ambito, est, meta, metaPrevia, o
     setPreguntas(null); setError(null);
     fetch(`${API}/campo-preguntas?ambito=${ambito}`, opcionesCampana())
       .then((r) => r.json())
-      .then((d) => { if (vivo) (d.ok ? setPreguntas(d.preguntas || []) : setError(d.error || 'No se pudo cargar')); })
+      .then((d) => {
+        if (!vivo) return;
+        if (!d.ok) { setError(d.error || 'No se pudo cargar'); return; }
+        setPreguntas((d.preguntas || []).filter((p) => p.tipo !== 'texto'));
+        setHayAbiertas((d.preguntas || []).some((p) => p.tipo === 'texto'));
+      })
       .catch(() => vivo && setError('No se pudo cargar el cuestionario'));
     return () => { vivo = false; };
   }, [ambito]);
@@ -44,23 +49,13 @@ export default function ControlesCuestionario({ ambito, est, meta, metaPrevia, o
   const q = preguntas?.find((p) => p.clave === clave) || null;
   const modos = modosDe(q);
   const modo = params.modo || meta?.modo || modos[0]?.valor;
-  const esTexto = q?.tipo === 'texto';
   const lecturaBase = String(modo || '').startsWith('base');
-
-  useEffect(() => {
-    if (!esTexto || !clave) { setTextos(null); return undefined; }
-    let vivo = true;
-    fetch(`${API}/campo-textos?ambito=${ambito}&pregunta=${encodeURIComponent(clave)}`, opcionesCampana())
-      .then((r) => r.json()).then((d) => vivo && setTextos(d.ok ? d.textos : []))
-      .catch(() => vivo && setTextos([]));
-    return () => { vivo = false; };
-  }, [ambito, clave, esTexto]);
 
   const cambiar = (cambios) => onParams({ ...params, pregunta: clave, ...cambios });
 
   if (error) return <div className="cq-root"><p className="cq-aviso">{error}</p></div>;
   if (!preguntas) return <div className="cq-root"><p className="cq-aviso">Cargando preguntas…</p></div>;
-  if (!preguntas.length) return <div className="cq-root"><p className="cq-aviso">La campaña aún no tiene cuestionario.</p></div>;
+  if (!preguntas.length) return <div className="cq-root"><p className="cq-aviso">La campaña aún no tiene preguntas de opción para mostrar en el mapa.</p></div>;
 
   const vigentes = preguntas.filter((p) => !p.archivada);
   const anteriores = preguntas.filter((p) => p.archivada);
@@ -133,7 +128,7 @@ export default function ControlesCuestionario({ ambito, est, meta, metaPrevia, o
             </div>
           )}
 
-          {!numerica && !esTexto && (
+          {!numerica && (
             <ul className="cq-dist" aria-label="Distribución de respuestas">
               {opciones.map((o) => (
                 <li key={o.clave} className={String(modo) === `op:${o.clave}` || String(modo) === `base:${o.clave}` ? 'on' : ''}>
@@ -151,21 +146,7 @@ export default function ControlesCuestionario({ ambito, est, meta, metaPrevia, o
             Gris: sin datos o menos de {meta.umbral} respuestas
             {meta.secciones_pocos_datos > 0 && ` (${meta.secciones_pocos_datos} con pocos datos)`}
           </p>
-
-          {esTexto && (
-            <div className="cq-textos">
-              <div className="cq-textos-h">Respuestas más recientes</div>
-              {!textos ? <p className="cq-aviso">Cargando…</p>
-                : !textos.length ? <p className="cq-aviso">Aún no hay respuestas.</p>
-                : (
-                  <ul>
-                    {textos.map((t) => (
-                      <li key={t.id}><q>{t.texto}</q><small>Sección {t.seccion ?? '—'} · {t.fecha}</small></li>
-                    ))}
-                  </ul>
-                )}
-            </div>
-          )}
+          {hayAbiertas && <p className="cq-leyenda">Las respuestas abiertas no se pintan: se leen en cada punto de la capa Brigadeos.</p>}
         </>
       )}
     </div>

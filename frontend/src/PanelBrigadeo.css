@@ -241,3 +241,9 @@
 
 /* gráfica de actividades expandida */
 .gb-lista.expandido { max-height: none; }
+
+/* Respuestas abiertas del cuestionario en el punto seleccionado (no se pintan en el mapa). */
+.bd-det-abiertas { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.bd-det-abierta { background: #f6f7f9; border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.bd-det-abierta span { color: #6b7280; font-size: 11px; }
+.bd-det-abierta q { quotes: "«" "»"; color: #111827; white-space: pre-wrap; overflow-wrap: anywhere; }

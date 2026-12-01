@@ -71,6 +71,13 @@ function DetallePunto({ props, onFotos }) {
         props.duracion_ideal ? "#2e9e5b" : "#e0a52a")}
       {esEfectivo && fila("Conoce al candidato", props.conoce == null ? "—" : (props.conoce ? "Sí" : "No"))}
       {esEfectivo && fila("Opinión", OPI_ET[props.opinion] || "—")}
+      {Array.isArray(props.abiertas) && props.abiertas.length > 0 && (
+        <div className="bd-det-abiertas">
+          {props.abiertas.map((x, i) => (
+            <div key={i} className="bd-det-abierta"><span>{x.pregunta}</span><q>{x.texto}</q></div>
+          ))}
+        </div>
+      )}
       {fotos.length > 0 && (
         <div className="bd-det-foto" onClick={() => onFotos(fotos, `Fotos · ${props.brigadista || "Visita"}`)}>
           <img src={fotos[0]} alt="Registro" />

@@ -1,9 +1,9 @@
 // routes/campo-resultados.js — Resultados del cuestionario y calidad de captura (fase 8 · 8e).
 // Todo es de la CAMPAÑA ELEGIDA (cabecera x-campana-id) y su ámbito.
 //
-//   GET /api/geoportal/campo-preguntas    preguntas para el selector de la capa
+//   GET /api/geoportal/campo-preguntas    preguntas para el selector de la capa (las de texto no se
+//                                         pintan: se leen en el punto de brigadeo donde se levantaron)
 //   GET /api/geoportal/campo-resultados   capa por sección de UNA pregunta (?pregunta&modo&desde&hasta&brigada&version)
-//   GET /api/geoportal/campo-textos       respuestas abiertas recientes (?pregunta)
 //   GET /api/geoportal/campo-calidad      calidad de captura por capturista (superusuario, administrador, coordinador)
 //   PUT /api/territorio/campo/umbral      mínimo de respuestas para pintar una sección (por campaña)
 //
@@ -14,36 +14,12 @@ import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requierePermiso, PERMISO_TERRITORIO } from "../middleware/auth.js";
 import { consultaCampana } from "../lib/campana.js";
+import { preguntasDe } from "../lib/campoPreguntas.js";
 
 const router = Router();
 const lectura = [requiereAuth, requierePermiso("consultar")];
 const GRIS = "#d5d9de";
 const fecha = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
-const conCandidato = (t, n) => (t || "").replaceAll("{candidato}", n || "el candidato");
-
-// Preguntas de la campaña: la versión publicada vigente más las que solo existieron en versiones
-// anteriores (para poder ver sus resultados).
-async function preguntasDe(campanaId) {
-  const [pub, ant, base, cand] = await Promise.all([
-    pool.query(`SELECT ${SCHEMA}.campo_cuestionario_publicado($1) AS p`, [campanaId]),
-    pool.query(`SELECT version, definicion FROM ${SCHEMA}.campo_cuestionario_version WHERE campana_id = $1 ORDER BY version DESC`, [campanaId]),
-    pool.query(`SELECT clave, tipo, texto, opciones FROM ${SCHEMA}.campo_pregunta_base ORDER BY orden`),
-    pool.query(`SELECT nombre FROM ${SCHEMA}.candidato WHERE campana_id = $1 AND activo AND es_postulante ORDER BY orden NULLS LAST LIMIT 1`, [campanaId]),
-  ]);
-  const vistas = new Map();
-  for (const q of pub.rows[0].p.definicion.preguntas || []) vistas.set(q.clave, { ...q });
-  for (const v of ant.rows) for (const q of v.definicion.preguntas || []) if (!vistas.has(q.clave)) vistas.set(q.clave, { ...q, archivada: true });
-  const candidato = cand.rows[0]?.nombre || null;
-  const baseDe = Object.fromEntries(base.rows.map((b) => [b.clave, b]));
-  const preguntas = [...vistas.values()].map((q) => ({
-    clave: q.clave, texto: conCandidato(q.texto, candidato), tipo: q.tipo, base: q.base || null,
-    archivada: q.archivada === true || q.activa === false,
-    opciones: (q.opciones || []).map((o) => ({ clave: o.clave, etiqueta: o.etiqueta, color: o.color, base: o.base || null, archivada: !!o.archivada })),
-    opciones_base: q.base ? (baseDe[q.base]?.opciones || []) : null,
-    escala: q.escala || null, numero: q.numero || null,
-  }));
-  return { preguntas, version: pub.rows[0].p.version, candidato };
-}
 
 router.get("/geoportal/campo-preguntas", ...lectura, async (req, res) => {
   try { res.json({ ok: true, ...(await preguntasDe(req.contexto.campana_id)) }); }
@@ -62,7 +38,8 @@ router.get("/geoportal/campo-resultados", ...lectura, async (req, res) => {
   const camp = req.contexto.campana_id;
   try {
     const { preguntas } = await preguntasDe(camp);
-    const q = preguntas.find((p) => p.clave === req.query.pregunta) || preguntas.find((p) => !p.archivada) || preguntas[0];
+    const cerradas = preguntas.filter((p) => p.tipo !== "texto");
+    const q = cerradas.find((p) => p.clave === req.query.pregunta) || cerradas.find((p) => !p.archivada) || cerradas[0];
     if (!q) return res.json({ type: "FeatureCollection", features: [], meta: { vacio: true } });
     const numerica = q.tipo === "escala" || q.tipo === "numero";
     let modo = String(req.query.modo || (numerica ? "promedio" : "dominante"));
@@ -137,14 +114,6 @@ router.get("/geoportal/campo-resultados", ...lectura, async (req, res) => {
     console.error("✗ campo-resultados:", e.message);
     res.status(500).json({ ok: false, error: "Error al cargar los resultados" });
   }
-});
-
-router.get("/geoportal/campo-textos", ...lectura, async (req, res) => {
-  try {
-    const r = await consultaCampana(req, `SELECT ${SCHEMA}.campo_textos($1, $2, $3) AS t`,
-      [req.contexto.ambito_id, String(req.query.pregunta || ""), 50]);
-    res.json({ ok: true, textos: r.rows[0].t });
-  } catch (e) { console.error("✗ campo-textos:", e.message); res.status(500).json({ ok: false, error: "Error" }); }
 });
 
 // Señales de alerta de la calidad de captura.
