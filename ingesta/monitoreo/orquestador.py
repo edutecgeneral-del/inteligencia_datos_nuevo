@@ -86,6 +86,8 @@ def correr(forzar=None):
     correr_onclusive(forzar)
     # ── BANDEJA — lo que quedó pendiente (p. ej. reclasificar al cambiar criterios) ──
     correr_bandeja(forzar)
+    # ── CONVERSACIÓN GENERAL — taxonomía y temas que surgen solos, una vez al día por campaña ──
+    correr_conversacion(forzar)
     correr_temas(forzar)
 
 
@@ -171,6 +173,27 @@ def correr_bandeja(forzar=None):
                     break
         except Exception as e:
             print(f"   [✗] Error clasificando la bandeja de la campaña {campana}: {e}")
+
+
+def correr_conversacion(forzar=None):
+    """Lanza conversacion_temas.py (BERTopic, pesado) como subproceso, solo si alguna campaña lo necesita."""
+    import subprocess, os
+    conn = clasificador.conectar(); cur = conn.cursor()
+    cur.execute(f"""SELECT DISTINCT c.campana_id FROM {SCHEMA}.conversacion c
+                    LEFT JOIN {SCHEMA}.conversacion_corrida r ON r.campana_id = c.campana_id
+                    WHERE (r.ultima IS NULL OR r.ultima < now() - interval '23 hours')
+                      AND (%s::int IS NULL OR c.campana_id = %s::int)""", (forzar, forzar))
+    pendientes = [r[0] for r in cur.fetchall()]; cur.close(); conn.close()
+    if not pendientes:
+        return
+    aqui = os.path.dirname(os.path.abspath(__file__))
+    py = os.path.join(aqui, "venv", "bin", "python")
+    if not os.path.exists(py): py = "python3"
+    for campana in pendientes:
+        try:
+            subprocess.run([py, os.path.join(aqui, "conversacion_temas.py"), "--campana", str(campana)], check=False, timeout=1800)
+        except Exception as e:
+            print(f"   [✗] Error conversación general campaña {campana}: {e}")
 
 
 def correr_temas(forzar=None):

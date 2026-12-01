@@ -91,3 +91,7 @@ Todo esto será editable desde la VISTA de administración (pendiente), sin SQL 
   contraseña de cada conexión. Si se cambia, hay que volver a escribir las contraseñas en la pantalla.
 - Probar a mano una campaña sin escribir nada: `./venv/bin/python onclusive.py --campana 2 --dry-run`
 - Forzar una corrida completa (trae y clasifica): `./venv/bin/python orquestador.py --forzar 2`
+- Conversación general (O3): toda mención de Onclusive entra también a `core.conversacion`, sea o no de un
+  candidato (aunque la campaña aún no tenga criterios). Una vez al día por campaña, `conversacion_temas.py`
+  reaplica la taxonomía y descubre los temas que surgen solos (mismo motor ligero que clasificador_temas.py).
+  Manual: `./venv/bin/python conversacion_temas.py --campana 2`

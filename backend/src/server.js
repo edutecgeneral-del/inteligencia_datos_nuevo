@@ -22,6 +22,7 @@ import geoportalRouter from "./routes/geoportal.js";
 
 import redesRouter from "./routes/redes.js";
 import digitalRouter from "./routes/digital.js";
+import conversacionRouter from "./routes/conversacion.js";
 
 import { pool, SCHEMA } from "./db.js";
 import { execSync } from "node:child_process";
@@ -82,6 +83,7 @@ app.use("/api", electoralRouter);
 app.use("/api", encuestasRouter);
 app.use("/api", redesRouter);
 app.use("/api", digitalRouter);
+app.use("/api", conversacionRouter);   // Onclusive O3: conversación general (Líneas de comunicación)
 app.use("/api", geoportalRouter);  
 app.use("/api", brigadeoRouter);
 app.use("/api", accesoCodigoRouter); 

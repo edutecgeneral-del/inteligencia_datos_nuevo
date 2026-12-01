@@ -152,6 +152,7 @@ def mapear(m):
         "followers": _i(m.get("audience")),
         "props": {
             "capa": capa, "fuente_dato": "onclusive", "sentimiento_fuente": tono,
+            "conversacion": True,   # también va a la conversación general de la campaña
             "tono_onclusive": m.get("tonality"), "reach": _i(m.get("estimatedReach")),
             "interacciones": _i(m.get("estimatedInteractions")), "ranking": _i(m.get("ranking")),
             "pais": m.get("country"), "idioma": m.get("language"),

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import "./PanelDigital.css";
+import ConversacionGeneral from "./ConversacionGeneral.jsx";
 import MonitorDigital from "./MonitorDigital";
 import { LineasMenciones, DonaPlataformas, colorPlataforma, BarrasUnicos, BarrasVocerias, etiquetaSubtipo, BarrasTemasCandidato, MatrizCalor, BarrasVisitasPerfil, DonaOrigenes, tipoCuenta, PastelSOV, BarraApiladaRetorno } from "./graficosDigital";
 import GestionTemas from "./GestionTemas";
@@ -615,7 +616,22 @@ function ApartadoUnicas({ ambito }) {
 /* ============================================================
  * Apartado 4 — LÍNEAS DE COMUNICACIÓN (temas)
  * ============================================================ */
-function ApartadoTemas({ ambito, usuario, campana }) {
+// Líneas de comunicación: lo de los candidatos (como estaba) o la conversación general del espacio
+// (Onclusive · O3: lo que surge solo y la taxonomía, mencione o no a un candidato).
+function ApartadoTemas(props) {
+  const [vista, setVista] = useState("candidatos");
+  return (
+    <>
+      <div className="cg-vista" role="tablist" aria-label="Qué conversación ver">
+        <button type="button" role="tab" aria-selected={vista === "candidatos"} className={vista === "candidatos" ? "on" : ""} onClick={() => setVista("candidatos")}>Candidatos</button>
+        <button type="button" role="tab" aria-selected={vista === "general"} className={vista === "general" ? "on" : ""} onClick={() => setVista("general")}>Conversación general</button>
+      </div>
+      {vista === "general" ? <ConversacionGeneral /> : <ApartadoTemasCandidatos {...props} />}
+    </>
+  );
+}
+
+function ApartadoTemasCandidatos({ ambito, usuario, campana }) {
   const [estado, setEstado] = useState("cargando");
   const [data, setData] = useState(null);
   const [dias, setDias] = useState(null);

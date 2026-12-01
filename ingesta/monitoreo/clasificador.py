@@ -89,8 +89,9 @@ def clasificar_lote(campana_id, lote=200):
     """, (campana_id,))
     criterios = cur.fetchall()
     if not criterios:
-        print(f"[!] La campaña {campana_id} no tiene candidatos con criterio. Nada que clasificar.")
-        return 0
+        # Sin criterios no se asigna nada a candidatos: solo avanza la conversación general;
+        # lo demás espera en la bandeja hasta que haya criterios.
+        print(f"[!] La campaña {campana_id} no tiene candidatos con criterio: solo se procesa la conversación general.")
 
     # Lote de crudas pendientes.
     cur.execute(f"""
@@ -98,9 +99,10 @@ def clasificar_lote(campana_id, lote=200):
                fecha_post, followers, likes, retweets, replies, quotes, bookmarks, views, id_externo, props
         FROM {SCHEMA}.mencion_cruda
         WHERE campana_id = %s AND estado = 'pendiente'
+          AND (%s OR props->>'conversacion' = 'true')
         ORDER BY id
         LIMIT %s
-    """, (campana_id, lote))
+    """, (campana_id, bool(criterios), lote))
     crudas = cur.fetchall()
     if not crudas:
         print("[i] No hay menciones pendientes.")
@@ -132,7 +134,10 @@ def clasificar_lote(campana_id, lote=200):
                     candidato_id = crit["candidato_id"]
                     break
 
-        if candidato_id is None:
+        # Conversación general (Onclusive): TODA mención del espacio se analiza, sea o no de un candidato.
+        es_conversacion = bool(props.get("conversacion"))
+
+        if candidato_id is None and not es_conversacion:
             # No es de ningún candidato monitoreado → descartar.
             cur.execute(f"""
                 UPDATE {SCHEMA}.mencion_cruda
@@ -150,12 +155,44 @@ def clasificar_lote(campana_id, lote=200):
         cur.execute(f"SELECT {SCHEMA}.clasificar_tema(%s, %s) AS tema_id", (campana_id, texto_full))
         tema_id = cur.fetchone()["tema_id"]
 
+        if es_conversacion:
+            # A la conversación general, con su candidato si lo menciona (al reclasificar se actualiza).
+            cur.execute(f"""
+                INSERT INTO {SCHEMA}.conversacion
+                  (campana_id, ambito_id, cruda_id, fuente_id, id_externo, plataforma, capa, fecha, autor,
+                   titulo, texto, url, followers, alcance, interacciones,
+                   sentimiento, sentimiento_label, sentimiento_fuente_label, tema_id, candidato_id)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s, %s,%s,%s,%s,%s,%s, %s,%s,%s,%s,%s)
+                ON CONFLICT (cruda_id) DO UPDATE SET candidato_id = EXCLUDED.candidato_id,
+                  sentimiento = EXCLUDED.sentimiento, sentimiento_label = EXCLUDED.sentimiento_label,
+                  tema_id = EXCLUDED.tema_id
+            """, (
+                campana_id, cruda["ambito_id"], cruda["id"], cruda["fuente_id"], cruda["id_externo"],
+                cruda["plataforma"], props.get("capa") if props.get("capa") in ("redes", "medios") else "redes",
+                cruda["fecha_post"], cruda["autor"], cruda["titulo"], cruda["texto"], cruda["url"], cruda["followers"],
+                props.get("reach"), props.get("interacciones"),
+                sent_score, sent_label,
+                props.get("sentimiento_fuente") if props.get("sentimiento_fuente") in ("positivo", "negativo", "neutral") else None,
+                tema_id, candidato_id,
+            ))
+
+        if candidato_id is None:
+            # Es conversación general pero no de un candidato: no va a sus gráficas.
+            cur.execute(f"""
+                UPDATE {SCHEMA}.mencion_cruda
+                SET estado='descartado', clasificado_en=now()
+                WHERE id=%s
+            """, (cruda["id"],))
+            n_descartadas += 1
+            n_procesadas += 1
+            continue
+
         # 4) Insertar en la tabla final (dedup por ambito/fuente/id_externo).
         #    La capa y el sentimiento de la fuente vienen en props (Onclusive: noticias → 'medios';
         #    su tono va aparte del recalculado). Lo demás de props se conserva en la mención.
         capa = props.get("capa") if props.get("capa") in ("redes", "medios") else "redes"
         sent_fuente = props.get("sentimiento_fuente") if props.get("sentimiento_fuente") in ("positivo", "negativo", "neutral") else None
-        props_final = {k: v for k, v in props.items() if k not in ("candidato_id", "capa", "sentimiento_fuente")}
+        props_final = {k: v for k, v in props.items() if k not in ("candidato_id", "capa", "sentimiento_fuente", "conversacion")}
         cur.execute(f"""
             INSERT INTO {SCHEMA}.mencion_candidato
               (ambito_id, campana_id, fuente_id, id_externo, plataforma, capa,
