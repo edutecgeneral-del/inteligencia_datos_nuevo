@@ -9,8 +9,13 @@ import { useState, useEffect } from "react";
  * Devuelve { identidad, cargando, error }; el consumidor espera a !cargando.
  *
  * Orden de resolución de la clave:
+ *   0) campanaId (campaña elegida en el tablero, con sesión): la marca del cliente de ESA
+ *      campaña; así el superusuario ve la del cliente que abre.
  *   1) sesion:true (usuario logueado)  2) ?cliente=N / clienteId
  *   3) ?municipio=N / municipioId      4) sesión por defecto
+ *
+ * La identidad trae 'origen': 'cliente' (Administración → Identidad gráfica) o 'ambito'
+ * (respaldo). esMarcaCliente() dice si se muestran el logo y el nombre visible.
  *
  * Fija en :root: --ident-primario, --ident-secundario, --ident-login,
  * --ident-acento, --ident-fuente. El CSS las consume con fallback.
@@ -56,18 +61,28 @@ function cargarFuente(url, familia) {
   if (link.href !== url) link.href = url;
 }
 
+/** ¿La identidad es la marca propia del cliente (y no el respaldo por ámbito)? */
+export function esMarcaCliente(ide) {
+  return ide?.origen === "cliente";
+}
+
 function aplicarIdentidad(ide) {
   if (!ide) return;
   const root = document.documentElement;
-  if (ide.color_primario) root.style.setProperty("--ident-primario", ide.color_primario);
-  if (ide.color_secundario) root.style.setProperty("--ident-secundario", ide.color_secundario);
-  if (ide.color_login) root.style.setProperty("--ident-login", ide.color_login);
-  if (ide.color_acento) root.style.setProperty("--ident-acento", ide.color_acento);
+  // Al cambiar de campaña (y de cliente) se quita lo que la identidad nueva no trae,
+  // para que no se quede el color del cliente anterior.
+  const fijar = (variable, valor) => valor ? root.style.setProperty(variable, valor) : root.style.removeProperty(variable);
+  fijar("--ident-primario", ide.color_primario);
+  fijar("--ident-secundario", ide.color_secundario);
+  fijar("--ident-login", ide.color_login);
+  fijar("--ident-acento", ide.color_acento);
   if (ide.tipografia) cargarFuente(ide.tipografia_url, ide.tipografia);
+  else root.style.removeProperty("--ident-fuente");
 }
 
 export function useIdentidad(opts) {
   const clienteId = typeof opts === "object" ? opts?.clienteId : null;
+  const campanaId = typeof opts === "object" ? opts?.campanaId : null;
   const municipioId = typeof opts === "number" ? opts : opts?.municipioId;
   const forzarSesion = typeof opts === "object" ? opts?.sesion === true : false;
 
@@ -78,7 +93,8 @@ export function useIdentidad(opts) {
   const cli = clienteId ?? clienteDesdeURL();
   const mun = municipioId ?? municipioDesdeURL();
   let query;
-  if (forzarSesion) query = "sesion=1";
+  if (campanaId) query = `campana=${campanaId}`;
+  else if (forzarSesion) query = "sesion=1";
   else if (cli) query = `cliente=${cli}`;
   else if (mun) query = `municipio=${mun}`;
   else query = "sesion=1";

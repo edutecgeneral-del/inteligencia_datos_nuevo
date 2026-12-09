@@ -192,6 +192,29 @@
 .app-miga-actual { color: var(--gam-ink-3, #8a7f76); }
 .app-miga-campana { margin-left: 8px; color: var(--gam-ink-3, #8a7f76); text-transform: none; }
 .app-topbar-derecha { display: flex; align-items: center; gap: 18px; }
+/* Marca del cliente en el encabezado (Administración → Identidad gráfica): logo de
+   máx. 140 × 28 px y nombre visible. Solo aparece con la marca propia del cliente. */
+.app-topbar-izq { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.app-marca {
+  display: flex; align-items: center; gap: 10px; min-width: 0; flex-shrink: 1;
+  padding-right: 16px; border-right: 1px solid var(--gam-border, #e5dfd8);
+}
+.app-marca-logo { display: block; width: auto; height: auto; max-height: 28px; max-width: 140px; object-fit: contain; }
+.app-marca-nombre {
+  font-family: var(--ident-fuente, inherit);
+  font-size: 13px; font-weight: 700; color: var(--gam-ink, #1a1614);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px;
+}
+/* Campaña archivada (solo lectura) */
+.app-solo-lectura {
+  margin-left: 8px; padding: 2px 8px; border-radius: 999px;
+  background: #FAF0DF; color: #8a5a10; border: 1px solid #E9C98F;
+  letter-spacing: 0.04em; white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .app-marca-nombre { display: none; }
+  .app-marca { padding-right: 10px; }
+}
 .app-usuario { font-size: 13px; font-weight: 600; color: var(--gam-ink-soft, #453e3a); }
 .app-cerrar {
   appearance: none; background: none; border: none; padding: 0; cursor: pointer;

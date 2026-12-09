@@ -84,11 +84,13 @@
 }
 
 /* ── identidad ── */
-.adm-prev { border: 2px solid; border-radius: 12px; overflow: hidden; max-width: 460px; }
-.adm-prev-barra { display: flex; align-items: center; gap: 12px; padding: 12px 16px; color: #fff; min-height: 52px; }
-.adm-prev-barra img { max-height: 34px; max-width: 120px; object-fit: contain; background: #fff; border-radius: 6px; padding: 3px; }
-.adm-prev-sinlogo { font-size: 12px; opacity: .8; border: 1px dashed rgba(255,255,255,.6); border-radius: 6px; padding: 6px 8px; }
-.adm-prev-nombre { font-weight: 700; font-size: 15px; }
+.adm-prev { border: 2px solid; border-radius: 12px; overflow: hidden; max-width: 620px; }
+.adm-prev-barra { display: flex; align-items: center; gap: 12px; padding: 12px 16px; color: #1a1614; min-height: 52px; background: #fff; border-bottom: 1px solid #e5dfd8; }
+.adm-prev-barra img { flex-shrink: 0; display: block; width: auto; height: auto; max-height: 28px; max-width: 140px; object-fit: contain; }
+.adm-prev-sinlogo { font-size: 12px; color: #8a7f76; border: 1px dashed #c8bfb4; border-radius: 6px; padding: 5px 8px; }
+.adm-prev-nombre { font-weight: 700; font-size: 13px; padding-right: 12px; border-right: 1px solid #e5dfd8; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-prev-migas { font-family: var(--font-mono, monospace); font-size: 10.5px; letter-spacing: .14em; white-space: nowrap; flex-shrink: 0; }
+.adm-prev-migas span { color: #c8bfb4; margin: 0 4px; }
 .adm-prev-cuerpo { display: flex; gap: 12px; padding: 14px 16px; background: #fff; align-items: center; }
 .adm-prev-boton { color: #fff; border-radius: 8px; padding: 6px 14px; font-size: 13px; font-weight: 600; }
 .adm-prev-acento { border: 1px solid; border-radius: 8px; padding: 5px 12px; font-size: 13px; font-weight: 600; }

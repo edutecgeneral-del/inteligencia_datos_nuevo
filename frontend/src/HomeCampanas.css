@@ -41,6 +41,19 @@
   font-weight: 500;
 }
 
+/* Marca del cliente (Administración → Identidad gráfica): logo de máx. 220 × 48 px y nombre
+   visible. Solo aparece con la marca propia del cliente. */
+.hc-marca { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; min-width: 0; }
+.hc-marca-logo { display: block; width: auto; height: auto; max-height: 48px; max-width: 220px; object-fit: contain; }
+.hc-marca-nombre { font-size: 16px; font-weight: 700; color: var(--ident-primario, #922140); line-height: 1.2; }
+
+/* Avisos: campaña archivada / sin campañas disponibles */
+.hc-aviso-archivo {
+  margin: 16px 32px 0; padding: 10px 14px; border-radius: 8px;
+  background: #FAF0DF; border: 1px solid #E9C98F; color: #6b4a12; font-size: 14px; line-height: 1.45;
+}
+@media (min-width: 1504px) { .hc-aviso-archivo { max-width: 1376px; margin: 16px auto 0; } }
+
 /* Botones de usuario / cerrar sesión (arriba a la derecha) */
 .hc-acciones { display: flex; gap: 12px; flex-shrink: 0; }
 .hc-btn-user, .hc-btn-salir {

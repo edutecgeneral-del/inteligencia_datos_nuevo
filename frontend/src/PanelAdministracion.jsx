@@ -132,7 +132,10 @@ function FormCliente({ cliente, onGuardado }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
 
   async function guardar(e) {
-    e.preventDefault(); setGuardando(true); setError(null);
+    e.preventDefault();
+    if (cliente?.activo && !f.activo && !window.confirm(
+      `¿Desactivar a «${cliente.nombre}»? Nadie de su equipo podrá entrar a sus campañas (ni con usuario ni con código) hasta que lo vuelvas a activar.`)) return;
+    setGuardando(true); setError(null);
     try {
       const d = cliente
         ? await pedir(`/clientes/${cliente.id}`, { metodo: "PUT", cuerpo: f })
@@ -155,7 +158,13 @@ function FormCliente({ cliente, onGuardado }) {
         </Campo>
       </div>
       {cliente && (
-        <label className="adm-check"><input type="checkbox" checked={f.activo} onChange={set("activo")} /> Cliente activo</label>
+        <div>
+          <label className="adm-check"><input type="checkbox" checked={f.activo} onChange={set("activo")} /> Cliente activo</label>
+          <div className="adm-ayuda">
+            Si lo desactivas, nadie de su equipo (administradores, coordinadores ni capturistas) puede entrar a sus
+            campañas, ni en el tablero ni en la app de campo. Tú, como superusuario, las sigues viendo. No se borra nada.
+          </div>
+        </div>
       )}
       {error && <div className="adm-error">{error}</div>}
       <div className="adm-acciones">
@@ -172,16 +181,23 @@ const COLORES = [
   { k: "color_acento", et: "Acento", ayuda: "Detalles y resaltados." },
   { k: "color_login", et: "Fondo del login", ayuda: "Color de fondo de la pantalla de entrada." },
 ];
+// Medidas: ver el manual de Administración (§5.4). El encabezado muestra el logo en máx.
+// 140 × 28 px, el inicio en máx. 220 × 48 px y el login a 300 px de ancho (220 en celular).
 const IMAGENES = [
-  { k: "logo", col: "logo_url", et: "Logo", ayuda: "Se muestra en el encabezado del tablero." },
-  { k: "logo_login", col: "logo_login_url", et: "Logo del login", ayuda: "Si no se define, se usa el logo." },
-  { k: "textura", col: "textura_url", et: "Textura del login", ayuda: "Imagen de fondo o patrón." },
+  { k: "logo", col: "logo_url", et: "Logo",
+    ayuda: "Encabezado del tablero (máx. 140 × 28 px) e inicio (máx. 220 × 48 px); respaldo del login. Recomendado: horizontal, 900 px de ancho, fondo transparente." },
+  { k: "logo_login", col: "logo_login_url", et: "Logo del login",
+    ayuda: "Logo grande del login, 300 px de ancho y alto automático. Si no se define, se usa el logo. Recomendado: 900 × 300 px, horizontal." },
+  { k: "textura", col: "textura_url", et: "Textura del login",
+    ayuda: "Franja izquierda del login: 30 % del ancho (máx. 460 px) por todo el alto; se recorta, no se repite. Recomendado: 920 × 2400 px." },
 ];
 
 function FormIdentidad({ cliente, onGuardado }) {
   const ide = cliente.identidad || {};
   const [f, setF] = useState({
-    nombre_display: ide.nombre_display ?? cliente.nombre,
+    // Con identidad ya guardada se respeta un nombre vacío (el logo ya dice el nombre);
+    // solo la primera vez se propone el nombre del cliente.
+    nombre_display: cliente.identidad ? (ide.nombre_display ?? "") : cliente.nombre,
     color_primario: ide.color_primario ?? "", color_secundario: ide.color_secundario ?? "",
     color_acento: ide.color_acento ?? "", color_login: ide.color_login ?? "",
     tipografia: ide.tipografia ?? "", tipografia_url: ide.tipografia_url ?? "",
@@ -222,10 +238,12 @@ function FormIdentidad({ cliente, onGuardado }) {
 
   return (
     <form className="adm-form" onSubmit={guardar}>
+      {/* Vista previa del encabezado del tablero: logo (máx. 140 × 28 px) y nombre visible. */}
       <div className="adm-prev" style={{ borderColor: primario }}>
-        <div className="adm-prev-barra" style={{ background: primario }}>
+        <div className="adm-prev-barra">
           {logo ? <img src={logo} alt="" /> : <span className="adm-prev-sinlogo">Sin logo</span>}
-          <span className="adm-prev-nombre">{f.nombre_display || cliente.nombre}</span>
+          {f.nombre_display && <span className="adm-prev-nombre">{f.nombre_display}</span>}
+          <span className="adm-prev-migas" style={{ color: primario }}>INICIO <span>/</span> TERRITORIO</span>
         </div>
         <div className="adm-prev-cuerpo">
           <span className="adm-prev-boton" style={{ background: primario }}>Botón</span>
@@ -233,7 +251,7 @@ function FormIdentidad({ cliente, onGuardado }) {
         </div>
       </div>
 
-      <Campo etiqueta="Nombre visible" ayuda="Así aparece el cliente en el tablero y en el login.">
+      <Campo etiqueta="Nombre visible" ayuda="Aparece junto al logo en el encabezado del tablero y en el inicio, bajo el logo del login y en la pestaña del navegador. Déjalo vacío si el logo ya dice el nombre.">
         <input value={f.nombre_display} onChange={set("nombre_display")} maxLength={120} />
       </Campo>
 
@@ -589,10 +607,13 @@ function Archivar({ campana, onHecho }) {
   }
   return (
     <div className="adm-form">
-      <p className="adm-ayuda">Archivar no borra nada. La campaña deja de ser activa y se puede reactivar después.</p>
+      <p className="adm-ayuda">
+        Archivar no borra nada y se puede reactivar después. Mientras esté archivada nadie captura ni edita
+        (tampoco el superusuario) y la app de campo deja de aceptar capturas de esta campaña.
+      </p>
       <div className="adm-radios adm-radios-col">
-        <label><input type="radio" checked={modo === "solo_lectura"} onChange={() => setModo("solo_lectura")} /> <b>Solo lectura</b>: su equipo la sigue viendo, pero no captura.</label>
-        <label><input type="radio" checked={modo === "oculta"} onChange={() => setModo("oculta")} /> <b>Oculta</b>: desaparece de la lista de campañas de su equipo.</label>
+        <label><input type="radio" checked={modo === "solo_lectura"} onChange={() => setModo("solo_lectura")} /> <b>Solo lectura</b>: su equipo la sigue viendo y consultando.</label>
+        <label><input type="radio" checked={modo === "oculta"} onChange={() => setModo("oculta")} /> <b>Oculta</b>: desaparece para su equipo y nadie de él puede entrar. Tú la sigues viendo.</label>
       </div>
       {error && <div className="adm-error">{error}</div>}
       <div className="adm-acciones"><button className="adm-btn" onClick={archivar}>Archivar campaña</button></div>

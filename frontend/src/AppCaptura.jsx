@@ -61,6 +61,8 @@ export default function AppCaptura({ capturistaInicial = null }) {
   const [modulos, setModulos] = useState(capturistaInicial?.modulos || []);
   const [moduloActivo, setModuloActivo] = useState(null); // siempre pasa por el selector
   const [verificando, setVerificando] = useState(!capturistaInicial);
+  // Por qué se cerró la sesión de código (p. ej. la campaña se archivó en Administración).
+  const [avisoSesion, setAvisoSesion] = useState(null);
 
   // Entró por login (contexto ya dado) → no hay que buscar nada.
   const modoLogin = !!capturistaInicial;
@@ -83,6 +85,8 @@ export default function AppCaptura({ capturistaInicial = null }) {
       .then((d) => {
         if (d.ok && d.capturista) {
           recibirCapturista(d.capturista, d.modulos || []);
+        } else if (d.error) {
+          setAvisoSesion(d.error);
         }
       })
       .catch(() => {})
@@ -121,7 +125,7 @@ export default function AppCaptura({ capturistaInicial = null }) {
         Tu usuario no tiene una membresía de campaña para capturar.
       </div>;
     }
-    return <AccesoCodigo onAcceso={(cap) => {
+    return <AccesoCodigo aviso={avisoSesion} onAcceso={(cap) => {
       recibirCapturista(cap, cap.modulos || []);
     }} />;
   }

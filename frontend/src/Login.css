@@ -33,11 +33,19 @@
   max-width: 440px;
 }
 
+.login-marca { margin-bottom: 48px; }
 .login-logo {
   display: block;
   height: auto;
   max-width: 300px;
-  margin-bottom: 48px;
+}
+/* Nombre visible del cliente bajo el logo (Administración → Identidad gráfica) */
+.login-marca-nombre {
+  margin-top: 14px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ident-primario, #56132C);
 }
 
 .login-form { display: flex; flex-direction: column; }
@@ -131,7 +139,9 @@
 @media (max-width: 720px) {
   .login-lateral { display: none; }
   .login-panel { padding: 32px 20px; }
-  .login-logo { max-width: 220px; margin-bottom: 36px; }
+  .login-logo { max-width: 220px; }
+  .login-marca { margin-bottom: 36px; }
+  .login-marca-nombre { font-size: 16px; }
 }
 
 /* Pantalla neutra mientras carga la identidad (evita el flash de marca) */

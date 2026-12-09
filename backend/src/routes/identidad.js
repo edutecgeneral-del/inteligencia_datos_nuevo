@@ -12,7 +12,13 @@
 // GET /api/identidad?cliente=N     → identidad del cliente (cascada a su ámbito)
 // GET /api/identidad?municipio=N   → identidad del ámbito (comportamiento original)
 // GET /api/identidad?sesion=1      → identidad del cliente del usuario logueado
+// GET /api/identidad?campana=N     → identidad del cliente de la campaña elegida en el tablero
+//                                    (con sesión y acceso a la campaña; si no, como ?sesion=1)
 // GET /api/identidad               → fallback a municipio 1 (GAM)
+//
+// Todas las respuestas llevan 'origen': 'cliente' (marca del cliente, Administración →
+// Identidad gráfica) o 'ambito' (respaldo por territorio). El logo y el nombre visible del
+// encabezado del tablero y el nombre bajo el logo del login solo se muestran con 'cliente'.
 import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
 
@@ -32,13 +38,15 @@ function formaCliente(row) {
     textura_url: row.textura_url,
     tipografia: row.tipografia,
     tipografia_url: row.tipografia_url,
+    origen: "cliente",
   };
 }
 
 router.get("/identidad", async (req, res) => {
   const clienteId = parseInt(req.query.cliente, 10);
   const municipioId = parseInt(req.query.municipio, 10);
-  const porSesion = req.query.sesion === "1";
+  const campanaId = parseInt(req.query.campana, 10);
+  const porSesion = req.query.sesion === "1" || Number.isInteger(campanaId);
 
   try {
     // 1) Por CLIENTE explícito → resolver con cascada (cliente → ámbito)
@@ -51,6 +59,23 @@ router.get("/identidad", async (req, res) => {
       );
       if (r.rows.length) return res.json({ ok: true, identidad: formaCliente(r.rows[0]) });
       // si el cliente no tiene identidad propia, caemos a su ámbito abajo (necesita resolver ámbito)
+    }
+
+    // 1b) Por CAMPAÑA elegida (con sesión y acceso a ella) → su cliente, con cascada a su ámbito.
+    //     Así el superusuario, que no tiene membresía, ve la marca de la campaña que abre.
+    if (Number.isInteger(campanaId) && campanaId > 0 && req.usuario?.id) {
+      try {
+        const r = await pool.query(
+          `SELECT CASE WHEN (${SCHEMA}.usuario_permisos($1, $2)->>'tiene_acceso')::boolean
+                       THEN ${SCHEMA}.identidad_campana($2) END AS ide`,
+          [req.usuario.id, campanaId]
+        );
+        if (r.rows[0]?.ide) return res.json({ ok: true, identidad: r.rows[0].ide });
+      } catch (e) {
+        // Sin la migración admin_acceso_identidad aún no existe identidad_campana: se sigue
+        // con la identidad de la sesión, como antes.
+        console.error("✗ /api/identidad?campana:", e.message);
+      }
     }
 
     // 2) Por SESIÓN → resolver la identidad del usuario logueado (cliente con cascada)
@@ -76,7 +101,7 @@ router.get("/identidad", async (req, res) => {
     if (!r.rows.length) {
       return res.status(404).json({ ok: false, error: "Sin identidad configurada" });
     }
-    res.json({ ok: true, identidad: r.rows[0] });
+    res.json({ ok: true, identidad: { ...r.rows[0], origen: "ambito" } });
   } catch (err) {
     console.error("✗ /api/identidad:", err.message);
     res.status(500).json({ ok: false, error: err.message });

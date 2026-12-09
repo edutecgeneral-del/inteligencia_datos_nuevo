@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./Login.css";
-import { useIdentidad } from "./useIdentidad.js";
+import { useIdentidad, esMarcaCliente } from "./useIdentidad.js";
 
 /*
  * Login — layout del diseño de Figma (Tablero Electoral), responsivo y
@@ -38,6 +38,12 @@ export default function Login({ onLogin }) {
   const textura = identidad?.textura_url || `${BASE}marca/login-textura-guinda.png`;
   const logo = identidad?.logo_login_url || identidad?.logo_url || `${BASE}marca/gam-marca-horizontal.png`;
   const nombreMarca = identidad?.nombre_display || "Alcaldía Gustavo A. Madero";
+  // Nombre visible del cliente (Administración → Identidad gráfica): se escribe bajo el logo
+  // y va en la pestaña del navegador. Solo con la marca propia del cliente (?cliente=N).
+  const nombreVisible = esMarcaCliente(identidad) ? identidad?.nombre_display : null;
+  useEffect(() => {
+    document.title = nombreVisible ? `${nombreVisible} · Tablero Electoral` : "Tablero Electoral";
+  }, [nombreVisible]);
 
   async function ingresar() {
     setError(null);
@@ -85,7 +91,10 @@ export default function Login({ onLogin }) {
       {/* Panel derecho: logo + formulario */}
       <main className="login-panel">
         <div className="login-contenido">
-          <img className="login-logo" src={logo} alt={nombreMarca} />
+          <div className="login-marca">
+            <img className="login-logo" src={logo} alt={nombreMarca} />
+            {nombreVisible && <div className="login-marca-nombre">{nombreVisible}</div>}
+          </div>
 
           <div className="login-form">
             <label className="login-label" htmlFor="usuario">Usuario</label>

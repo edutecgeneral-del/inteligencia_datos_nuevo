@@ -24,7 +24,8 @@
 import { useState, useEffect } from "react";
 import Login from "./Login";
 import Home from "./Home";
-import { useIdentidad } from "./useIdentidad.js";
+import { useIdentidad, esMarcaCliente } from "./useIdentidad.js";
+import MarcaCliente from "./MarcaCliente.jsx";
 import HomeCampanas from "./HomeCampanas";
 import PanelSeguridad from "./PanelSeguridad";
 import PanelProteccionCivil from "./PanelProteccionCivil";
@@ -99,10 +100,24 @@ function AppPlataforma() {
   const [vista, setVista] = useState("home");
   const [activo, setActivo] = useState(null); // pilar o módulo completo
 
-  // Identidad gráfica: mientras hay sesión, se resuelve por el usuario logueado
-  // (su cliente) para mantener la marca (p. ej. Morena) en todo el sistema, sin
-  // depender del ?cliente= de la URL. Sin sesión, el hook cae a URL/default.
-  useIdentidad(usuario ? { sesion: true } : undefined);
+  // Campañas con acceso al tablero. Tablero de Campañas: por sistema o por membresía con
+  // consulta. El acceso 'total' del admin global no cuenta aquí, para que un admin de
+  // Gestión siga entrando a Gestión.
+  const campanas = campanasDelTablero(contexto);
+  const esCampanas = !!usuario && (usuario.sistema === "campanas" || campanas.some((c) => c.alcance !== "total"));
+
+  // Identidad gráfica: en Campañas, la del cliente de la CAMPAÑA ELEGIDA (así el
+  // superusuario ve la marca del cliente que abre); sin campaña, la del usuario logueado.
+  // Sin sesión, el hook cae a URL/default (lo resuelve el Login).
+  const { identidad } = useIdentidad(
+    !usuario ? undefined : esCampanas && campana ? { campanaId: campana.id } : { sesion: true });
+
+  // Pestaña del navegador con el nombre visible del cliente.
+  useEffect(() => {
+    if (!esCampanas) return;
+    const nombre = esMarcaCliente(identidad) ? identidad?.nombre_display : null;
+    document.title = nombre ? `${nombre} · Tablero Electoral` : "Tablero Electoral";
+  }, [esCampanas, identidad]);
 
   useEffect(() => {
     fetch(`${API}/api/auth/me`, { credentials: "include" })
@@ -115,8 +130,7 @@ function AppPlataforma() {
       .finally(() => setVerificando(false));
   }, []);
 
-  // Campañas con acceso al tablero y elección de la inicial al cambiar la sesión.
-  const campanas = campanasDelTablero(contexto);
+  // Elección de la campaña inicial al cambiar la sesión.
   useEffect(() => {
     const c = campanaInicial(campanasDelTablero(contexto));
     fijarCampana(c);
@@ -168,15 +182,11 @@ function AppPlataforma() {
     return <Login onLogin={alIniciarSesion} />;
   }
 
-  // Tablero de Campañas: por sistema o por membresía con consulta. El acceso 'total' del
-  // admin global no cuenta aquí, para que un admin de Gestión siga entrando a Gestión.
-  const esCampanas = usuario.sistema === "campanas" || campanas.some((c) => c.alcance !== "total");
-
   // Home según el sistema del usuario.
   if (vista === "home") {
     return esCampanas
       ? <HomeCampanas usuario={usuario} contexto={contexto} onAbrirModulo={abrir} onCerrarSesion={cerrarSesion}
-          campanas={campanas} campana={campana} onCambiarCampana={cambiarCampana} />
+          campanas={campanas} campana={campana} onCambiarCampana={cambiarCampana} identidad={identidad} />
       : <Home usuario={usuario} onAbrirPilar={abrir} onCerrarSesion={cerrarSesion} />;
   }
 
@@ -196,6 +206,7 @@ function AppPlataforma() {
       <TableroHeader
         item={activo}
         usuario={usuario}
+        identidad={esCampanas ? identidad : null}
         campana={porCampana ? campana : null}
         onInicio={irHome}
         onCerrarSesion={cerrarSesion}
@@ -214,16 +225,25 @@ function AppPlataforma() {
   );
 }
 
-// Barra superior del tablero: migas de pan + usuario + cerrar sesión.
-function TableroHeader({ item, usuario, campana, onInicio, onCerrarSesion }) {
+// Barra superior del tablero: marca del cliente (logo y nombre visible, de Administración →
+// Identidad gráfica) + migas de pan + aviso de campaña archivada + usuario + cerrar sesión.
+function TableroHeader({ item, usuario, identidad, campana, onInicio, onCerrarSesion }) {
   return (
     <header className="app-topbar">
-      <nav className="app-migas">
-        <button className="app-miga-link" onClick={onInicio}>INICIO</button>
-        <span className="app-miga-sep">/</span>
-        <span className="app-miga-actual">{(item?.nombre || "").toUpperCase()}</span>
-        {campana && <span className="app-miga-campana">· {campana.nombre}</span>}
-      </nav>
+      <div className="app-topbar-izq">
+        <MarcaCliente identidad={identidad} clase="app-marca" />
+        <nav className="app-migas">
+          <button className="app-miga-link" onClick={onInicio}>INICIO</button>
+          <span className="app-miga-sep">/</span>
+          <span className="app-miga-actual">{(item?.nombre || "").toUpperCase()}</span>
+          {campana && <span className="app-miga-campana">· {campana.nombre}</span>}
+          {campana?.solo_lectura && (
+            <span className="app-solo-lectura" title="La campaña está archivada: se puede consultar, pero nadie captura ni edita.">
+              Archivada · solo lectura
+            </span>
+          )}
+        </nav>
+      </div>
       <div className="app-topbar-derecha">
         <span className="app-usuario">{usuario?.nombre || usuario?.usuario}</span>
         <button className="app-cerrar" onClick={onCerrarSesion}>CERRAR SESIÓN</button>

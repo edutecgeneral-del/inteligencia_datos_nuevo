@@ -20,9 +20,9 @@ function formatea(raw) {
   return limpio.length > 4 ? `${limpio.slice(0, 4)}-${limpio.slice(4)}` : limpio;
 }
 
-export default function AccesoCodigo({ onAcceso }) {
+export default function AccesoCodigo({ onAcceso, aviso = null }) {
   const [codigo, setCodigo] = useState("");
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(aviso);
   const [cargando, setCargando] = useState(false);
 
   const codigoLimpio = codigo.replace(/[^A-Za-z0-9]/g, "");

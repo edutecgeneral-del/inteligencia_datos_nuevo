@@ -62,6 +62,19 @@ export const PERMISO_TERRITORIO = "editar";
 export const PERMISO_MODULOS = "configurar";
 
 /**
+ * Por qué no hay acceso (motivo de core.usuario_permisos). En Administración, el
+ * superusuario puede desactivar un cliente o archivar una campaña:
+ *   · cliente inactivo  → su equipo no entra a ninguna de sus campañas;
+ *   · campaña «oculta»  → su equipo no la ve ni entra;
+ *   · campaña archivada → nadie captura ni edita (solo se consulta), ni el superusuario.
+ */
+export const MENSAJE_SIN_ACCESO = {
+  cliente_inactivo: "El acceso de este cliente está suspendido. Habla con el administrador del sistema.",
+  campana_oculta: "Esta campaña está archivada y ya no está disponible.",
+  campana_archivada: "La campaña está archivada: solo se puede consultar. Para volver a capturar o editar hay que reactivarla en Administración.",
+};
+
+/**
  * Autorización por CAMPAÑA para el panel de Campañas (modelo de roles nuevo).
  * Se usa después de requiereAuth:
  *   router.post("/ruta", requiereAuth, requierePermiso("editar"), handler)
@@ -94,9 +107,13 @@ export function requierePermiso(permiso = null) {
       );
       const ctx = r.rows[0]?.ctx;
       if (!ctx?.tiene_acceso) {
-        return res.status(403).json({ ok: false, error: "Sin acceso a esta campaña" });
+        return res.status(403).json({ ok: false, error: MENSAJE_SIN_ACCESO[ctx?.motivo] || "Sin acceso a esta campaña", motivo: ctx?.motivo });
       }
       if (permiso && !ctx.permisos?.[permiso]) {
+        // Campaña archivada: solo se consulta (core.usuario_permisos quita las escrituras).
+        if (ctx.solo_lectura) {
+          return res.status(403).json({ ok: false, error: MENSAJE_SIN_ACCESO.campana_archivada, motivo: "campana_archivada" });
+        }
         return res.status(403).json({ ok: false, error: "Sin permiso para esta acción" });
       }
       req.contexto = { campana_id: campanaId, ...ctx };

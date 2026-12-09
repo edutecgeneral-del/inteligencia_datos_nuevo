@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { useIdentidad } from "./useIdentidad";
+import MarcaCliente from "./MarcaCliente.jsx";
 import IconoModulo from "./IconoModulo";
 import "./HomeCampanas.css";
 
@@ -44,14 +44,13 @@ const IconUser = () => (
 // Fase 1: recibe las campañas con acceso al tablero y la elegida. Con varias muestra un
 // selector; con una, solo su nombre. Al cambiar, App fija la campaña y remonta los paneles.
 export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion,
-                                       campanas = [], campana = null, onCambiarCampana }) {
+                                       campanas = [], campana = null, onCambiarCampana, identidad = null }) {
   const [modulos, setModulos] = useState([]);
   const [estado, setEstado] = useState("cargando");
   const [busqueda, setBusqueda] = useState("");
   const [grupo, setGrupo] = useState("ejes"); // "ejes" | "config" (solo con botones)
 
-  // Identidad por sesión (usuario logueado) — mantiene la marca del cliente.
-  const { identidad } = useIdentidad(usuario ? { sesion: true } : undefined);
+  // La identidad (marca del cliente de la campaña elegida) la resuelve App y llega por prop.
 
   useEffect(() => {
     let vivo = true;
@@ -90,6 +89,7 @@ export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion,
       <div className="hc-header">
         <div className="hc-topline">
           <div>
+            <MarcaCliente identidad={identidad} clase="hc-marca" />
             <div className="hc-eyebrow">Tablero Electoral</div>
             <h1 className="hc-titulo">Sistema de monitoreo estratégico</h1>
             <p className="hc-subtitulo">Los siete ejes de la campaña, del diagnóstico a la jornada electoral</p>
@@ -102,6 +102,8 @@ export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion,
                   {campanas.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.cliente?.nombre ? `${c.cliente.nombre} · ` : ""}{c.nombre}
+                      {c.solo_lectura ? ` (archivada${c.archivado_modo === "oculta" ? ", oculta" : ""})` : ""}
+                      {c.cliente_activo === false ? " (cliente inactivo)" : ""}
                     </option>
                   ))}
                 </select>
@@ -144,6 +146,19 @@ export default function HomeCampanas({ usuario, onAbrirModulo, onCerrarSesion,
           </div>
         </div>
       </div>
+
+      {campana?.solo_lectura && (
+        <div className="hc-aviso-archivo" role="status">
+          <b>Campaña archivada.</b> Puedes consultar todos sus módulos, pero nadie captura ni edita.
+          Para volver a trabajarla, el superusuario la reactiva en Administración.
+        </div>
+      )}
+      {!campanas.length && (
+        <div className="hc-aviso-archivo" role="status">
+          <b>No tienes campañas disponibles.</b> Puede que la campaña se haya archivado o que el acceso
+          de tu cliente esté suspendido. Habla con el administrador de tu campaña.
+        </div>
+      )}
 
       <div className="hc-linea" />
 

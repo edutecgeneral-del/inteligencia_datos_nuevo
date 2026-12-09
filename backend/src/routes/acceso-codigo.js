@@ -15,6 +15,7 @@ import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
 import { verifyPassword } from "../auth/password.js";
 import { emitirToken, verificarToken, COOKIE_NOMBRE, opcionesCookie } from "../auth/token.js";
+import { MENSAJE_SIN_ACCESO } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -58,6 +59,15 @@ async function contextoCapturista(usuarioId) {
   );
   const row = r.rows[0];
   if (!row || !row.memb_activa || !row.user_activo) return null;
+
+  // Cliente inactivo o campaña archivada (Administración): la app de campo ya no captura.
+  if (row.campana_id) {
+    const p = (await pool.query(`SELECT ${SCHEMA}.usuario_permisos($1, $2) AS ctx`, [usuarioId, row.campana_id])).rows[0]?.ctx;
+    if (!p?.tiene_acceso || !p.permisos?.capturar) {
+      const motivo = p?.motivo || (p?.solo_lectura ? "campana_archivada" : null);
+      if (motivo) return { bloqueo: MENSAJE_SIN_ACCESO[motivo] || "Sin acceso a esta campaña", motivo };
+    }
+  }
 
   // Módulos de captura que este ROL puede ver. Los de "campo" son para todos
   // (rol_minimo capturista); los de "gestion" (rutas, metas) solo si el orden del
@@ -142,6 +152,14 @@ router.post("/acceso/codigo", async (req, res) => {
       if (!pinOk) return res.status(401).json({ ok: false, error: "PIN incorrecto" });
     }
 
+    // El contexto se arma antes de abrir sesión: si la campaña está archivada o el
+    // cliente inactivo, no se entrega cookie.
+    const capturista = await contextoCapturista(row.uid);
+    if (!capturista) return invalido();
+    if (capturista.bloqueo) {
+      return res.status(403).json({ ok: false, error: capturista.bloqueo, motivo: capturista.motivo });
+    }
+
     const token = emitirToken({
       id: row.uid, usuario: row.usuario, rol: row.rol, municipio_id: row.municipio_id, via: "campo",
     });
@@ -149,8 +167,6 @@ router.post("/acceso/codigo", async (req, res) => {
     pool.query(`UPDATE ${SCHEMA}.usuarios SET ultimo_acceso = now() WHERE id = $1`, [row.uid])
       .catch(() => {});
 
-    const capturista = await contextoCapturista(row.uid);
-    if (!capturista) return invalido();
     res.json({ ok: true, capturista });
   } catch (e) {
     console.error("✗ acceso/codigo:", e.message);
@@ -170,6 +186,7 @@ router.get("/acceso/me", async (req, res) => {
       ? await contextoCapturistaEnCampana(payload.sub, campanaId)
       : await contextoCapturista(payload.sub);
     if (!capturista) return res.json({ ok: false });
+    if (capturista.bloqueo) return res.json({ ok: false, error: capturista.bloqueo, motivo: capturista.motivo });
     res.json({ ok: true, capturista, modulos: capturista.modulos });
   } catch (e) {
     console.error("✗ acceso/me:", e.message);
