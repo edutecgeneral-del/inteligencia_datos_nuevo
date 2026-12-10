@@ -1,0 +1,9 @@
+# Solo entran package.json, package-lock.json y src/ (ver Dockerfile).
+node_modules
+.env
+.env.*
+*.env
+archivos_privados
+scripts
+._*
+.DS_Store

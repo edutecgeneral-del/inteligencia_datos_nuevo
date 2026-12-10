@@ -122,7 +122,7 @@ if (UPLOAD_URL_BASE.startsWith("/")) {
 // El deploy la compara con el commit del repo para confirmar que el servidor que contesta
 // (directo y a través de nginx) es el que acaba de arrancar con el código nuevo.
 const CODIGO = (() => {
-  let commit = "desconocido";
+  let commit = process.env.INTELI_RELEASE_COMMIT || "desconocido";
   try {
     commit = execSync("git rev-parse --short HEAD", { cwd: dirname(fileURLToPath(import.meta.url)), stdio: ["ignore", "pipe", "ignore"] })
       .toString().trim() || commit;
