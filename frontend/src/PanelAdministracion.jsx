@@ -124,7 +124,7 @@ export default function PanelAdministracion() {
 }
 
 // ───────────────────────────────────────────────── Enlace de entrada del cliente
-// /inteli_datos/<ámbito>-<id cliente> (p. ej. dl30-8): abre el login con la identidad gráfica del
+// /<ámbito>-<id cliente> (p. ej. /dl30-8): abre el login con la identidad gráfica del
 // cliente y, al entrar, su campaña en ese ámbito. Uno por ámbito donde el cliente tiene campañas
 // visibles. El número es el id del cliente (no su nombre). Entrar sigue pidiendo usuario y contraseña.
 function EnlacesCliente({ cliente, avisar }) {

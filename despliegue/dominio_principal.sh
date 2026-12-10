@@ -31,4 +31,4 @@ else
   echo '  · sin cambios (ya apuntaba o no está la página de mudanza)'
 fi" < /dev/null
 
-verde "✓ Dominio principal: https://$DOMINIO_VISIBLE/inteli_datos/"
+verde "✓ Dominio principal: https://$DOMINIO_VISIBLE/"

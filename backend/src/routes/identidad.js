@@ -10,7 +10,7 @@
 // (?municipio=N o ?cliente=N). Solo expone identidad visual pública, nada sensible.
 //
 // GET /api/identidad?cliente=N     → identidad del cliente (cascada a su ámbito)
-// GET /api/identidad?enlace=dl30-8 → identidad del enlace de entrada del cliente: /inteli_datos/<ámbito>-<cliente>
+// GET /api/identidad?enlace=dl30-8 → identidad del enlace de entrada del cliente: /<ámbito>-<cliente>
 //                                    (cliente con respaldo del ÁMBITO DEL ENLACE; trae cliente_id y ambito_id)
 // GET /api/identidad?municipio=N   → identidad del ámbito (comportamiento original)
 // GET /api/identidad?sesion=1      → identidad del cliente del usuario logueado
@@ -64,7 +64,7 @@ router.get("/identidad", async (req, res) => {
       // si el cliente no tiene identidad propia, caemos a su ámbito abajo (necesita resolver ámbito)
     }
 
-    // 1a) Por ENLACE de entrada del cliente (/inteli_datos/dl30-8) → su marca, o la del ámbito del enlace.
+    // 1a) Por ENLACE de entrada del cliente (/dl30-8) → su marca, o la del ámbito del enlace.
     //     Si el enlace no existe se sigue con lo demás (sesión o identidad por defecto).
     if (/^[a-z0-9]{1,30}-[0-9]{1,9}$/.test(enlace)) {
       try {

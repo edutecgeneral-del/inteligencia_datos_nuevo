@@ -12,7 +12,7 @@ import { useState, useEffect } from "react";
  *   0) campanaId (campaña elegida en el tablero, con sesión): la marca del cliente de ESA
  *      campaña; así el superusuario ve la del cliente que abre.
  *   1) sesion:true (usuario logueado)  2) ?cliente=N / clienteId
- *   2b) enlace de entrada del cliente en la ruta: /inteli_datos/<ámbito>-<id cliente> (p. ej. dl30-8)
+ *   2b) enlace de entrada del cliente en la ruta: /<ámbito>-<id cliente> (p. ej. /dl30-8)
  *   3) ?municipio=N / municipioId      4) sesión por defecto
  *
  * La identidad trae 'origen': 'cliente' (Administración → Identidad gráfica) o 'ambito'
@@ -48,7 +48,7 @@ export function clienteDesdeURL() {
 
 /**
  * Enlace de entrada del cliente: primer tramo de la ruta tras la base, con forma <ámbito>-<id cliente>
- * (p. ej. /inteli_datos/dl30-8 o /inteli_datos/dl30-8/campo). null si la URL no trae enlace.
+ * (p. ej. /dl30-8 o /dl30-8/campo). null si la URL no trae enlace.
  */
 export function enlaceDesdeURL() {
   if (typeof window === "undefined") return null;

@@ -95,7 +95,7 @@ function AppPlataforma() {
   const [contexto, setContexto] = useState(null); // membresías/roles del usuario (o null)
   const [verificando, setVerificando] = useState(true);
   const [campana, setCampana] = useState(null);    // campaña elegida (de contexto.campanas)
-  // Enlace de entrada del cliente (/inteli_datos/dl30-8): { cliente_id, ambito_id } para elegir su campaña.
+  // Enlace de entrada del cliente (/dl30-8): { cliente_id, ambito_id } para elegir su campaña.
   const [delEnlace, setDelEnlace] = useState(null);
 
   // Navegación por estado. 'home' o la clave de un pilar/módulo.

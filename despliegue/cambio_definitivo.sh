@@ -68,6 +68,6 @@ fi
 remoto despliegue/remoto_cambio_nuevo.sh activar
 
 echo
-verde "✓ Cambio definitivo hecho. El Tablero opera en https://$DOMINIO_VISIBLE/inteli_datos/ con su propia base."
+verde "✓ Cambio definitivo hecho. El Tablero opera en https://$DOMINIO_VISIBLE/ con su propia base."
 echo  "  · Supabase quedó intacto (solo lectura de hoy en adelante; no se borra nada)."
 echo  "  · Cambios de base desde ahora:  ./migrar.sh archivo.sql   (ensayo)  →  --aplicar"
