@@ -7,19 +7,26 @@ DIR_REMOTO="/opt/inteli-datos"                # proyecto Docker «inteli-datos»
 DOMINIO="campana360.agoraabierta.com.mx"      # dominio principal
 DOMINIO_ENE="xn--campaa360-p6a.agoraabierta.com.mx"   # campaña360 (con ñ) → redirige al principal
 RAMA="dev"
+
+# Servidor viejo (srv1581940): solo para el cambio definitivo y su reversa.
+VPS_VIEJO="root@srv1581940.hstgr.cloud"
 CONSERVAR_VERSIONES=5                         # versiones propias que se guardan en el servidor
 
 # Una sola conexión SSH por corrida (si tu llave pide contraseña, la pide una vez).
 SSH_OPTS=(-o ControlMaster=auto -o "ControlPath=$HOME/.ssh/cm-inteli-%r@%h:%p" -o ControlPersist=120 -o ServerAliveInterval=30)
 
 sshv() { ssh "${SSH_OPTS[@]}" "$VPS" "$@"; }
+sshviejo() { ssh "${SSH_OPTS[@]}" "$VPS_VIEJO" "$@"; }
 
 # remoto <script local> [args…] — copia el script a releases/herramientas/ y lo corre allá.
 # (Se sube como archivo en vez de «bash -s» para que ningún comando del script se coma su propio texto.)
-remoto() {
-  local s="$1"; shift
+remoto() { _remoto sshv "$@"; }
+remotoviejo() { _remoto sshviejo "$@"; }
+_remoto() {
+  local con="$1" s="$2"; shift 2
   local d="$DIR_REMOTO/releases/herramientas" n; n="$(basename "$s")"
-  sshv "mkdir -p -m 700 '$d' && cat > '$d/$n'" < "$s"
+  [[ $con == sshviejo ]] && d="/root/inteli-cambio"
+  "$con" "mkdir -p -m 700 '$d' && cat > '$d/$n'" < "$s"
   local args=""; for a in "$@"; do args+=" $(printf '%q' "$a")"; done
-  sshv "CONSERVAR_VERSIONES=${CONSERVAR_VERSIONES:-5} bash '$d/$n'$args" < /dev/null
+  "$con" "CONSERVAR_VERSIONES=${CONSERVAR_VERSIONES:-5} bash '$d/$n'$args" < /dev/null
 }
