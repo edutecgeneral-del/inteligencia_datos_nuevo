@@ -170,3 +170,13 @@
 .adm-tabla tr.inactivo td { opacity: .6; }
 .adm-tabla-acc { white-space: nowrap; display: flex; gap: 6px; justify-content: flex-end; }
 .adm-subtit { font-size: 15px; margin: 6px 0 10px; }
+
+/* Enlace de entrada del cliente (/inteli_datos/<ámbito>-<id cliente>) */
+.adm-enlaces { border: 1px solid var(--bd); border-radius: 10px; padding: 10px 14px; margin: 0 0 16px; background: #fafaf7; }
+.adm-enlaces-tit { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--tn); margin-bottom: 6px; }
+.adm-enlace { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; min-width: 0; }
+.adm-enlace-amb { font-size: 12px; font-weight: 600; color: var(--tn); white-space: nowrap; }
+.adm-enlace-url { flex: 1; min-width: 0; font-size: 13px; background: #fff; border: 1px solid var(--bd); border-radius: 7px;
+  padding: 6px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: all; }
+.adm-btn-chico { padding: 5px 11px; font-size: 13px; text-decoration: none; }
+@media (max-width: 640px) { .adm-enlace { flex-wrap: wrap; } .adm-enlace-url { flex-basis: 100%; } }

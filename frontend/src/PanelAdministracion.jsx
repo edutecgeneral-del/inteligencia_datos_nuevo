@@ -11,6 +11,7 @@
 // Los ámbitos no se crean aquí: llevan cartografía y se cargan en la base.
 import { useEffect, useMemo, useState } from "react";
 import { rutaAsset } from "./useIdentidad.js";
+import { dominioLegible } from "./dominio.js";
 import "./PanelAdministracion.css";
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:3001") + "/api/admin";
@@ -106,6 +107,7 @@ export default function PanelAdministracion() {
         ) : cliente ? (
           <>
             <h2 className="adm-tit">{cliente.nombre}{!cliente.activo && <span className="adm-chip gris">Inactivo</span>}</h2>
+            <EnlacesCliente cliente={cliente} avisar={avisar} />
             <div className="adm-tabs">
               {PESTANAS.map((p) => (
                 <button key={p.clave} className={"adm-tab" + (pestana === p.clave ? " on" : "")} onClick={() => setPestana(p.clave)}>{p.nombre}</button>
@@ -117,6 +119,44 @@ export default function PanelAdministracion() {
           </>
         ) : <div className="adm-vacio">Elige un cliente.</div>}
       </section>
+    </div>
+  );
+}
+
+// ───────────────────────────────────────────────── Enlace de entrada del cliente
+// /inteli_datos/<ámbito>-<id cliente> (p. ej. dl30-8): abre el login con la identidad gráfica del
+// cliente y, al entrar, su campaña en ese ámbito. Uno por ámbito donde el cliente tiene campañas
+// visibles. El número es el id del cliente (no su nombre). Entrar sigue pidiendo usuario y contraseña.
+function EnlacesCliente({ cliente, avisar }) {
+  // Con el dominio legible (campaña360, no su forma xn--…), para copiarlo y mandarlo así.
+  const base = `${window.location.protocol}//${dominioLegible(window.location.host)}${import.meta.env.BASE_URL}`;
+  const enlaces = cliente.enlaces || [];
+  async function copiar(url) {
+    try { await navigator.clipboard.writeText(url); avisar("Enlace copiado"); }
+    catch { window.prompt("Copia el enlace:", url); }
+  }
+  return (
+    <div className="adm-enlaces">
+      <div className="adm-enlaces-tit">Enlace de entrada</div>
+      {!enlaces.length ? (
+        <p className="adm-ayuda">Se genera al crear la primera campaña del cliente (uno por ámbito).</p>
+      ) : enlaces.map((e) => {
+        const url = base + e.ruta;
+        return (
+          <div className="adm-enlace" key={e.ruta}>
+            {enlaces.length > 1 && <span className="adm-enlace-amb">{e.ambito}</span>}
+            <code className="adm-enlace-url" title={url}>{url}</code>
+            <button className="adm-btn adm-btn-sec adm-btn-chico" onClick={() => copiar(url)}>Copiar</button>
+            <a className="adm-btn adm-btn-sec adm-btn-chico" href={url} target="_blank" rel="noopener noreferrer">Abrir</a>
+          </div>
+        );
+      })}
+      {!!enlaces.length && (
+        <p className="adm-ayuda">
+          Abre el inicio de sesión con la identidad gráfica del cliente y, al entrar, su campaña.
+          {!cliente.activo && " Mientras el cliente esté inactivo, su equipo no puede entrar."}
+        </p>
+      )}
     </div>
   );
 }

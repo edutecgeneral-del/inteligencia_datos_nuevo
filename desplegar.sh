@@ -88,5 +88,5 @@ verde "  ✓ subida y huella OK"
 azul "▶ 3/3  Publicando en el servidor…"
 remoto despliegue/remoto_desplegar.sh desplegar "$COMMIT" "$CORTO" "$DOMINIO"
 
-verde "✓ Listo: $CORTO en https://$DOMINIO/inteli_datos/  ·  recarga con Ctrl+Shift+R."
+verde "✓ Listo: $CORTO en https://$DOMINIO_VISIBLE/inteli_datos/  ·  recarga con Ctrl+Shift+R."
 echo  "  Si algo no te gusta:  ./desplegar.sh --deshacer"

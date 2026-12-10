@@ -9,11 +9,11 @@
 # El cambio completo:
 #   1) PRUEBA      conexión a Supabase desde srv2200047 y columnas de core/geo idénticas
 #   2) CONGELAR    servidor viejo: comenta sus crones de ingesta, detiene inteli-backend (pm2) y su
-#                  /inteli_datos redirige a campana360. Supabase queda intacto como archivo histórico.
+#                  /inteli_datos redirige a campaña360. Supabase queda intacto como archivo histórico.
 #   3) CARGAR      srv2200047: copia TODOS los datos de core y geo de Supabase a la base local en una
 #                  sola transacción, verificada tabla por tabla (si no cuadra, ROLLBACK). Respaldo antes.
 #   4) ACTIVAR     srv2200047: llaves de monitoreo, timers de ingesta encendidos, Gestión con ventana de
-#                  72 h, e inteligenciaelectoral.agoraabierta.com.mx redirige a campana360.
+#                  72 h, e inteligenciaelectoral.agoraabierta.com.mx redirige a campaña360.
 #
 # Las contraseñas (Supabase, SocialVault, Brandwatch) pasan de un servidor al otro por SSH a través de
 # tu WSL sin mostrarse ni guardarse aquí; en srv2200047 viven en /run (memoria) y se borran al terminar.
@@ -68,6 +68,6 @@ fi
 remoto despliegue/remoto_cambio_nuevo.sh activar
 
 echo
-verde "✓ Cambio definitivo hecho. El Tablero opera en https://$DOMINIO/inteli_datos/ con su propia base."
+verde "✓ Cambio definitivo hecho. El Tablero opera en https://$DOMINIO_VISIBLE/inteli_datos/ con su propia base."
 echo  "  · Supabase quedó intacto (solo lectura de hoy en adelante; no se borra nada)."
 echo  "  · Cambios de base desde ahora:  ./migrar.sh archivo.sql   (ensayo)  →  --aplicar"

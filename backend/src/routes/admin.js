@@ -10,7 +10,7 @@
 // Los ámbitos NO se dan de alta aquí: llevan su cartografía y se cargan en la base.
 //
 //   GET  /api/admin/catalogos                 ámbitos, elecciones, partidos
-//   GET  /api/admin/clientes                  clientes + identidad + campañas + admins
+//   GET  /api/admin/clientes                  clientes + identidad + campañas + admins + enlaces de entrada
 //   POST /api/admin/clientes                  crear cliente
 //   PUT  /api/admin/clientes/:id              editar cliente
 //   PUT  /api/admin/clientes/:id/identidad    guardar identidad (imágenes como data URL)
@@ -125,7 +125,15 @@ router.get("/admin/clientes", ...soloSuper, async (_req, res) => {
                                       WHERE m.campana_id = ca.id AND m.activo AND m.eliminado IS NOT TRUE)
                       ) ORDER BY ca.estado, ca.creado_en DESC)
                  FROM ${SCHEMA}.campana ca JOIN ${SCHEMA}.ambito a ON a.id = ca.ambito_id
-                WHERE ca.cliente_id = c.id), '[]'::jsonb) AS campanas
+                WHERE ca.cliente_id = c.id), '[]'::jsonb) AS campanas,
+             -- Enlaces de entrada: uno por ámbito donde el cliente tiene campañas visibles.
+             COALESCE((
+               SELECT jsonb_agg(jsonb_build_object('ambito_id', e.id, 'ambito', e.nombre, 'ruta', e.ruta) ORDER BY e.nombre)
+                 FROM (SELECT DISTINCT a.id, a.nombre, a.slug || '-' || c.id AS ruta
+                         FROM ${SCHEMA}.campana ca JOIN ${SCHEMA}.ambito a ON a.id = ca.ambito_id
+                        WHERE ca.cliente_id = c.id
+                          AND NOT (ca.estado = 'archivada' AND ca.archivado_modo = 'oculta')) e
+             ), '[]'::jsonb) AS enlaces
         FROM ${SCHEMA}.cliente c
         LEFT JOIN ${SCHEMA}.cliente_identidad ci ON ci.cliente_id = c.id
        ORDER BY c.activo DESC, c.nombre`);

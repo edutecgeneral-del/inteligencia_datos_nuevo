@@ -1,11 +1,14 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034  # variables que usan los scripts que hacen «source» de este archivo
 # despliegue/config.sh — datos del servidor de producción (srv2200047 · Hostinger).
-# Lo leen desplegar.sh, migrar.sh y despliegue/dominio_campana360.sh. Sin secretos.
+# Lo leen desplegar.sh, migrar.sh y los scripts de despliegue/. Sin secretos.
 VPS="root@srv2200047.hstgr.cloud"
 DIR_REMOTO="/opt/inteli-datos"                # proyecto Docker «inteli-datos»
-DOMINIO="campana360.agoraabierta.com.mx"      # dominio principal
-DOMINIO_ENE="xn--campaa360-p6a.agoraabierta.com.mx"   # campaña360 (con ñ) → redirige al principal
+# Dominio principal: campaña360 (con ñ). En DNS, Caddy y curl va en su forma ASCII (punycode);
+# el navegador lo muestra como campaña360. La versión sin ñ redirige a esta.
+DOMINIO="xn--campaa360-p6a.agoraabierta.com.mx"
+DOMINIO_VISIBLE="campaña360.agoraabierta.com.mx"
+DOMINIO_ALTERNO="campana360.agoraabierta.com.mx"     # sin ñ → redirige al principal
 RAMA="dev"
 
 # Servidor viejo (srv1581940): solo para el cambio definitivo y su reversa.

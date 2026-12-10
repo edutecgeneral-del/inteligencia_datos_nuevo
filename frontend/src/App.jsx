@@ -24,7 +24,7 @@
 import { useState, useEffect } from "react";
 import Login from "./Login";
 import Home from "./Home";
-import { useIdentidad, esMarcaCliente } from "./useIdentidad.js";
+import { useIdentidad, esMarcaCliente, enlaceDesdeURL } from "./useIdentidad.js";
 import MarcaCliente from "./MarcaCliente.jsx";
 import HomeCampanas from "./HomeCampanas";
 import PanelSeguridad from "./PanelSeguridad";
@@ -95,6 +95,8 @@ function AppPlataforma() {
   const [contexto, setContexto] = useState(null); // membresías/roles del usuario (o null)
   const [verificando, setVerificando] = useState(true);
   const [campana, setCampana] = useState(null);    // campaña elegida (de contexto.campanas)
+  // Enlace de entrada del cliente (/inteli_datos/dl30-8): { cliente_id, ambito_id } para elegir su campaña.
+  const [delEnlace, setDelEnlace] = useState(null);
 
   // Navegación por estado. 'home' o la clave de un pilar/módulo.
   const [vista, setVista] = useState("home");
@@ -130,12 +132,25 @@ function AppPlataforma() {
       .finally(() => setVerificando(false));
   }, []);
 
-  // Elección de la campaña inicial al cambiar la sesión.
+  // Si se entró por el enlace de un cliente, se resuelve una vez a qué cliente y ámbito apunta.
   useEffect(() => {
-    const c = campanaInicial(campanasDelTablero(contexto));
+    const enlace = enlaceDesdeURL();
+    if (!enlace) return;
+    fetch(`${API}/api/identidad?enlace=${encodeURIComponent(enlace)}`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        const ide = d?.identidad;
+        if (d?.ok && ide?.enlace && ide.cliente_id) setDelEnlace({ cliente_id: ide.cliente_id, ambito_id: ide.ambito_id });
+      })
+      .catch(() => { /* sin enlace: se elige la campaña como siempre */ });
+  }, []);
+
+  // Elección de la campaña inicial al cambiar la sesión (o al resolverse el enlace del cliente).
+  useEffect(() => {
+    const c = campanaInicial(campanasDelTablero(contexto), delEnlace);
     fijarCampana(c);
     setCampana(c);
-  }, [contexto]);
+  }, [contexto, delEnlace]);
 
   function cambiarCampana(id) {
     const c = campanas.find((x) => x.id === Number(id));

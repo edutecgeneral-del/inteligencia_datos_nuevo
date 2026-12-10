@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # despliegue/remoto_cambio_viejo.sh — corre DENTRO de srv1581940 (el servidor viejo).
 #
-#   bash remoto_cambio_viejo.sh congelar    ← deja de escribir en Supabase y manda a la gente a campana360
+#   bash remoto_cambio_viejo.sh congelar    ← deja de escribir en Supabase y manda a la gente a campaña360
 #   bash remoto_cambio_viejo.sh revertir    ← deja todo como estaba antes de congelar
 #
 # Congelar (solo toca lo del Tablero; gam-ci, disomi, caem, Aristóteles y lo demás no se tocan):
@@ -9,12 +9,12 @@
 #   2) aparta /etc/cron.d/inteli_privados
 #   3) espera a que termine un orquestador de monitoreo que esté corriendo
 #   4) detiene el proceso pm2 «inteli-backend» (deja de escribir en Supabase)
-#   5) cambia /var/www/inteli_datos por una página que redirige a https://campana360…/inteli_datos/
+#   5) cambia /var/www/inteli_datos por una página que redirige a https://campaña360…/inteli_datos/
 # Todo lo que cambia queda respaldado en /root/inteli-cambio/antes/. Supabase NO se toca.
 set -euo pipefail
 umask 077
 
-DOM="campana360.agoraabierta.com.mx"
+DOM="xn--campaa360-p6a.agoraabierta.com.mx"   # campaña360 (con ñ), en punycode
 B=/root/inteli-cambio/antes
 WEB=/var/www/inteli_datos
 MARCA='#CAMBIO-CAMPANA360# '

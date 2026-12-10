@@ -10,6 +10,8 @@
 // (?municipio=N o ?cliente=N). Solo expone identidad visual pública, nada sensible.
 //
 // GET /api/identidad?cliente=N     → identidad del cliente (cascada a su ámbito)
+// GET /api/identidad?enlace=dl30-8 → identidad del enlace de entrada del cliente: /inteli_datos/<ámbito>-<cliente>
+//                                    (cliente con respaldo del ÁMBITO DEL ENLACE; trae cliente_id y ambito_id)
 // GET /api/identidad?municipio=N   → identidad del ámbito (comportamiento original)
 // GET /api/identidad?sesion=1      → identidad del cliente del usuario logueado
 // GET /api/identidad?campana=N     → identidad del cliente de la campaña elegida en el tablero
@@ -47,6 +49,7 @@ router.get("/identidad", async (req, res) => {
   const municipioId = parseInt(req.query.municipio, 10);
   const campanaId = parseInt(req.query.campana, 10);
   const porSesion = req.query.sesion === "1" || Number.isInteger(campanaId);
+  const enlace = typeof req.query.enlace === "string" ? req.query.enlace.trim().toLowerCase() : "";
 
   try {
     // 1) Por CLIENTE explícito → resolver con cascada (cliente → ámbito)
@@ -59,6 +62,18 @@ router.get("/identidad", async (req, res) => {
       );
       if (r.rows.length) return res.json({ ok: true, identidad: formaCliente(r.rows[0]) });
       // si el cliente no tiene identidad propia, caemos a su ámbito abajo (necesita resolver ámbito)
+    }
+
+    // 1a) Por ENLACE de entrada del cliente (/inteli_datos/dl30-8) → su marca, o la del ámbito del enlace.
+    //     Si el enlace no existe se sigue con lo demás (sesión o identidad por defecto).
+    if (/^[a-z0-9]{1,30}-[0-9]{1,9}$/.test(enlace)) {
+      try {
+        const r = await pool.query(`SELECT ${SCHEMA}.identidad_enlace($1) AS ide`, [enlace]);
+        if (r.rows[0]?.ide) return res.json({ ok: true, identidad: r.rows[0].ide });
+      } catch (e) {
+        // Sin la migración enlaces_cliente aún no existe identidad_enlace.
+        console.error("✗ /api/identidad?enlace:", e.message);
+      }
     }
 
     // 1b) Por CAMPAÑA elegida (con sesión y acceso a ella) → su cliente, con cascada a su ámbito.

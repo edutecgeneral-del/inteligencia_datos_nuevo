@@ -19,7 +19,7 @@ umask 077
 P=/opt/inteli-datos
 C="$P/releases/cambio"
 S=/run/inteli-cambio
-DOM="campana360.agoraabierta.com.mx"
+DOM="xn--campaa360-p6a.agoraabierta.com.mx"   # campaña360 (con ñ), en punycode
 VIEJO_DOM="inteligenciaelectoral.agoraabierta.com.mx"
 CADDY=escuchagam-caddy-1
 TS="$(date +%Y%m%dT%H%M%S)"

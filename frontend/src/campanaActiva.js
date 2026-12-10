@@ -18,11 +18,21 @@ export function campanasDelTablero(contexto) {
   return (contexto?.campanas || []).filter((c) => c?.permisos?.consultar);
 }
 
-/** Elige la campaña inicial: la última usada si sigue disponible; si no, la primera. */
-export function campanaInicial(campanas) {
+/**
+ * Elige la campaña inicial: la última usada si sigue disponible; si no, la primera.
+ * Si se entró por el enlace de un cliente (preferencia { cliente_id, ambito_id }), manda ese cliente
+ * en ese ámbito: la última usada si es de él; si no, su primera campaña. Si el usuario no tiene
+ * campañas de ese cliente, se elige como siempre.
+ */
+export function campanaInicial(campanas, preferencia = null) {
   if (!campanas?.length) return null;
   let guardada = null;
   try { guardada = Number(localStorage.getItem(CLAVE)); } catch { /* sin storage */ }
+  if (preferencia?.cliente_id) {
+    const delEnlace = campanas.filter((c) => c.cliente?.id === preferencia.cliente_id &&
+      (!preferencia.ambito_id || c.ambito?.id === preferencia.ambito_id));
+    if (delEnlace.length) return delEnlace.find((c) => c.id === guardada) || delEnlace[0];
+  }
   return campanas.find((c) => c.id === guardada) || campanas[0];
 }
 
