@@ -10,6 +10,7 @@ DOMINIO="xn--campaa360-p6a.agoraabierta.com.mx"
 DOMINIO_VISIBLE="campaña360.agoraabierta.com.mx"
 DOMINIO_ALTERNO="campana360.agoraabierta.com.mx"     # sin ñ → redirige al principal
 RAMA="dev"
+REMOTO_GIT="origin"                           # GitHub: edutecgeneral-del/inteligencia_datos_nuevo
 
 # Servidor viejo (srv1581940): solo para el cambio definitivo y su reversa.
 VPS_VIEJO="root@srv1581940.hstgr.cloud"

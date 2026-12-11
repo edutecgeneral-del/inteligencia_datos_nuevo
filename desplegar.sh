@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 #
-# desplegar.sh — Publica el Tablero en srv2200047 directo desde tu WSL (sin GitHub).
+# desplegar.sh — Publica el Tablero: tu WSL → GitHub → srv2200047.
 #
-#   ./desplegar.sh "lo que cambiaste"     commit local + publicar
+#   ./desplegar.sh "lo que cambiaste"     commit local + push a GitHub + publicar en el servidor
 #   ./desplegar.sh --deshacer             regresa al estado previo al último despliegue
 #   ./desplegar.sh --estado               qué versión está corriendo y cuáles hay guardadas
-#   ./desplegar.sh --respaldar-repo       copia TODO el historial de git al servidor (hazlo cada semana)
+#   ./desplegar.sh --respaldar-repo       copia TODO el historial de git también al servidor (opcional)
 #
 # Flujo:
-#   1) En tu WSL: valida la rama, hace commit (git queda como historial local) y empaca SOLO
-#      backend/, frontend/ e ingesta/ de ese commit (sin node_modules ni archivos de Mac).
-#   2) Lo sube por SSH a /opt/inteli-datos/releases/<commit>/ y comprueba su huella.
-#   3) En el servidor (despliegue/remoto_desplegar.sh): build del frontend en un contenedor de Node,
+#   1) En tu WSL: valida la rama y hace commit.
+#   2) GitHub: git push a origin/dev y comprueba que GitHub quedó en ese mismo commit. Si el push
+#      falla (sin red, o alguien subió cambios antes), se detiene: NO se publica nada.
+#   3) Empaca SOLO backend/, frontend/ e ingesta/ de ese commit (sin node_modules ni archivos de Mac),
+#      lo sube por SSH a /opt/inteli-datos/releases/<commit>/ y comprueba su huella.
+#      (El servidor no necesita credenciales de GitHub: recibe exactamente el commit que ya está allá.)
+#   4) En el servidor (despliegue/remoto_desplegar.sh): build del frontend en un contenedor de Node,
 #      imagen nueva del API (e ingesta si cambió), respaldo de lo actual, cambio, reinicio y
 #      verificación de /api/version. Si la versión nueva no contesta bien, se deshace sola.
 #
@@ -57,7 +60,7 @@ esac
 MSG="$1"
 
 # ── 1) Lado WSL ──
-azul "▶ 1/3  Validando repo local…"
+azul "▶ 1/4  Validando repo local…"
 RAMA_ACTUAL="$(git rev-parse --abbrev-ref HEAD)"
 [[ "$RAMA_ACTUAL" == "$RAMA" ]] || { rojo "Estás en '$RAMA_ACTUAL', no en '$RAMA'."; exit 1; }
 for f in backend/Dockerfile backend/package-lock.json frontend/package-lock.json frontend/.env.production despliegue/remoto_desplegar.sh; do
@@ -73,19 +76,30 @@ fi
 COMMIT="$(git rev-parse HEAD)"; CORTO="$(git rev-parse --short=7 HEAD)"
 echo "  · commit $CORTO — $(git log -1 --format=%s)"
 
+# ── 2) GitHub ──
+azul "▶ 2/4  Subiendo a GitHub ($REMOTO_GIT/$RAMA)…"
+if ! git push -q "$REMOTO_GIT" "$RAMA"; then
+  rojo "  ✗ No se pudo subir a GitHub. No se publicó nada en el servidor."
+  rojo "    Si dice «rejected»: alguien subió cambios antes →  git pull --rebase $REMOTO_GIT $RAMA  y vuelve a correr."
+  exit 1
+fi
+EN_GITHUB="$(git ls-remote "$REMOTO_GIT" "refs/heads/$RAMA" | cut -f1)"
+[[ "$EN_GITHUB" == "$COMMIT" ]] || { rojo "  ✗ GitHub quedó en ${EN_GITHUB:0:7}, no en $CORTO. No se publicó nada."; exit 1; }
+verde "  ✓ GitHub en $CORTO"
+
 PAQ="$(mktemp --suffix=.tar.gz)"; trap 'rm -f "$PAQ"' EXIT
 git archive --format=tar.gz -o "$PAQ" "$COMMIT" backend frontend ingesta
 SUMA="$(sha256sum "$PAQ" | cut -d' ' -f1)"
 
-# ── 2) Subir ──
-azul "▶ 2/3  Subiendo la versión ($(du -h "$PAQ" | cut -f1)) a $VPS…"
+# ── 3) Subir al servidor ──
+azul "▶ 3/4  Subiendo la versión ($(du -h "$PAQ" | cut -f1)) a $VPS…"
 R="$DIR_REMOTO/releases/$COMMIT"
 sshv "mkdir -p -m 700 '$R' && cat > '$R/fuente.tar.gz' && echo '$SUMA  $R/fuente.tar.gz' | sha256sum -c --quiet" < "$PAQ" \
   || { rojo "  ✗ La subida falló o llegó incompleta. No se tocó nada en el servidor."; exit 1; }
 verde "  ✓ subida y huella OK"
 
-# ── 3) Publicar en el servidor ──
-azul "▶ 3/3  Publicando en el servidor…"
+# ── 4) Publicar en el servidor ──
+azul "▶ 4/4  Publicando en el servidor…"
 remoto despliegue/remoto_desplegar.sh desplegar "$COMMIT" "$CORTO" "$DOMINIO"
 
 verde "✓ Listo: $CORTO en https://$DOMINIO_VISIBLE/  ·  recarga con Ctrl+Shift+R."
