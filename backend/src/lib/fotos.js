@@ -90,3 +90,41 @@ export function borrarFotosLocales(urls) {
   }
   return n;
 }
+
+/**
+ * Copia una imagen de identidad para OTRO cliente, de modo que las dos queden independientes.
+ *   · Si la imagen es un archivo subido (bajo UPLOAD_URL_BASE), se duplica el archivo en
+ *     <subcarpeta>/<nombreBase>.<ext> y se devuelve la URL de la copia.
+ *   · Si es un recurso fijo del sistema (p. ej. «marca/morena/logo.svg», viene con la app y no se
+ *     edita ni se borra desde Administración) o una URL externa, se devuelve tal cual.
+ * Devuelve { url } o { error }. No lanza.
+ */
+export function copiarImagenIdentidad(url, subcarpeta, nombreBase) {
+  if (!url) return { url: null };
+  let base;
+  try { base = new URL(UPLOAD_URL_BASE, "http://local").pathname.replace(/\/+$/, ""); }
+  catch { base = "/uploads"; }
+  let ruta = String(url);
+  try {
+    if (/^https?:\/\//i.test(ruta)) {
+      const x = new URL(ruta);
+      if (/^https?:\/\//i.test(UPLOAD_URL_BASE) && !UPLOAD_URL_BASE.startsWith(x.origin)) return { url };
+      ruta = x.pathname;
+    }
+  } catch { return { url }; }
+  if (!ruta.startsWith(base + "/")) return { url };
+  try {
+    const raiz = path.resolve(UPLOAD_DIR);
+    const origen = path.resolve(raiz, decodeURIComponent(ruta.slice(base.length + 1)));
+    if (!origen.startsWith(raiz + path.sep)) return { error: "Ruta de imagen inválida" };
+    if (!fs.existsSync(origen)) return { error: "No se encontró el archivo de la imagen original" };
+    const carpeta = path.join(UPLOAD_DIR, subcarpeta);
+    fs.mkdirSync(carpeta, { recursive: true });
+    const archivo = `${nombreBase}${path.extname(origen).toLowerCase()}`;
+    fs.copyFileSync(origen, path.join(carpeta, archivo));
+    return { url: `${UPLOAD_URL_BASE.replace(/\/+$/, "")}/${subcarpeta}/${archivo}` };
+  } catch (e) {
+    console.error("✗ copiarImagenIdentidad:", e.message);
+    return { error: "No se pudo copiar la imagen" };
+  }
+}

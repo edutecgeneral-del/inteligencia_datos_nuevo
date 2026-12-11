@@ -14,6 +14,7 @@
 //   POST /api/admin/clientes                  crear cliente
 //   PUT  /api/admin/clientes/:id              editar cliente
 //   PUT  /api/admin/clientes/:id/identidad    guardar identidad (imágenes como data URL)
+//   POST /api/admin/clientes/:id/identidad/copiar  { desde }  copia independiente de la identidad de otro cliente
 //   GET  /api/admin/clientes/:id/admins       usuarios que ya administran campañas del cliente
 //   POST /api/admin/campanas                  crear campaña (+ su admin)
 //   PUT  /api/admin/campanas/:id              editar campaña (partido/umbrales piden confirmación)
@@ -29,7 +30,7 @@ import { Router } from "express";
 import { pool, SCHEMA } from "../db.js";
 import { requiereAuth, requiereSuperusuario } from "../middleware/auth.js";
 import { asignarContrasena } from "../lib/credenciales.js";
-import { guardarImagenIdentidad } from "../lib/fotos.js";
+import { guardarImagenIdentidad, copiarImagenIdentidad } from "../lib/fotos.js";
 import { PANEL_POR_DEFECTO } from "./campana-config.js";
 
 const router = Router();
@@ -226,6 +227,46 @@ router.put("/admin/clientes/:id/identidad", ...soloSuper, async (req, res) => {
        v.logo_url, v.logo_login_url, v.textura_url, v.tipografia, v.tipografia_url, v.activo]);
     res.json({ ok: true, identidad: v });
   } catch (e) { responderError(res, e, "identidad"); }
+});
+
+// Copia la identidad gráfica de otro cliente como identidad PROPIA de este: colores, tipografía,
+// logo, logo del login y textura. Las imágenes subidas se DUPLICAN en la carpeta de este cliente,
+// así que después cada uno se puede cambiar sin afectar al otro. El nombre visible no se copia
+// (se conserva el de este cliente). Reemplaza la identidad que tuviera.
+router.post("/admin/clientes/:id/identidad/copiar", ...soloSuper, async (req, res) => {
+  try {
+    const id = entero(req.params.id);
+    const desde = entero(req.body?.desde);
+    if (!desde || desde === id) throw new ErrorCaptura("Elige otro cliente de origen");
+    const cli = await pool.query(`SELECT 1 FROM ${SCHEMA}.cliente WHERE id = $1`, [id]);
+    if (!cli.rows.length) throw new ErrorCaptura("Cliente no encontrado", 404);
+    const src = (await pool.query(`SELECT * FROM ${SCHEMA}.cliente_identidad WHERE cliente_id = $1`, [desde])).rows[0];
+    if (!src) throw new ErrorCaptura("Ese cliente no tiene identidad gráfica propia");
+    const actual = (await pool.query(`SELECT nombre_display FROM ${SCHEMA}.cliente_identidad WHERE cliente_id = $1`, [id])).rows[0];
+
+    const sello = Date.now();
+    const v = {};
+    for (const [campo, columna] of Object.entries(IMAGENES)) {
+      const c = copiarImagenIdentidad(src[columna], `identidad/cliente_${id}`, `${campo}_copia_${sello}`);
+      if (c.error) throw new ErrorCaptura(`${campo.replace("_", " ")}: ${c.error}`);
+      v[columna] = c.url;
+    }
+    const r = await pool.query(
+      `INSERT INTO ${SCHEMA}.cliente_identidad AS ci
+         (cliente_id, nombre_display, color_primario, color_secundario, color_acento, color_login,
+          logo_url, logo_login_url, textura_url, tipografia, tipografia_url, activo, actualizado_en)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true, now())
+       ON CONFLICT (cliente_id) DO UPDATE SET
+         color_primario = EXCLUDED.color_primario, color_secundario = EXCLUDED.color_secundario,
+         color_acento = EXCLUDED.color_acento, color_login = EXCLUDED.color_login,
+         logo_url = EXCLUDED.logo_url, logo_login_url = EXCLUDED.logo_login_url,
+         textura_url = EXCLUDED.textura_url, tipografia = EXCLUDED.tipografia,
+         tipografia_url = EXCLUDED.tipografia_url, activo = true, actualizado_en = now()
+       RETURNING to_jsonb(ci.*) - 'cliente_id' AS identidad`,
+      [id, actual?.nombre_display ?? null, src.color_primario, src.color_secundario, src.color_acento,
+       src.color_login, v.logo_url, v.logo_login_url, v.textura_url, src.tipografia, src.tipografia_url]);
+    res.json({ ok: true, identidad: r.rows[0].identidad });
+  } catch (e) { responderError(res, e, "copiar identidad"); }
 });
 
 // Usuarios que ya administran alguna campaña del cliente (para reutilizarlos).

@@ -25,6 +25,17 @@ const IconOjo = ({ abierto }) => (
   </svg>
 );
 
+// ¿El color de fondo del login es oscuro? (luminancia relativa, WCAG) → textos claros encima.
+function esOscuro(hex) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return false;
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(m[1].slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.25;
+}
+
 export default function Login({ onLogin }) {
   const [usuario, setUsuario] = useState("");
   const [password, setPassword] = useState("");
@@ -35,9 +46,12 @@ export default function Login({ onLogin }) {
   // Identidad del cliente (de ?cliente=N / ?municipio=N en la URL, antes de autenticar).
   const { identidad, cargando: cargandoIdent } = useIdentidad();
   const BASE = import.meta.env.BASE_URL;
-  const textura = identidad?.textura_url || `${BASE}marca/login-textura-guinda.png`;
-  const logo = identidad?.logo_login_url || identidad?.logo_url || `${BASE}marca/gam-marca-horizontal.png`;
-  const nombreMarca = identidad?.nombre_display || "Alcaldía Gustavo A. Madero";
+  // Con identidad (del cliente o de su ámbito) se usa SOLO lo que trae: si no tiene logo o textura,
+  // el login queda neutro (nombre en texto y franja de color), sin heredar la marca de GAM.
+  // La marca de GAM queda solo como respaldo si el servidor no contestó la identidad.
+  const textura = identidad ? identidad.textura_url : `${BASE}marca/login-textura-guinda.png`;
+  const logo = identidad ? (identidad.logo_login_url || identidad.logo_url) : `${BASE}marca/gam-marca-horizontal.png`;
+  const nombreMarca = identidad?.nombre_display || (identidad ? "Tablero Electoral" : "Alcaldía Gustavo A. Madero");
   // Nombre visible del cliente (Administración → Identidad gráfica): se escribe bajo el logo
   // y va en la pestaña del navegador. Solo con la marca propia del cliente (?cliente=N).
   const nombreVisible = esMarcaCliente(identidad) ? identidad?.nombre_display : null;
@@ -80,20 +94,26 @@ export default function Login({ onLogin }) {
   }
 
   return (
-    <div className="login-root">
+    <div className={"login-root" + (esOscuro(identidad?.color_login) ? " login-fondo-oscuro" : "")}>
       {/* Franja lateral con el patrón del cliente */}
       <aside
-        className="login-lateral"
+        className={"login-lateral" + (textura ? "" : " login-lateral-neutra")}
         aria-hidden="true"
-        style={{ backgroundImage: `url("${textura}")` }}
+        style={textura ? { backgroundImage: `url("${textura}")` } : undefined}
       />
 
       {/* Panel derecho: logo + formulario */}
       <main className="login-panel">
         <div className="login-contenido">
           <div className="login-marca">
-            <img className="login-logo" src={logo} alt={nombreMarca} />
-            {nombreVisible && <div className="login-marca-nombre">{nombreVisible}</div>}
+            {logo ? (
+              <>
+                <img className="login-logo" src={logo} alt={nombreMarca} />
+                {nombreVisible && <div className="login-marca-nombre">{nombreVisible}</div>}
+              </>
+            ) : (
+              <div className="login-marca-texto">{nombreVisible || nombreMarca}</div>
+            )}
           </div>
 
           <div className="login-form">

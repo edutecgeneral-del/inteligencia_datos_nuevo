@@ -114,7 +114,9 @@ export default function PanelAdministracion() {
               ))}
             </div>
             {pestana === "datos" && <FormCliente key={cliente.id} cliente={cliente} onGuardado={async () => { await cargar(); avisar("Datos guardados"); }} />}
-            {pestana === "identidad" && <FormIdentidad key={cliente.id} cliente={cliente} onGuardado={async () => { await cargar(); avisar("Identidad guardada"); }} />}
+            {pestana === "identidad" && <FormIdentidad key={`${cliente.id}:${cliente.identidad?.actualizado_en || ""}`} cliente={cliente} clientes={clientes}
+              onGuardado={async () => { await cargar(); avisar("Identidad guardada"); }}
+              onCopiada={async (origen) => { await cargar(); avisar(`Identidad copiada de ${origen}`); }} />}
             {pestana === "campanas" && <Campanas key={cliente.id} cliente={cliente} catalogos={catalogos} onCambio={cargar} avisar={avisar} />}
           </>
         ) : <div className="adm-vacio">Elige un cliente.</div>}
@@ -232,7 +234,48 @@ const IMAGENES = [
     ayuda: "Franja izquierda del login: 30 % del ancho (máx. 460 px) por todo el alto; se recorta, no se repite. Recomendado: 920 × 2400 px." },
 ];
 
-function FormIdentidad({ cliente, onGuardado }) {
+// ───────────────────────────────────────────────── Copiar la identidad de otro cliente
+// La copia queda como identidad PROPIA de este cliente (las imágenes subidas se duplican):
+// después se puede cambiar cualquiera de los dos sin afectar al otro. El nombre visible no se copia.
+function CopiarIdentidad({ cliente, clientes, onCopiada }) {
+  const fuentes = (clientes || []).filter((c) => c.id !== cliente.id && c.identidad);
+  const [desde, setDesde] = useState("");
+  const [copiando, setCopiando] = useState(false);
+  const [error, setError] = useState(null);
+  if (!fuentes.length) return null;
+  async function copiar() {
+    const origen = fuentes.find((c) => String(c.id) === desde);
+    if (!origen) return;
+    const ok = window.confirm(
+      `Se reemplazarán los colores, la tipografía, el logo, el logo del login y la textura de «${cliente.nombre}» ` +
+      `por una COPIA de los de «${origen.nombre}».\n\nEl nombre visible de «${cliente.nombre}» no cambia. ` +
+      `La copia es independiente: lo que cambies después en uno no afecta al otro.`);
+    if (!ok) return;
+    setCopiando(true); setError(null);
+    try {
+      await pedir(`/clientes/${cliente.id}/identidad/copiar`, { metodo: "POST", cuerpo: { desde: origen.id } });
+      await onCopiada(origen.nombre);
+    } catch (e) { setError(e.message); setCopiando(false); }
+  }
+  return (
+    <div className="adm-copiar">
+      <div className="adm-copiar-fila">
+        <span className="adm-copiar-et">Copiar la identidad de otro cliente</span>
+        <select value={desde} onChange={(e) => setDesde(e.target.value)}>
+          <option value="">Elige un cliente…</option>
+          {fuentes.map((c) => <option key={c.id} value={c.id}>{c.nombre}{c.identidad?.nombre_display ? ` · ${c.identidad.nombre_display}` : ""}</option>)}
+        </select>
+        <button type="button" className="adm-btn adm-btn-sec" disabled={!desde || copiando} onClick={copiar}>
+          {copiando ? "Copiando…" : "Copiar"}
+        </button>
+      </div>
+      <div className="adm-ayuda">Queda como identidad propia de este cliente: después puedes ajustarla sin tocar la del otro.</div>
+      {error && <div className="adm-error">{error}</div>}
+    </div>
+  );
+}
+
+function FormIdentidad({ cliente, clientes, onGuardado, onCopiada }) {
   const ide = cliente.identidad || {};
   const [f, setF] = useState({
     // Con identidad ya guardada se respeta un nombre vacío (el logo ya dice el nombre);
@@ -278,6 +321,7 @@ function FormIdentidad({ cliente, onGuardado }) {
 
   return (
     <form className="adm-form" onSubmit={guardar}>
+      <CopiarIdentidad cliente={cliente} clientes={clientes} onCopiada={onCopiada} />
       {/* Vista previa del encabezado del tablero: logo (máx. 140 × 28 px) y nombre visible. */}
       <div className="adm-prev" style={{ borderColor: primario }}>
         <div className="adm-prev-barra">

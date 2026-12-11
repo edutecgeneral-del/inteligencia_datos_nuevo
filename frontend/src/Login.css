@@ -20,6 +20,14 @@
   background-position: center;
 }
 
+/* Sin textura (cliente o ámbito sin imagen): franja lisa con su color, sin marca ajena.
+   Va más oscura que el fondo para que se distinga aunque el fondo sea del mismo color. */
+.login-lateral-neutra {
+  background: linear-gradient(165deg,
+    color-mix(in srgb, var(--ident-primario, #3d4a5c) 55%, #000) 0%,
+    color-mix(in srgb, var(--ident-primario, #3d4a5c) 75%, #000) 100%);
+}
+
 /* ---- Panel derecho ---- */
 .login-panel {
   flex: 1;
@@ -48,7 +56,27 @@
   color: var(--ident-primario, #56132C);
 }
 
+/* Sin logo: el nombre en texto ocupa su lugar */
+.login-marca-texto {
+  max-width: 360px;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ident-primario, #3d4a5c);
+}
+
 .login-form { display: flex; flex-direction: column; }
+
+/* Fondo de login oscuro (color «login» de la identidad): textos y botones claros para que se lean */
+.login-fondo-oscuro .login-marca-texto,
+.login-fondo-oscuro .login-marca-nombre,
+.login-fondo-oscuro .login-label { color: #fff; }
+.login-fondo-oscuro .login-olvido { color: rgba(255, 255, 255, .75); }
+.login-fondo-oscuro .login-olvido:hover { color: #fff; }
+.login-fondo-oscuro .login-btn-primario {
+  background: color-mix(in srgb, var(--ident-primario, #56132C) 65%, #000);
+  border-color: rgba(255, 255, 255, .55);
+}
 
 .login-label {
   font-size: 15px;

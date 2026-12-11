@@ -180,3 +180,9 @@
   padding: 6px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: all; }
 .adm-btn-chico { padding: 5px 11px; font-size: 13px; text-decoration: none; }
 @media (max-width: 640px) { .adm-enlace { flex-wrap: wrap; } .adm-enlace-url { flex-basis: 100%; } }
+
+/* Copiar la identidad de otro cliente */
+.adm-copiar { border: 1px dashed var(--bd); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
+.adm-copiar-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.adm-copiar-et { font-size: 13px; font-weight: 600; color: var(--tn); }
+.adm-copiar select { min-width: 220px; flex: 1; max-width: 360px; }
