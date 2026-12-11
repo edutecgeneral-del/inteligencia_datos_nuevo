@@ -45,13 +45,12 @@ export default function Login({ onLogin }) {
 
   // Identidad del cliente (de ?cliente=N / ?municipio=N en la URL, antes de autenticar).
   const { identidad, cargando: cargandoIdent } = useIdentidad();
-  const BASE = import.meta.env.BASE_URL;
-  // Con identidad (del cliente o de su ámbito) se usa SOLO lo que trae: si no tiene logo o textura,
-  // el login queda neutro (nombre en texto y franja de color), sin heredar la marca de GAM.
-  // La marca de GAM queda solo como respaldo si el servidor no contestó la identidad.
-  const textura = identidad ? identidad.textura_url : `${BASE}marca/login-textura-guinda.png`;
-  const logo = identidad ? (identidad.logo_login_url || identidad.logo_url) : `${BASE}marca/gam-marca-horizontal.png`;
-  const nombreMarca = identidad?.nombre_display || (identidad ? "Tablero Electoral" : "Alcaldía Gustavo A. Madero");
+  // Se usa SOLO lo que trae la identidad (cliente, ámbito o la de la plataforma): si no tiene logo
+  // o textura, el login queda neutro (nombre en texto y franja de color), sin marca ajena.
+  // Si el servidor no contestó, también neutro, con el nombre de la plataforma.
+  const textura = identidad?.textura_url || null;
+  const logo = identidad?.logo_login_url || identidad?.logo_url || null;
+  const nombreMarca = identidad?.nombre_display || "Campaña360";
   // Nombre visible del cliente (Administración → Identidad gráfica): se escribe bajo el logo
   // y va en la pestaña del navegador. Solo con la marca propia del cliente (?cliente=N).
   const nombreVisible = esMarcaCliente(identidad) ? identidad?.nombre_display : null;

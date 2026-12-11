@@ -44,6 +44,21 @@ function formaCliente(row) {
   };
 }
 
+// Identidad de la PLATAFORMA: la del login general (campaña360.agoraabierta.com.mx sin enlace de
+// cliente) y la de cualquier caso sin cliente ni ámbito. Neutra a propósito: no muestra la marca
+// de ningún cliente (antes caía en la del ámbito GAM). Sin logo ni textura → el login pone el
+// nombre en texto y una franja lisa.
+const IDENTIDAD_PLATAFORMA = Object.freeze({
+  origen: "plataforma",
+  nombre_display: "Campaña360",
+  color_primario: "#2B3A4A",
+  color_login: "#F4F5F7",
+  color_acento: "#B08D57",
+  logo_url: null,
+  logo_login_url: null,
+  textura_url: null,
+});
+
 router.get("/identidad", async (req, res) => {
   const clienteId = parseInt(req.query.cliente, 10);
   const municipioId = parseInt(req.query.municipio, 10);
@@ -104,8 +119,12 @@ router.get("/identidad", async (req, res) => {
       }
     }
 
-    // 3) Por MUNICIPIO/ámbito (comportamiento original) — o fallback a 1
-    const mun = Number.isInteger(municipioId) && municipioId > 0 ? municipioId : 1;
+    // 3) Por MUNICIPIO/ámbito explícito (?municipio=N). Sin nada que identifique a un cliente o
+    //    ámbito → identidad neutra de la plataforma (ya no la de GAM).
+    if (!(Number.isInteger(municipioId) && municipioId > 0)) {
+      return res.json({ ok: true, identidad: IDENTIDAD_PLATAFORMA });
+    }
+    const mun = municipioId;
     const r = await pool.query(
       `SELECT municipio_id, nombre_display, color_primario, color_login,
               color_acento, logo_url, logo_login_url, textura_url
@@ -113,9 +132,7 @@ router.get("/identidad", async (req, res) => {
        WHERE municipio_id = $1 AND activo = true`,
       [mun]
     );
-    if (!r.rows.length) {
-      return res.status(404).json({ ok: false, error: "Sin identidad configurada" });
-    }
+    if (!r.rows.length) return res.json({ ok: true, identidad: IDENTIDAD_PLATAFORMA });
     res.json({ ok: true, identidad: { ...r.rows[0], origen: "ambito" } });
   } catch (err) {
     console.error("✗ /api/identidad:", err.message);
